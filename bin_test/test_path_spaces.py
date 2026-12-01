@@ -38,7 +38,7 @@ class PathSpacesTest(unittest.TestCase):
             result = subprocess.run(
                 [BASH, str(DOXYFW / "bin_internal/extract_doxy_warnings.sh"), str(log), str(warn)],
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                encoding="utf-8", errors="replace", timeout=30,
+                encoding="utf-8", timeout=30,
             )
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertEqual(warn.read_text(encoding="utf-8").splitlines(), expected)
@@ -71,7 +71,7 @@ class PathSpacesTest(unittest.TestCase):
                  "DOXYFW_TMP_ROOT=" + (root / "tmp space").as_posix(),
                  "DOXYFW_LOCK_ROOT=" + (root / "lock space").as_posix()],
                 env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                encoding="utf-8", errors="replace", timeout=120,
+                encoding="utf-8", timeout=120,
             )
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertTrue((root / "pages/doxygen/index.html").is_file(), result.stdout)
