@@ -25,7 +25,7 @@
 
 ## 作業 WBS と進捗管理
 
-凡例: ⏸️ 未着手、🔄 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
+凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる項目の末尾に `← **CURRENT**` を付けます。
 
 - ✅ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 前提条件と要求事項の調査 (対策元 `261116-doxyfw-page-variant-reload-flake-backlog.md` の BL-001、`framework/doxyfw/bin_test/page_link_probe.js` の `newReportPage()`、ローカルの Chrome for Testing と puppeteer の版、Chromium の既知報告の検索) と、対策元 BL-001 の状態の「検討中」への更新
