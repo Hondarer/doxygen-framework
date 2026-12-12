@@ -159,11 +159,22 @@ CATEGORY が指定された場合、makefile は次の処理を自動的に行�
 5. 入力ファイルの絶対パスに非 ASCII 文字が含まれていないかを `framework/doxyfw/bin_internal/check-input-filenames.py` で検査し、含まれていればエラーで中止します。
     - Windows の Doxygen は、`INPUT_FILTER` へ渡すパスを ANSI コード ページで解釈するため、非 ASCII のパスでは強制終了するか、ファイルの内容が警告なしに欠落します。Doxygen 側の制約のため、OS を問わず同じ条件で検査します。
 6. 書き換えた一時 Doxyfile で Doxygen を実行します。
+    - `Doxyfile.part.public` または分割しない `Doxyfile.part` の場合は、続けて公開ヘッダーの説明の欠落を検出する Doxygen を実行します。
 7. Doxybook2 の出力先として、既定では `app/{CATEGORY}/docs/doxybook2/` を使用します。
     - SUBCATEGORY 指定時は既定値が `app/{CATEGORY}/docs/doxybook2_{SUBCATEGORY}/` になります。
 8. `# DOXYFW_DOXYBOOK2_OUTPUT_DIR_NAME` がある場合は、Doxybook2 の出力先だけを `app/{CATEGORY}/docs/<name>/` に変更します。
 
 `app/{CATEGORY}/makefile` の doxy ターゲットは `prod/Doxyfile.part*` を列挙し、`Doxyfile.part`、`Doxyfile.part.<SUBCATEGORY>` の各ファイルに対して doxyfw を 1 回ずつ呼び出します。警告ファイルは各 SUBCATEGORY ごとに独立します (`doxy.warn`、`doxy_<SUBCATEGORY>.warn`)。スキップ判定 (`make_doxy.stamp`) は `prod/` 配下の Doxygen 入力 (Doxyfile.part* と `INPUT` / `IMAGE_PATH` で参照される `prod/` 配下のソース、画像) のみを対象とし、SUBCATEGORY が分かれていても app 単位で 1 つの stamp に集約されます。
+
+#### 公開ヘッダーの説明の欠落の検出
+
+通常の Doxygen 実行に続けて、`bin_internal/run_doxyfw_make.sh` は公開ヘッダーの Doxygen コメントの欠落を検出するための一時的な Doxygen 実行を行います。
+
+- **対象の生成単位**: `CATEGORY` が指定されており、設定ファイルが `Doxyfile.part.public` または分割しない `Doxyfile.part` である生成単位だけを対象とします。`Doxyfile.part.internal` などの他サブカテゴリや、ワークスペース直下の実行 (`CATEGORY` 未指定) は対象外です。また、`app/{CATEGORY}/prod/include/` が存在し、配下に `.h` または `.hpp` が 1 件以上ある場合だけ実行します。
+- **入力の範囲**: ベースの `Doxyfile` と対象の `Doxyfile.part` (または `Doxyfile.part.public`) を結合した設定に検出用の上書きを追記し、`app/{CATEGORY}/prod/` を基準ディレクトリとして `include` 配下の公開ヘッダーだけを入力にします (`INPUT = include`、`FILE_PATTERNS = *.h *.hpp`、`RECURSIVE = YES`、`USE_MDFILE_AS_MAINPAGE =`、`IMAGE_PATH =`)。入力ファイルの非 ASCII パス検査も通常の生成と同様に実行します。
+- **有効にする警告とマクロ展開**: 欠落を検出するため `EXTRACT_ALL = NO`、`WARNINGS = YES`、`WARN_IF_UNDOCUMENTED = YES`、`WARN_NO_PARAMDOC = YES`、`WARN_IF_UNDOC_ENUM_VAL = YES`、`WARN_AS_ERROR = NO` を設定します。あわせて、ヘッダー内の修飾マクロによる誤検出 (`void` 関数の戻り値説明不足の誤認など) を防ぐため、`MACRO_EXPANSION = YES`、`EXPAND_ONLY_PREDEF = NO`、`SEARCH_INCLUDES = YES`、`INCLUDE_PATH = include` でマクロを展開します。
+- **生成物を作成しない設定**: 警告の収集だけを目的とするため、`GENERATE_HTML = NO`、`GENERATE_XML = NO`、`GENERATE_LATEX = NO`、`GENERATE_TAGFILE =`、`HAVE_DOT = NO`、`QUIET = YES` を設定します。HTML、XML、Markdown、タグ ファイルなどの生成物は作成せず、通常のドキュメント生成の出力にも影響しません。
+- **出力先**: 検出した警告は標準出力へ色付け表示するとともに、`bin_internal/extract_doxy_warnings.sh` で抽出し、通常の Doxygen 実行と重複する行を除いて警告ファイルへ追記します。最終的な出力先は `Doxyfile.part.public` の場合は `app/{CATEGORY}/doxy_public.warn`、分割しない `Doxyfile.part` の場合は `app/{CATEGORY}/doxy.warn` です。警告が 0 件の場合は警告ファイルを作成せず、既存のファイルがあれば削除します。
 
 #### XML 中間ファイル
 
