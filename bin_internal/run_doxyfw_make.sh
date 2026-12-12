@@ -58,6 +58,9 @@ normalize_warn_log=""
 normalize_warn_extract=""
 dependency_warn_log=""
 dependency_warn_extract=""
+undoc_doxyfile=""
+undoc_warn_log=""
+undoc_warn_extract=""
 managed_child_pid=""
 
 # Windows では bash がフォアグラウンドの子プロセスの終了までトラップの実行を
@@ -110,7 +113,8 @@ cleanup() {
 
     rm -f "$temp_doxyfile" "$warn_logfile" \
         "$normalize_warn_log" "$normalize_warn_extract" \
-        "$dependency_warn_log" "$dependency_warn_extract"
+        "$dependency_warn_log" "$dependency_warn_extract" \
+        "$undoc_doxyfile" "$undoc_warn_log" "$undoc_warn_extract"
     if [ -n "${SKIP_MARKER:-}" ]; then
         rm -f "$SKIP_MARKER"
     fi
@@ -317,6 +321,113 @@ fi
 # 詳細と根拠は check-input-filenames.py の冒頭を参照。
 python3 "$MAKEFILE_DIR/bin_internal/check-input-filenames.py" "$temp_doxyfile" "$DOXYGEN_RUNDIR" || exit $?
 
+# 公開ヘッダーの説明の欠落を検出する Doxygen 実行の対象かどうかを返す。
+# 公開用の生成単位 (Doxyfile.part.public、または分割しない Doxyfile.part) だけを対象とし、
+# 内部用 (Doxyfile.part.internal) とワークスペース直下の実行は対象外とする。
+undoc_check_enabled() {
+    [ -n "$CATEGORY" ] || return 1
+    case "$(basename "$DOXYFILE_PART")" in
+        Doxyfile.part | Doxyfile.part.public) ;;
+        *) return 1 ;;
+    esac
+    [ -f "$DOXYFILE_PART" ] || return 1
+    [ -d "$DOXYGEN_RUNDIR/include" ] || return 1
+    # 公開ヘッダーが 1 件もない場合は実行しない。
+    [ -n "$(find "$DOXYGEN_RUNDIR/include" \( -name '*.h' -o -name '*.hpp' \) -print -quit 2>/dev/null)" ] || return 1
+    return 0
+}
+
+# 公開ヘッダー (prod/include) だけを入力にして、説明の欠落の警告だけを集める。
+# 既存の生成物 (HTML、XML、タグ ファイル) は生成せず、警告を doxy_warn_stage へ追記する。
+# 設定はベースの Doxyfile と対象の Doxyfile.part に、検出用の上書きを重ねて作る。
+# 上書きは prepare_doxyfile の後に追記するため、出力先の置換の影響を受けない。
+run_undoc_check() {
+    local undoc_out_dir="$run_tmp_root/undoc-check"
+    local undoc_out_dir_doxy undoc_warn_log_doxy
+
+    undoc_check_enabled || return 0
+
+    mkdir -p "$undoc_out_dir"
+    undoc_out_dir_doxy=$(to_doxygen_path "$undoc_out_dir")
+    undoc_doxyfile=$(mktemp)
+    undoc_warn_log=$(mktemp)
+    undoc_warn_extract=$(mktemp)
+    : > "$undoc_warn_log"
+    undoc_warn_log_doxy=$(to_doxygen_path "$undoc_warn_log")
+
+    local undoc_merged
+    undoc_merged=$(mktemp)
+    cat "$MAKEFILE_DIR/Doxyfile" "$DOXYFILE_PART" > "$undoc_merged" || return 1
+    prepare_doxyfile "$undoc_merged" "$undoc_doxyfile" "$undoc_warn_log_doxy" "$undoc_out_dir_doxy" "$undoc_out_dir_doxy" || { rm -f "$undoc_merged"; return 1; }
+    rm -f "$undoc_merged"
+
+    # MACRO_EXPANSION などで、ヘッダー自身が定義する修飾マクロ (CPLAT_EXPORT、CPLAT_API、
+    # CJSON_PUBLIC(type) など) を展開する。展開しないと、マクロ修飾の void 関数を
+    # 「戻り値の説明がない」と誤検出し、CJSON_PUBLIC(type) の関数名を読み違える。
+    # ヘッダーは DOXYGEN 定義時の分岐で空に展開する定義を持つため、app 固有の指定は不要となる。
+    # INPUT は DOXYGEN_RUNDIR (prod) からの相対パスで指定し、空白を含む配置先でも安全にする。
+    cat >> "$undoc_doxyfile" <<'EOT'
+
+# ---- 公開ヘッダーの説明の欠落の検出用の上書き (run_doxyfw_make.sh) ----
+INPUT                  = include
+FILE_PATTERNS          = *.h *.hpp
+RECURSIVE              = YES
+USE_MDFILE_AS_MAINPAGE =
+IMAGE_PATH             =
+EXTRACT_ALL            = NO
+WARNINGS               = YES
+WARN_IF_UNDOCUMENTED   = YES
+WARN_NO_PARAMDOC       = YES
+WARN_IF_UNDOC_ENUM_VAL = YES
+WARN_AS_ERROR          = NO
+MACRO_EXPANSION        = YES
+EXPAND_ONLY_PREDEF     = NO
+SEARCH_INCLUDES        = YES
+INCLUDE_PATH           = include
+GENERATE_HTML          = NO
+GENERATE_XML           = NO
+GENERATE_LATEX         = NO
+GENERATE_TAGFILE       =
+HAVE_DOT               = NO
+QUIET                  = YES
+EOT
+
+    python3 "$MAKEFILE_DIR/bin_internal/check-input-filenames.py" "$undoc_doxyfile" "$DOXYGEN_RUNDIR" || return $?
+
+    run_undoc_pass() {
+        (
+            cd "$DOXYGEN_RUNDIR" &&
+            doxygen "$undoc_doxyfile" > /dev/null 2> "$undoc_stderr"
+        )
+    }
+    # 出力形式を生成しない設定のため、Doxygen は「No output formats selected」を標準エラーへ出す。
+    # 検出が目的の設定なので、この通知だけを除いて残りを表示する。
+    local undoc_stderr="$undoc_out_dir/stderr.txt"
+    run_interruptible run_undoc_pass
+    local undoc_exit=$?
+    if [ -s "$undoc_stderr" ]; then
+        grep -v 'No output formats selected' "$undoc_stderr" >&2 || true
+    fi
+    if [ $undoc_exit -ne 0 ]; then
+        return $undoc_exit
+    fi
+
+    "$DOXY_WARNING_COLORIZE" < "$undoc_warn_log" || true
+    if [ -x "$EXTRACT_DOXY_WARNINGS" ]; then
+        "$EXTRACT_DOXY_WARNINGS" "$undoc_warn_log" "$undoc_warn_extract"
+        if [ -s "$undoc_warn_extract" ]; then
+            # 通常の生成と同じ内容の警告 (参照の解決失敗など) は重複させない。
+            if [ -s "$doxy_warn_stage" ]; then
+                grep -Fxv -f "$doxy_warn_stage" "$undoc_warn_extract" >> "$doxy_warn_stage" || true
+            else
+                cat "$undoc_warn_extract" >> "$doxy_warn_stage"
+            fi
+        fi
+    fi
+    rm -f "$undoc_doxyfile" "$undoc_warn_log" "$undoc_warn_extract"
+    return 0
+}
+
 run_doxygen_pass() {
     (
         cd "$DOXYGEN_RUNDIR" &&
@@ -340,6 +451,12 @@ if [ $doxygen_exit -ne 0 ]; then
 fi
 if [ $fatal_warning -ne 0 ]; then
     exit $fatal_warning
+fi
+
+run_undoc_check
+undoc_check_exit=$?
+if [ $undoc_check_exit -ne 0 ]; then
+    exit $undoc_check_exit
 fi
 
 if [ -f "$xml_work_dir/index.xml" ] && grep -q '<compound ' "$xml_work_dir/index.xml"; then
