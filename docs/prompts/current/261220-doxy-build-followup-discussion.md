@@ -1,8 +1,8 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-20 12:10:18 JST
-最終更新エージェント: grok / セッション ID: 01a29159-6ff5-7ab3-8110-881a5a90dff7
+最終更新日時: 2026-12-20 17:15:09 JST
+最終更新エージェント: claude code (Opus 5.5、セッション c-mod-main-wsl の委譲先)
 稼働 OS: Linux (WSL)
 上流文書: `261220-doxy-build-followup-overview.md` (削除あり)
 下流文書: `261220-doxy-build-followup-lightadr.md`、`261220-doxy-build-followup-design.md`、`261220-doxy-build-followup-backlog.md` (未作成・削除あり)
@@ -1715,3 +1715,61 @@ A を選択しました (推奨の案です)。補足はありません。ほか
 **Related**
 
 [Q-012](#q-012-局所検証で実行する確認)、[Q-013](#q-013-見本にする-app)、[Q-014](#q-014-doxy-の署名の範囲を定める場所)、[Q-016](#q-016-doxygen-の警告の取り込み方)、[Q-017](#q-017-生成単位の入口ページの保証)
+
+### Q-025 Windows での局所検証の要否
+
+**Status**
+
+未回答
+
+**Question**
+
+この案件の変更を、コミットの前に Windows でも局所検証しますか。
+
+**Context**
+
+- **経緯と背景**: 第 1 ゲートの通過後、最終仕様の確認で、局所検証の手順に Windows の手順がないことが分かりました。[Q-024](#q-024-版-2-の範囲の局所検証) の案 A と最終仕様の「局所検証の手順と受入条件」(最終仕様の 266 から 300 行) は、すべて Linux での実行を前提にしています。ルートの [AGENTS.md](../../../../../AGENTS.md) の 98 行は、Linux/GCC と Windows/MSVC の双方で動作する構成の維持を求めます。
+- **CI で確かめられる範囲**: [ci.yml](../../../../../.github/workflows/ci.yml) の `docs` ジョブ (712 から 713 行) は `ubuntu-latest` で動き、`make doxy && make docs` (789 行) を実行します。Windows で `make doxy` を実行するジョブはありません。一方、`windows-script` ジョブ (655 から 697 行) は Windows で `make bin-test` を実行するため、makefw、doxyfw、docsfw の `bin_test/` のテストは、push の後の CI で Windows でも実行されます。
+- **Windows で経路が分かれる箇所**: [run_doxyfw_make.sh](../../../bin_internal/run_doxyfw_make.sh) は、47 から 48 行で Windows を判定し、99 から 106 行で `taskkill.exe` による子プロセスの停止、150 から 158 行と 225 から 237 行で `cygpath` によるパスの変換 (8.3 形式の短い名前から長い形式への統一を含む) を行います。この案件の変更のうち、次の 3 点は Windows で結果が変わり得ます。
+    - 署名に記録するワークスペース相対パス (最終仕様の 100 から 102 行)。パスの表記が実行ごとにそろわないと、入力が同じでも生成が省略されません。
+    - `PATH` にある `doxygen` (Windows では `doxygen.exe`) の `--version` の 1 行目の取得 (最終仕様の 104 から 113 行)。行末の CR の扱いによって、版の行が変わるか、取得の失敗として扱われるおそれがあります。
+    - `WARN_LOGFILE` からの CR の除去 (最終仕様の 125 行)。
+- **確認できないことの影響**: 省略の判定が Windows で働かない場合も、`make doxy` は毎回の再生成になるだけで失敗しません。そのため、CI でも利用時でも誤りとして表に出ません。
+- **各案の具体例**:
+
+```text
+案 A (推奨) コミットの前に、Windows のセッションへ次の確認を依頼する
+  1. makefw と doxyfw の bin_test を実行する
+  2. app/cjson で make doxy を 2 回続けて実行し、
+     2 回目だけが Skipping doxy (Doxygen inputs are unchanged) と表示されること
+     (ワークスペース相対パスと doxygen.exe の版の行が実行ごとに一致すること) を確かめる
+  3. 内容のある doxy*.warn に CR が残っていないことを確かめる
+  doxyfw のファイルの一時変更による確認、app/calc の比較、make docs は Linux だけで行う
+
+案 B Windows では局所検証しない
+  bin_test は push の後の CI (windows-script) に任せ、Windows の make doxy は確かめない
+```
+
+Windows での `make doxy` の所要時間は、この作業では実行していないため測っていません。
+
+**Answer**
+
+選択方式: 単一選択
+
+- [ ] A: (推奨) コミットの前に、Windows のセッションで makefw と doxyfw の `bin_test` を実行し、`app/cjson` で `make doxy` を 2 回実行して、省略の判定と版の取得を確かめる。
+- [ ] B: Windows では局所検証しない (`bin_test` は push の後の CI に任せる)。
+- [ ] C: その他
+- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+
+その他の回答 / 補足:
+
+**Recommendation**
+
+推奨: A  
+優先した基準: 両 OS で動作する構成を維持すること、CI で見えない経路を局所検証で補うこと、確認の範囲を OS で結果が変わる箇所に限ること。  
+理由: Windows の `make doxy` を実行する CI はなく、省略の判定が働かなくても失敗にならないため、案 B では Windows の誤りに気付く機会がありません。案 A の `make doxy` の 2 回の実行で、ワークスペース相対パス、`doxygen.exe` の版の行、CR の除去の 3 点をまとめて確かめられます。`bin_test` は CI でも Windows で実行されますが、コミットの前に実行すれば、push の後の CI の失敗を避けられます。入口ページの生成と発行の展開は、`bin_test` のテスト (CI では Windows でも実行) で確かめられるため、`make docs` と `app/calc` の比較は Linux だけにします。  
+重要な制約: Windows のセッションには、取り込みの対象のコミット、`make` の範囲、コミットと push をしないこと、失敗は直さず報告することを明示して依頼します。
+
+**Related**
+
+[Q-024](#q-024-版-2-の範囲の局所検証)、[Q-014](#q-014-doxy-の署名の範囲を定める場所)、[Q-015](#q-015-doxy-の署名に加える入力の種類)、[Q-016](#q-016-doxygen-の警告の取り込み方)
