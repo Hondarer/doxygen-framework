@@ -38,12 +38,12 @@
     - ✅ 2.1. 全 6 観点の根拠と、未解決事項・質問がないことの確認
     - ✅ 2.2. 方針確定、簡易 ADR の一致確認、検討用 Markdown の合意版の記録
     - ✅ 2.3. 版 4 の回答の検証、簡易 ADR への反映と、第 1 ゲートの再確認 ([Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否))
-- 🔁️ 3. 最終仕様 (`261220-doxy-build-followup-design.md`) の作成と承認の受付 (第 2 ゲート)
+- ✅ 3. 最終仕様 (`261220-doxy-build-followup-design.md`) の作成と承認の受付 (第 2 ゲート)
     - ✅ 3.1. 最終仕様 (`261220-doxy-build-followup-design.md`) の作成 (版 5 の決定まで反映)
     - ✅ 3.2. 受入条件、正本への反映計画、並行案件との照合 (最終仕様の「正本文書とコード コメントへの反映計画」、「実装の順序とコミットの単位」、「局所検証の手順と受入条件」)
-    - 🔁️ 3.3. 最終仕様の承認の受付 (第 2 ゲート)。ユーザーの承認待ち
-- ⏸️ 4. 承認された最終仕様に従った作業の実施
-    - ⏸️ 4.1. 省略判定の署名: doxyfw の `bin_internal/list_signature_inputs.sh`、`doxy_signature.py` の v2 の署名と、そのテスト ([Q-014](261220-doxy-build-followup-discussion.md#q-014-doxy-の署名の範囲を定める場所)、[Q-015](261220-doxy-build-followup-discussion.md#q-015-doxy-の署名に加える入力の種類))
+    - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート)。承認済み (2026-12-20 17:37)
+- 🔁️ 4. 承認された最終仕様に従った作業の実施
+    - 🔁️ 4.1. 省略判定の署名: doxyfw の `bin_internal/list_signature_inputs.sh`、`doxy_signature.py` の v2 の署名と、そのテスト ([Q-014](261220-doxy-build-followup-discussion.md#q-014-doxy-の署名の範囲を定める場所)、[Q-015](261220-doxy-build-followup-discussion.md#q-015-doxy-の署名に加える入力の種類))
     - ⏸️ 4.2. 警告の取り込み: Doxygen の `WARN_LOGFILE` のレコード単位の取り込みと重複除去、そのテスト ([Q-016](261220-doxy-build-followup-discussion.md#q-016-doxygen-の警告の取り込み方))
     - ⏸️ 4.3. 入口ページ: doxyfw の `postprocess.sh` による全生成単位の入口ページの生成と、そのテスト ([Q-017](261220-doxy-build-followup-discussion.md#q-017-生成単位の入口ページの保証))
     - ⏸️ 4.4. 索引: Doxygen を使う全 12 app の `docs/README.md` の固定形への書き直し ([Q-018](261220-doxy-build-followup-discussion.md#q-018-各-app-の-docs-の索引の形))
@@ -164,7 +164,7 @@ Table: 版 4 の質問
 
 検討用 Markdown の合意版 (第 1 ゲート): 版 5 (2026-12-20 17:23)。版 3 (2026-12-20 13:24) の通過後、版 4 で追加した [Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否) の回答を反映して再確認
 
-最終仕様の合意版 (第 2 ゲート): 未承認
+最終仕様の合意版 (第 2 ゲート): 2026-12-20 17:37 に Tetsuo Honda が承認 (対話の発言「3つの最終仕様を承認します。」)
 
 更新予定の成果物: 未確定 (候補は作業 WBS の 4)
 
@@ -189,3 +189,4 @@ Table: 案件の開始と質問の作成
 | 2026-12-20 17:22 | 版 4 の回答の確認 (検討用 Markdown の版 5) | [Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否) は推奨の A で、補足はなし。解決済みにし、簡易 ADR の [LADR-005](261220-doxy-build-followup-lightadr.md#ladr-005-コミット着手の時点局所検証) に Windows での局所検証を追記 |
 | 2026-12-20 17:23 | 第 1 ゲートの再確認 | 6 観点がすべて確認済みで、未解決の Q がないことを確かめた。合意版は版 5 |
 | 2026-12-20 17:23 | 最終仕様の更新 | 局所検証の手順と受入条件に Windows での確認の節を加え、実装の順序にコミットの前の Windows での確認を加えた。第 2 ゲートの承認待ち |
+| 2026-12-20 17:37 | 第 2 ゲートの通過 | ユーザーが対話で最終仕様を承認 (「3つの最終仕様を承認します。」)。作業 4 に着手する |
