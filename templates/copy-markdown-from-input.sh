@@ -6,9 +6,19 @@
 
 # set -x # デバッグ時のみ有効にする
 
+# Windows の呼び出し元が \ 区切りのパスを渡した場合でも find やプレフィックス除去が
+# 一致するように / 区切りへ揃える。
+normalize_shell_path() {
+    local path_value="$1"
+    if [ -n "$path_value" ] && [[ "$path_value" == *\\* ]]; then
+        path_value="${path_value//\\//}"
+    fi
+    printf '%s\n' "$path_value"
+}
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 FRAMEWORK_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-WORKSPACE_ROOT="${WORKSPACE_DIR:-$(cd "$FRAMEWORK_DIR/../.." && pwd)}"
+WORKSPACE_ROOT="$(normalize_shell_path "${WORKSPACE_DIR:-$(cd "$FRAMEWORK_DIR/../.." && pwd)}")"
 
 # 引数チェック
 if [ $# -ne 1 ]; then
@@ -17,7 +27,7 @@ if [ $# -ne 1 ]; then
     exit 1
 fi
 
-MARKDOWN_DIR="$1"
+MARKDOWN_DIR="$(normalize_shell_path "$1")"
 
 # ディレクトリの存在チェック
 if [ ! -d "$MARKDOWN_DIR" ]; then
@@ -49,6 +59,8 @@ extract_input_from_doxyfile() {
         }
 
         in_input {
+            # CRLF の CR を除去する
+            sub(/\r$/, "")
             # # 以降のコメントを除去
             sub(/#.*/, "")
 
@@ -93,6 +105,8 @@ extract_use_mdfile_as_mainpage_from_doxyfile() {
 
     awk '
         /^USE_MDFILE_AS_MAINPAGE[[:space:]]*=/ {
+            # CRLF の CR を除去する
+            sub(/\r$/, "")
             # USE_MDFILE_AS_MAINPAGE 行を検出
             # = 以降を取得
             sub(/^USE_MDFILE_AS_MAINPAGE[[:space:]]*=[[:space:]]*/, "")
@@ -129,7 +143,7 @@ extract_gitignore_patterns() {
     grep -v '^!' | \
     grep -v '/' | \
     grep -v '\*' | \
-    sed 's/^[[:space:]]*//;s/[[:space:]]*$//'
+    sed 's/\r$//;s/^[[:space:]]*//;s/[[:space:]]*$//'
 }
 
 # Markdown ファイルから参照されている画像ファイルをコピー
@@ -190,8 +204,9 @@ for path in shlex.split(sys.argv[1], comments=True):
 ' "$input_dirs")
     for input_path in "${input_paths[@]}"; do
         # 絶対パスに変換
+        input_path="$(normalize_shell_path "$input_path")"
         local src_path
-        if [[ "$input_path" == /* || "$input_path" =~ ^[a-zA-Z]:[/\\] ]]; then
+        if [[ "$input_path" == /* || "$input_path" =~ ^[a-zA-Z]:/ ]]; then
             src_path="$input_path"
         else
             src_path="$base_dir/$input_path"
@@ -213,68 +228,53 @@ for path in shlex.split(sys.argv[1], comments=True):
             # -type d で空ディレクトリも取得
             # -type f で .md ファイルを取得
 
-            # .gitignore パターンから find の -prune 条件を構築
-            local prune_args=""
+            # .gitignore パターンから find の -prune 条件を配列で構築する。
+            # eval を避け、find を src_path 上の "." 起点で実行することで、
+            # Windows のパス区切りや空白・特殊文字による一致漏れを防ぐ。
+            local -a prune_args=()
             if [ -n "$gitignore_patterns" ]; then
+                prune_args=("(")
                 local first=1
                 for pattern in $gitignore_patterns; do
                     if [ $first -eq 1 ]; then
-                        prune_args="\\( -name \"$pattern\""
                         first=0
                     else
-                        prune_args="$prune_args -o -name \"$pattern\""
+                        prune_args+=("-o")
                     fi
+                    prune_args+=("-name" "$pattern")
                 done
-                if [ -n "$prune_args" ]; then
-                    prune_args="$prune_args \\) -prune -o"
-                fi
+                prune_args+=(")" "-prune" "-o")
             fi
 
             # まず空ディレクトリを含むすべてのディレクトリ構造を作成
             # .gitignore パターンにマッチするディレクトリは除外
-            if [ -n "$prune_args" ]; then
-                eval "find \"$src_path\" $prune_args -type d -print" | while read -r dir; do
-                    local rel_path="${dir#$src_path}"
-                    # src_path 自体は除外
-                    if [ -n "$rel_path" ] && [ "$rel_path" != "$dir" ]; then
-                        # 先頭の / を除去
-                        rel_path="${rel_path#/}"
-                        mkdir -p "$dest_dir/$input_path/$rel_path"
-                    fi
-                done
+            if [ "${#prune_args[@]}" -gt 0 ]; then
+                (cd "$src_path" && find . "${prune_args[@]}" -type d -print)
             else
-                find "$src_path" -type d | while read -r dir; do
-                    local rel_path="${dir#$src_path}"
-                    # src_path 自体は除外
-                    if [ -n "$rel_path" ] && [ "$rel_path" != "$dir" ]; then
-                        # 先頭の / を除去
-                        rel_path="${rel_path#/}"
-                        mkdir -p "$dest_dir/$input_path/$rel_path"
-                    fi
-                done
-            fi
+                (cd "$src_path" && find . -type d)
+            fi | while IFS= read -r dir; do
+                local rel_path="${dir#./}"
+                if [ -n "$rel_path" ] && [ "$rel_path" != "." ]; then
+                    mkdir -p "$dest_dir/$input_path/$rel_path"
+                fi
+            done
 
             # 次に .md ファイルをコピー (.gitignore パターンは除外)
-            local find_cmd
-            if [ -n "$prune_args" ]; then
-                find_cmd="find \"$src_path\" $prune_args -type f -name \"*.md\" -print"
+            if [ "${#prune_args[@]}" -gt 0 ]; then
+                (cd "$src_path" && find . "${prune_args[@]}" -type f -name "*.md" -print)
             else
-                find_cmd="find \"$src_path\" -type f -name \"*.md\""
-            fi
-
-            if eval "$find_cmd" | grep -q .; then
-                eval "$find_cmd" | while read -r md_file; do
-                    local rel_path="${md_file#$src_path}"
-                    # 先頭の / を除去
-                    rel_path="${rel_path#/}"
-                    local dest_file="$dest_dir/$input_path/$rel_path"
-                    local dest_file_dir=$(dirname "$dest_file")
-                    mkdir -p "$dest_file_dir"
-                    cp "$md_file" "$dest_file"
-                    echo "  Copied: $input_path/$rel_path"
-                    copy_referenced_images "$md_file" "$dest_file"
-                done
-            fi
+                (cd "$src_path" && find . -type f -name "*.md")
+            fi | while IFS= read -r md_file; do
+                local rel_path="${md_file#./}"
+                local src_file="$src_path/$rel_path"
+                local dest_file="$dest_dir/$input_path/$rel_path"
+                local dest_file_dir
+                dest_file_dir=$(dirname "$dest_file")
+                mkdir -p "$dest_file_dir"
+                cp "$src_file" "$dest_file"
+                echo "  Copied: $input_path/$rel_path"
+                copy_referenced_images "$src_file" "$dest_file"
+            done
         else
             echo "  Warning: INPUT path not found: $input_path (resolved to: $src_path)"
         fi
@@ -288,9 +288,9 @@ echo "Copying Markdown files from INPUT directories..."
 # makefile から渡された値を優先し、未指定時は既定構成を使う
 DOXYGEN_BASE_DIR=""
 if [ -n "$DOXYGEN_RUNDIR" ] && [ -d "$DOXYGEN_RUNDIR" ]; then
-    DOXYGEN_BASE_DIR="$DOXYGEN_RUNDIR"
+    DOXYGEN_BASE_DIR="$(normalize_shell_path "$DOXYGEN_RUNDIR")"
 elif [ -n "$DOXYGEN_WORKDIR" ] && [ -d "$DOXYGEN_WORKDIR" ]; then
-    DOXYGEN_BASE_DIR="$DOXYGEN_WORKDIR"
+    DOXYGEN_BASE_DIR="$(normalize_shell_path "$DOXYGEN_WORKDIR")"
 elif [ -n "$CATEGORY" ] && [ -d "$WORKSPACE_ROOT/app/$CATEGORY/prod" ]; then
     DOXYGEN_BASE_DIR="$WORKSPACE_ROOT/app/$CATEGORY/prod"
 elif [ -n "$CATEGORY" ] && [ -d "$WORKSPACE_ROOT/app/$CATEGORY" ]; then
@@ -360,10 +360,12 @@ if [ -n "$INPUT_DIRS" ]; then
         MAINPAGE_SRC="$PAGES_DIR/$MAINPAGE_BASENAME"
         MAINPAGE_DEST="$PAGES_DIR/README.md"
 
-        # ファイルが存在する場合はリネーム
+        # ファイルが存在する場合はリネーム (すでに README.md の場合は何もしない)
         if [ -f "$MAINPAGE_SRC" ]; then
-            mv "$MAINPAGE_SRC" "$MAINPAGE_DEST"
-            echo "  Renamed $MAINPAGE_BASENAME to README.md"
+            if [ "$MAINPAGE_SRC" != "$MAINPAGE_DEST" ]; then
+                mv "$MAINPAGE_SRC" "$MAINPAGE_DEST"
+                echo "  Renamed $MAINPAGE_BASENAME to README.md"
+            fi
         else
             echo "  Warning: Mainpage file not found: $MAINPAGE_SRC"
         fi
@@ -389,10 +391,9 @@ EOF
         # ファイル リストを一時ファイルに保存
         TEMP_FILE=$(mktemp)
 
-        # Markdown ファイルを検索してソート
-        find "$PAGES_DIR" -type f -name "*.md" | LC_ALL=C sort | while read -r md_file; do
-            # Pages ディレクトリからの相対パスを取得
-            rel_path="${md_file#$PAGES_DIR/}"
+        # Markdown ファイルを検索してソート (Pages ディレクトリ起点で相対パスを取得)
+        (cd "$PAGES_DIR" && find . -type f -name "*.md") | LC_ALL=C sort | while IFS= read -r md_file; do
+            rel_path="${md_file#./}"
             echo "$rel_path" >> "$TEMP_FILE"
         done
 

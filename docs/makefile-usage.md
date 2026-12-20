@@ -164,7 +164,37 @@ CATEGORY が指定された場合、makefile は次の処理を自動的に行�
     - SUBCATEGORY 指定時は既定値が `app/{CATEGORY}/docs/doxybook2_{SUBCATEGORY}/` になります。
 8. `# DOXYFW_DOXYBOOK2_OUTPUT_DIR_NAME` がある場合は、Doxybook2 の出力先だけを `app/{CATEGORY}/docs/<name>/` に変更します。
 
-`app/{CATEGORY}/makefile` の doxy ターゲットは `prod/Doxyfile.part*` を列挙し、`Doxyfile.part`、`Doxyfile.part.<SUBCATEGORY>` の各ファイルに対して doxyfw を 1 回ずつ呼び出します。警告ファイルは各 SUBCATEGORY ごとに独立します (`doxy.warn`、`doxy_<SUBCATEGORY>.warn`)。スキップ判定 (`make_doxy.stamp`) は `prod/` 配下の Doxygen 入力 (Doxyfile.part* と `INPUT` / `IMAGE_PATH` で参照される `prod/` 配下のソース、画像) のみを対象とし、SUBCATEGORY が分かれていても app 単位で 1 つの stamp に集約されます。
+`app/{CATEGORY}/makefile` の doxy ターゲットは `prod/Doxyfile.part*` を列挙し、`Doxyfile.part`、`Doxyfile.part.<SUBCATEGORY>` の各ファイルに対して doxyfw を 1 回ずつ呼び出します。  
+警告ファイルは各 SUBCATEGORY ごとに独立します (`doxy.warn`、`doxy_<SUBCATEGORY>.warn`)。
+
+スキップ判定 (`make_doxy.stamp`) は `framework/makefw/bin_internal/doxy_signature.py` が計算する `DOXY_SIGNATURE=v2:<sha256>` の署名を使い、SUBCATEGORY が分かれていても app 単位で 1 つのスタンプに集約します。  
+署名の入力は次のとおりです。
+
+- app 側: `prod/Doxyfile.part*`、`INPUT` と `IMAGE_PATH` で指定した `prod/` 配下のソースや画像、各設定ファイルから `@INCLUDE` を再帰的にたどったワークスペース内の参照先
+- framework 側: `framework/makefw/bin_internal/list_signature_inputs.sh` と `framework/doxyfw/bin_internal/list_signature_inputs.sh` が出力する全ファイル
+- ツール版: `PATH` 上の `doxygen` と `doxybook2` に対する `--version` の 1 行目 (`TOOL<TAB><名前><TAB><版>`)
+
+ファイル パスは app 外の入力も区別するため、すべてワークスペース相対パスで記録します。  
+ツールが `PATH` にない場合は版の行を `absent` として通常どおり判定します (導入後の初回実行で再生成されます)。  
+ツールが `PATH` にあるのに `--version` が 0 以外で終わる、または出力が空の場合は署名の計算失敗とし、生成を省略せずスタンプも保存しません。  
+署名の計算に成功し、既存の `make_doxy.stamp` と完全に一致した場合だけ生成を省略します。
+
+#### 警告ログの取り込みと重複除去
+
+Doxygen の通常の生成と公開ヘッダーの説明の欠落検出では、専用の `WARN_LOGFILE` から CR と ANSI エスケープ シーケンスだけを除去し、`warning` を含まない `error:` の行や引数名を示す字下げ行を含めて全行を取り込みます。  
+欠落検出の結果を追記するときは、字下げのない先頭行とそれに続く字下げ行を 1 レコードとして扱い、通常の生成で記録したレコードと全体が一致するものだけを除外します。  
+先頭行が同じでも続きの行が異なる警告や、別の先頭行で同じ続きの行を持つ警告はどちらも残します。
+
+一方、Doxybook2 の混在ログと、`normalize-function-references.py`、`generate-dependency-report.py` の標準エラーには、引き続き `bin_internal/extract_doxy_warnings.sh` のキーワード抽出を使用します。
+
+#### 入口ページと各 app の索引
+
+`templates/postprocess.sh` は各生成単位の Markdown 出力ディレクトリ直下に必ず `README.md` を生成します。  
+mainpage がある場合は従来の本文と相対リンク補正を維持し、mainpage がない場合は `PROJECT_NAME` を使ったレベル 1 の見出しだけを用意します。  
+各フォルダーの一覧を作成したあと、実在する一覧の `README.md` (`Files`、`Modules`、`Classes`、`Namespaces`、`Examples`) だけへ末尾の「一覧」節からリンクします。
+
+各 app の `docs/README.md` では、生成単位ごとに HTML 版と単一ファイル版へのリンクを 1 行ずつこの順で記載します (`Doxyfile.part.public` は「API 仕様書」節、`Doxyfile.part.internal` と分割しない `Doxyfile.part` は「モジュール仕様書」節)。  
+HTML 版は docsfw の発行後位置からの相対パス (`../../../doxygen/<app>_public/index.html` など)、単一ファイル版は入口ページへの相対パス (`doxybook2_public/README.md` など) を使用し、子項目には app 固有のページだけを残します。
 
 #### 公開ヘッダーの説明の欠落の検出
 
@@ -174,7 +204,7 @@ CATEGORY が指定された場合、makefile は次の処理を自動的に行�
 - **入力の範囲**: ベースの `Doxyfile` と対象の `Doxyfile.part` (または `Doxyfile.part.public`) を結合した設定に検出用の上書きを追記し、`app/{CATEGORY}/prod/` を基準ディレクトリとして `include` 配下の公開ヘッダーだけを入力にします (`INPUT = include`、`FILE_PATTERNS = *.h *.hpp`、`RECURSIVE = YES`、`USE_MDFILE_AS_MAINPAGE =`、`IMAGE_PATH =`)。入力ファイルの非 ASCII パス検査も通常の生成と同様に実行します。
 - **有効にする警告とマクロ展開**: 欠落を検出するため `EXTRACT_ALL = NO`、`WARNINGS = YES`、`WARN_IF_UNDOCUMENTED = YES`、`WARN_NO_PARAMDOC = YES`、`WARN_IF_UNDOC_ENUM_VAL = YES`、`WARN_AS_ERROR = NO` を設定します。あわせて、ヘッダー内の修飾マクロによる誤検出 (`void` 関数の戻り値説明不足の誤認など) を防ぐため、`MACRO_EXPANSION = YES`、`EXPAND_ONLY_PREDEF = NO`、`SEARCH_INCLUDES = YES`、`INCLUDE_PATH = include` でマクロを展開します。
 - **生成物を作成しない設定**: 警告の収集だけを目的とするため、`GENERATE_HTML = NO`、`GENERATE_XML = NO`、`GENERATE_LATEX = NO`、`GENERATE_TAGFILE =`、`HAVE_DOT = NO`、`QUIET = YES` を設定します。HTML、XML、Markdown、タグ ファイルなどの生成物は作成せず、通常のドキュメント生成の出力にも影響しません。
-- **出力先**: 検出した警告は標準出力へ色付け表示するとともに、`bin_internal/extract_doxy_warnings.sh` で抽出し、通常の Doxygen 実行と重複する行を除いて警告ファイルへ追記します。最終的な出力先は `Doxyfile.part.public` の場合は `app/{CATEGORY}/doxy_public.warn`、分割しない `Doxyfile.part` の場合は `app/{CATEGORY}/doxy.warn` です。警告が 0 件の場合は警告ファイルを作成せず、既存のファイルがあれば削除します。
+- **出力先**: 検出した警告は標準出力へ色付け表示するとともに、`WARN_LOGFILE` から CR と ANSI エスケープ シーケンスだけを除去して取り込み、通常の Doxygen 実行とレコード単位 (字下げのない先頭行と続く字下げ行) で全体が一致するものだけを除いて警告ファイルへ追記します。最終的な出力先は `Doxyfile.part.public` の場合は `app/{CATEGORY}/doxy_public.warn`、分割しない `Doxyfile.part` の場合は `app/{CATEGORY}/doxy.warn` です。警告が 0 件の場合は警告ファイルを作成せず、既存のファイルがあれば削除します。
 
 #### XML 中間ファイル
 

@@ -262,6 +262,101 @@ Figure: f の呼び出し先
         )
         self.assertIn("Figure: f の呼び出し先\n\n<!--:details-->\n", transformed)
 
+    def _run_postprocess_with_part(self, markdown_dir, doxygen_rundir, doxyfile_part):
+        env = os.environ.copy()
+        env.update(
+            {
+                "WORKSPACE_DIR": str(WORKSPACE_ROOT),
+                "DOXYGEN_RUNDIR": str(doxygen_rundir),
+                "DOXYFILE_PART_PATH": str(doxyfile_part),
+                "CATEGORY": "",
+                "CATEGORY_ID": "",
+                "DOXYFW_TAGFILE": "",
+            }
+        )
+        subprocess.run(
+            [BASH, str(POSTPROCESS_SCRIPT), str(markdown_dir)],
+            cwd=DOXYFW_ROOT,
+            env=env,
+            check=True,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+
+    def test_entry_page_created_without_mainpage_and_links_only_existing_indexes(self):
+        with tempfile.TemporaryDirectory() as temp_dir_text:
+            temp_dir = Path(temp_dir_text)
+            markdown_dir = temp_dir / "markdown"
+            doxygen_rundir = temp_dir / "input"
+            markdown_dir.mkdir()
+            doxygen_rundir.mkdir()
+            (markdown_dir / "index_files.md").write_text("# Files\n\n* [a.h](Files/a.h.md)\n", encoding="utf-8")
+            (markdown_dir / "index_groups.md").write_text("# Modules\n\n* [m](Modules/group__m.md)\n", encoding="utf-8")
+            (markdown_dir / "Files").mkdir()
+            (markdown_dir / "Files" / "a.h.md").write_text("# a.h\n", encoding="utf-8")
+            (markdown_dir / "Modules").mkdir()
+            (markdown_dir / "Modules" / "group__m.md").write_text("# m\n", encoding="utf-8")
+            part = temp_dir / "Doxyfile.part.public"
+            part.write_text('PROJECT_NAME = "Document of sample (public)"\n', encoding="utf-8")
+
+            self._run_postprocess_with_part(markdown_dir, doxygen_rundir, part)
+
+            entry = (markdown_dir / "README.md").read_text(encoding="utf-8")
+            self.assertEqual(
+                entry,
+                "# Document of sample (public)\n"
+                "\n"
+                "## 一覧\n"
+                "\n"
+                "- [Files](Files/README.md)\n"
+                "- [Modules](Modules/README.md)\n",
+            )
+            self.assertNotIn("Classes/README.md", entry)
+            self.assertNotIn("Namespaces/README.md", entry)
+            self.assertNotIn("Examples/README.md", entry)
+
+    def test_entry_page_keeps_mainpage_body_and_appends_existing_index_links(self):
+        with tempfile.TemporaryDirectory() as temp_dir_text:
+            temp_dir = Path(temp_dir_text)
+            markdown_dir = temp_dir / "markdown"
+            doxygen_rundir = temp_dir / "input"
+            markdown_dir.mkdir(parents=True)
+            doxygen_rundir.mkdir()
+            (doxygen_rundir / "README.md").write_text(
+                "# Old Title\n\nMainpage body text.\n\n[guide](guide.md)\n",
+                encoding="utf-8",
+            )
+            (doxygen_rundir / "guide.md").write_text("# Guide\n", encoding="utf-8")
+            (markdown_dir / "index_files.md").write_text(
+                "# Files\n\n* [README.md](Files/README.md)\n* [guide.md](Files/guide.md)\n",
+                encoding="utf-8",
+            )
+            part = temp_dir / "Doxyfile.part.public"
+            part.write_text(
+                'PROJECT_NAME = "Document of sample (public)"\n'
+                "INPUT = .\n"
+                "USE_MDFILE_AS_MAINPAGE = README.md\n",
+                encoding="utf-8",
+            )
+
+            self._run_postprocess_with_part(markdown_dir, doxygen_rundir, part)
+
+            entry = (markdown_dir / "README.md").read_text(encoding="utf-8")
+            self.assertIn("# Document of sample (public)\n", entry)
+            self.assertIn("Mainpage body text.\n", entry)
+            self.assertIn("[guide](Files/guide.md)\n", entry)
+            self.assertTrue(
+                entry.endswith(
+                    "## 一覧\n"
+                    "\n"
+                    "- [Files](Files/README.md)\n"
+                ),
+                entry,
+            )
+            self.assertNotIn("Modules/README.md", entry)
+            self.assertNotIn("Classes/README.md", entry)
+
 
 if __name__ == "__main__":
     unittest.main()

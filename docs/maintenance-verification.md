@@ -6,10 +6,13 @@
 同じ入力から再生成した結果を `diff -ru` などで比較し、意図した差分だけであることを確認します。  
 生成物は Git 管理対象外のため、`git diff` だけでは比較できません。
 
-テンプレート変更が利用側の `make_doxy.stamp` のシグネチャに含まれない場合は、対象 app のスタンプを除いて再生成します。  
-ワークスペースと対象 app の絶対パスを確認し、対象外のスタンプを削除しないでください。  
-この場合、`make clean` は不要です。  
+`make_doxy.stamp` の署名には `bin_internal/list_signature_inputs.sh` が列挙する `makefile`、`Doxyfile`、`doxybook2-config.json`、`bin_internal/`、`templates/` の全ファイル (`__pycache__` を除く) と、`@INCLUDE` の参照先、ツール版が含まれます。  
+テンプレートや処理スクリプトを変更しても署名が変わって自動的に再生成されるため、スタンプを手動で削除する必要はありません。  
 実行方法は [makefile の利用方法](makefile-usage.md) を参照してください。
+
+`postprocess.sh` の入口ページ生成を変更した場合は、mainpage のない生成単位と mainpage のある生成単位の両方で出力を比較します。  
+mainpage がない生成単位では `PROJECT_NAME` を使ったレベル 1 の見出しと末尾の「一覧」節を持つ `README.md` が作られ、mainpage がある生成単位では本文と相対リンクの補正が維持されたうえで末尾に「一覧」節が追加されます。  
+いずれの場合も、実在する一覧の `README.md` (`Files`、`Modules`、`Classes`、`Namespaces`、`Examples`) だけへリンクしていることを確認します。
 
 ## Python の日本語出力
 

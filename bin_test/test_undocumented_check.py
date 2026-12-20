@@ -127,6 +127,66 @@ class UndocumentedCheckTest(unittest.TestCase):
                              ["Doxyfile.part.internal", "Doxyfile.part.public", "README.md", "include"])
             self.assertTrue((root / "pages" / "doxygen" / "sample_public" / "index.html").is_file())
 
+    def test_record_level_deduplication(self):
+        import shutil
+        bash = shutil.which("bash") or "bash"
+        script_text = (DOXYFW / "bin_internal/run_doxyfw_make.sh").read_text(encoding="utf-8")
+        start = script_text.index("capture_doxygen_warn_log() {")
+        end = script_text.index("replace_warn_file() {")
+        helper = script_text[start:end]
+
+        with tempfile.TemporaryDirectory(prefix="doxyfw undoc dedup ") as temp:
+            root = Path(temp)
+            normal_log = root / "normal.log"
+            undoc_log = root / "undoc.log"
+            out_warn = root / "doxy_public.warn"
+
+            normal_log.write_text(
+                "/path space/a.h:10: warning: undocumented parameters:\r\n"
+                "  parameter 'a'\r\n"
+                "/path space/b.h:20: error: fatal syntax error\r\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            undoc_log.write_text(
+                # 完全一致 -> 除外
+                "/path space/a.h:10: warning: undocumented parameters:\r\n"
+                "  parameter 'a'\r\n"
+                # 先頭行が同じで続きの行が異なる -> 残す (二重 CR を含んでも空行にしない)
+                "/path space/a.h:10: warning: undocumented parameters:\r\r\n"
+                "  parameter 'b'\r\r\n"
+                # 先頭行が異なり続きの行が同じ -> 残す
+                "/path space/c.h:30: warning: other function undocumented:\r\n"
+                "  parameter 'a'\r\n",
+                encoding="utf-8",
+                newline="\n",
+            )
+            driver = (
+                f"{helper}\n"
+                'capture_doxygen_warn_log capture "$1" "$3"\n'
+                'capture_doxygen_warn_log append "$2" "$3"\n'
+            )
+            result = subprocess.run(
+                [bash, "-c", driver, "_", str(normal_log), str(undoc_log), str(out_warn)],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                encoding="utf-8", timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout)
+            text = out_warn.read_text(encoding="utf-8")
+            self.assertNotIn("\r", text)
+            self.assertEqual(
+                text.splitlines(),
+                [
+                    "/path space/a.h:10: warning: undocumented parameters:",
+                    "  parameter 'a'",
+                    "/path space/b.h:20: error: fatal syntax error",
+                    "/path space/a.h:10: warning: undocumented parameters:",
+                    "  parameter 'b'",
+                    "/path space/c.h:30: warning: other function undocumented:",
+                    "  parameter 'a'",
+                ],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

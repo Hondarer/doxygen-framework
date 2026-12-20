@@ -43,15 +43,15 @@
     - ✅ 3.2. 受入条件、正本への反映計画、並行案件との照合 (最終仕様の「正本文書とコード コメントへの反映計画」、「実装の順序とコミットの単位」、「局所検証の手順と受入条件」)
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート)。承認済み (2026-12-20 17:37)
 - 🔁️ 4. 承認された最終仕様に従った作業の実施
-    - 🔁️ 4.1. 省略判定の署名: doxyfw の `bin_internal/list_signature_inputs.sh`、`doxy_signature.py` の v2 の署名と、そのテスト ([Q-014](261220-doxy-build-followup-discussion.md#q-014-doxy-の署名の範囲を定める場所)、[Q-015](261220-doxy-build-followup-discussion.md#q-015-doxy-の署名に加える入力の種類))
-    - ⏸️ 4.2. 警告の取り込み: Doxygen の `WARN_LOGFILE` のレコード単位の取り込みと重複除去、そのテスト ([Q-016](261220-doxy-build-followup-discussion.md#q-016-doxygen-の警告の取り込み方))
-    - ⏸️ 4.3. 入口ページ: doxyfw の `postprocess.sh` による全生成単位の入口ページの生成と、そのテスト ([Q-017](261220-doxy-build-followup-discussion.md#q-017-生成単位の入口ページの保証))
-    - ⏸️ 4.4. 索引: Doxygen を使う全 12 app の `docs/README.md` の固定形への書き直し ([Q-018](261220-doxy-build-followup-discussion.md#q-018-各-app-の-docs-の索引の形))
-    - ⏸️ 4.5. 発行対象: docsfw の `mergeSubfolderDocs` の `*=app/*/docs` 展開 (Pandoc と MkDocs の両方) と、そのテスト ([Q-019](261220-doxy-build-followup-discussion.md#q-019-発行対象の-app-の決め方))
-    - ⏸️ 4.6. 生成器の文面: string catalog の生成器のスレッド セーフの種類の表と `@THREAD_SAFETY:<種類>@` の展開、ライブラリのヘッダーとの一致のテスト ([Q-020](261220-doxy-build-followup-discussion.md#q-020-生成ヘッダーのスレッド-セーフの文面の正本)、[Q-021](261220-doxy-build-followup-discussion.md#q-021-生成器の宣言の組み立て方))
-    - ⏸️ 4.7. 正本への永続的知見の反映 (対象は最終仕様で確定)
-    - ⏸️ 4.8. 局所検証 ([Q-024](261220-doxy-build-followup-discussion.md#q-024-版-2-の範囲の局所検証)。`app/cjson` と `app/calc` の `make doxy`、`make docs` を 1 回。コミットの前に Windows のセッションで makefw と doxyfw の `bin_test` と `app/cjson` の `make doxy` の 2 回の実行 ([Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否))) と、Git リポジトリごとのコミット ([Q-022](261220-doxy-build-followup-discussion.md#q-022-版-2-の範囲のコミットの分け方))
-    - ⏸️ 4.9. 受入条件への適合確認
+    - ✅ 4.1. 省略判定の署名: doxyfw の `bin_internal/list_signature_inputs.sh`、`doxy_signature.py` の v2 の署名と、そのテスト ([Q-014](261220-doxy-build-followup-discussion.md#q-014-doxy-の署名の範囲を定める場所)、[Q-015](261220-doxy-build-followup-discussion.md#q-015-doxy-の署名に加える入力の種類))
+    - ✅ 4.2. 警告の取り込み: Doxygen の `WARN_LOGFILE` のレコード単位の取り込みと重複除去、そのテスト ([Q-016](261220-doxy-build-followup-discussion.md#q-016-doxygen-の警告の取り込み方))
+    - ✅ 4.3. 入口ページ: doxyfw の `postprocess.sh` による全生成単位の入口ページの生成と、そのテスト ([Q-017](261220-doxy-build-followup-discussion.md#q-017-生成単位の入口ページの保証))
+    - ✅ 4.4. 索引: Doxygen を使う全 12 app の `docs/README.md` の固定形への書き直し ([Q-018](261220-doxy-build-followup-discussion.md#q-018-各-app-の-docs-の索引の形))
+    - ✅ 4.5. 発行対象: docsfw の `mergeSubfolderDocs` の `*=app/*/docs` 展開 (Pandoc と MkDocs の両方) と、そのテスト ([Q-019](261220-doxy-build-followup-discussion.md#q-019-発行対象の-app-の決め方))
+    - ✅ 4.6. 生成器の文面: string catalog の生成器のスレッド セーフの種類の表と `@THREAD_SAFETY:<種類>@` の展開、ライブラリのヘッダーとの一致のテスト ([Q-020](261220-doxy-build-followup-discussion.md#q-020-生成ヘッダーのスレッド-セーフの文面の正本)、[Q-021](261220-doxy-build-followup-discussion.md#q-021-生成器の宣言の組み立て方))
+    - ✅ 4.7. 正本への永続的知見の反映 (対象は最終仕様で確定)
+    - ✅ 4.8. 局所検証 ([Q-024](261220-doxy-build-followup-discussion.md#q-024-版-2-の範囲の局所検証)。`app/cjson` と `app/calc` の `make doxy`、`make docs` を 1 回。コミットの前に Windows のセッションで makefw と doxyfw の `bin_test` と `app/cjson` の `make doxy` の 2 回の実行 ([Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否))) と、Git リポジトリごとのコミット ([Q-022](261220-doxy-build-followup-discussion.md#q-022-版-2-の範囲のコミットの分け方))
+    - 🔁️ 4.9. 受入条件への適合確認 ← **CURRENT**
     - ⏸️ 4.10. 簡易 ADR (`261220-doxy-build-followup-lightadr.md`) の最終確認
     - ⏸️ 4.11. 残課題一覧 (`261220-doxy-build-followup-backlog.md`) の再構築と、対策元の最終状態の記録
 - ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
@@ -190,3 +190,4 @@ Table: 案件の開始と質問の作成
 | 2026-12-20 17:23 | 第 1 ゲートの再確認 | 6 観点がすべて確認済みで、未解決の Q がないことを確かめた。合意版は版 5 |
 | 2026-12-20 17:23 | 最終仕様の更新 | 局所検証の手順と受入条件に Windows での確認の節を加え、実装の順序にコミットの前の Windows での確認を加えた。第 2 ゲートの承認待ち |
 | 2026-12-20 17:37 | 第 2 ゲートの通過 | ユーザーが対話で最終仕様を承認 (「3つの最終仕様を承認します。」)。作業 4 に着手する |
+| 2026-12-20 22:24 | 実装と両 OS の局所検証の完了 | agy の実装 (4.1〜4.7) を受け取った。Linux は bin_test の全件と make doxy、make docs が成功。Windows で見つかった 4 件 (版の取得の失敗の扱い、想定外のスキップ、入口ページ、警告の空行) を agy が、ドライブをまたぐ相対パスの失敗をまとめ役が直し、makefw、doxyfw、cplat の bin_test が全件成功した。app/cjson の make doxy の 2 回目の省略も確かめた |

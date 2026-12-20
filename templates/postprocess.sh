@@ -13,7 +13,17 @@ if [ $# -ne 1 ]; then
     exit 1
 fi
 
-MARKDOWN_DIR="$1"
+# Windows の呼び出し元が \ 区切りのパスを渡した場合でも find やプレフィックス除去が
+# 一致するように / 区切りへ揃える。
+normalize_shell_path() {
+    local path_value="$1"
+    if [ -n "$path_value" ] && [[ "$path_value" == *\\* ]]; then
+        path_value="${path_value//\\//}"
+    fi
+    printf '%s\n' "$path_value"
+}
+
+MARKDOWN_DIR="$(normalize_shell_path "$1")"
 
 # ディレクトリの存在チェック
 if [ ! -d "$MARKDOWN_DIR" ]; then
@@ -23,7 +33,13 @@ fi
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 FRAMEWORK_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-WORKSPACE_ROOT="${WORKSPACE_DIR:-$(cd "$FRAMEWORK_DIR/../.." && pwd)}"
+WORKSPACE_ROOT="$(normalize_shell_path "${WORKSPACE_DIR:-$(cd "$FRAMEWORK_DIR/../.." && pwd)}")"
+if [ -n "${DOXYGEN_RUNDIR:-}" ]; then
+    DOXYGEN_RUNDIR="$(normalize_shell_path "$DOXYGEN_RUNDIR")"
+fi
+if [ -n "${DOXYFILE_PART_PATH:-}" ]; then
+    DOXYFILE_PART_PATH="$(normalize_shell_path "$DOXYFILE_PART_PATH")"
+fi
 
 # 一時ディレクトリを作成
 TEMP_DIR=$(mktemp -d)
@@ -41,6 +57,7 @@ extract_project_name_from_doxyfile() {
 
     awk '
         /^PROJECT_NAME[[:space:]]*=/ {
+            sub(/\r$/, "")
             sub(/^PROJECT_NAME[[:space:]]*=[[:space:]]*/, "")
             sub(/#.*/, "")
             gsub(/^[[:space:]]+|[[:space:]]+$/, "")
@@ -1118,8 +1135,9 @@ python3 "$SCRIPT_DIR/merge-index-files.py" "$MARKDOWN_DIR" || exit 1
 # ファイル名はユニーク (ソース由来は *.c.md 等、ページは README.md 等) という前提。
 if [ -d "$MARKDOWN_DIR/Pages" ]; then
     echo "Merging Pages/ into Files/..."
-    find "$MARKDOWN_DIR/Pages" -type f | while IFS= read -r src_file; do
-        rel="${src_file#$MARKDOWN_DIR/Pages/}"
+    (cd "$MARKDOWN_DIR/Pages" && find . -type f) | while IFS= read -r rel_file; do
+        rel="${rel_file#./}"
+        src_file="$MARKDOWN_DIR/Pages/$rel"
         dest_file="$MARKDOWN_DIR/Files/$rel"
         if [ -e "$dest_file" ]; then
             echo "  警告: 移動先が既に存在します (ユニーク前提違反): Files/$rel"
@@ -1330,6 +1348,37 @@ if [ -f "$CLASSES_INDEX" ]; then
     mv "$CLASSES_INDEX" "$MARKDOWN_DIR/Classes/README.md"
     strip_folder_index_frontmatter "$MARKDOWN_DIR/Classes/README.md"
     echo "  Moved index_classes.md -> Classes/README.md"
+fi
+
+# 入口ページ (README.md) が mainpage から作成されなかった場合は、
+# PROJECT_NAME を使ったレベル 1 の見出しだけの入口ページを用意する。
+ENTRY_README="$MARKDOWN_DIR/README.md"
+if [ ! -f "$ENTRY_README" ]; then
+    entry_title="${DOXYFW_PROJECT_NAME:-Doxygen}"
+    printf '# %s\n' "$entry_title" > "$ENTRY_README"
+    echo "  Created README.md with title: $entry_title"
+fi
+
+# 各フォルダーの一覧のうち実在するものだけを、入口ページの末尾の「一覧」節からリンクする。
+list_links=""
+for folder in Files Modules Classes Namespaces Examples; do
+    if [ -f "$MARKDOWN_DIR/$folder/README.md" ]; then
+        list_links="${list_links}- [${folder}](${folder}/README.md)"$'\n'
+    fi
+done
+if [ -n "$list_links" ]; then
+    _entry_tmp=$(mktemp "$TEMP_DIR/entry.XXXXXX")
+    awk '
+        { sub(/\r$/, ""); lines[NR] = $0 }
+        END {
+            last = NR
+            while (last > 0 && lines[last] == "") last--
+            for (i = 1; i <= last; i++) print lines[i]
+        }
+    ' "$ENTRY_README" > "$_entry_tmp"
+    printf '\n## 一覧\n\n%s' "$list_links" >> "$_entry_tmp"
+    mv "$_entry_tmp" "$ENTRY_README"
+    echo "  Appended index links to README.md"
 fi
 
 # Doxybook2 形式のメンバー アンカーを実在する見出しへ合わせる。

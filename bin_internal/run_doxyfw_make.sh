@@ -181,6 +181,87 @@ replace_dir() {
     rm -rf "$backup_dir"
 }
 
+capture_doxygen_warn_log() {
+    local mode="$1"
+    local src_log="$2"
+    local dst_warn="$3"
+
+    # Doxygen 専用の WARN_LOGFILE は、キーワード抽出ではなく CR と ANSI
+    # エスケープ シーケンスだけを除去して全行を取り込む。
+    # 欠落検出の追記時は、字下げのない先頭行と続く字下げ行を 1 レコードとして、
+    # 通常の生成に全体が一致するレコードだけを除外する。
+    python3 - "$mode" "$src_log" "$dst_warn" <<'PY'
+from pathlib import Path
+import re
+import sys
+
+mode, src_arg, dst_arg = sys.argv[1:]
+src_path = Path(src_arg)
+dst_path = Path(dst_arg)
+
+ansi_re = re.compile(r"\x1b\[[0-9;]*[mK]")
+
+
+def clean_text(raw: str) -> str:
+    return ansi_re.sub("", raw.replace("\r", ""))
+
+
+def split_records(text: str) -> list[str]:
+    records: list[list[str]] = []
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        if line[0].isspace():
+            if records:
+                records[-1].append(line)
+            else:
+                records.append([line])
+        else:
+            records.append([line])
+    return ["\n".join(rec) for rec in records]
+
+
+def read_raw_text(path: Path) -> str:
+    # Windows の既定の universal newlines では \r\r\n が \n\n に化けるため、
+    # 改行を変換せずに読んでから CR を除去する。
+    # Path.read_text の newline 引数は Python 3.13 以降のため open を使う。
+    if not path.is_file():
+        return ""
+    with open(path, "r", encoding="utf-8", newline="") as handle:
+        return handle.read()
+
+
+raw_src = read_raw_text(src_path)
+cleaned = clean_text(raw_src)
+
+if mode == "capture":
+    if cleaned.strip():
+        if not cleaned.endswith("\n"):
+            cleaned += "\n"
+        with open(dst_path, "w", encoding="utf-8", newline="\n") as handle:
+            handle.write(cleaned)
+    elif dst_path.exists():
+        dst_path.unlink()
+elif mode == "append":
+    undoc_records = split_records(cleaned)
+    if not undoc_records:
+        sys.exit(0)
+    existing_text = clean_text(read_raw_text(dst_path))
+    existing_records = set(split_records(existing_text))
+    to_add = [rec for rec in undoc_records if rec not in existing_records]
+    if not to_add:
+        sys.exit(0)
+    prefix = ""
+    if existing_text and not existing_text.endswith("\n"):
+        prefix = "\n"
+    with open(dst_path, "a", encoding="utf-8", newline="\n") as handle:
+        handle.write(prefix + "\n".join(to_add) + "\n")
+else:
+    print(f"ERROR: unknown warn capture mode: {mode}", file=sys.stderr)
+    sys.exit(1)
+PY
+}
+
 replace_warn_file() {
     stage_file="$1"
     final_file="$2"
@@ -413,17 +494,7 @@ EOT
     fi
 
     "$DOXY_WARNING_COLORIZE" < "$undoc_warn_log" || true
-    if [ -x "$EXTRACT_DOXY_WARNINGS" ]; then
-        "$EXTRACT_DOXY_WARNINGS" "$undoc_warn_log" "$undoc_warn_extract"
-        if [ -s "$undoc_warn_extract" ]; then
-            # 通常の生成と同じ内容の警告 (参照の解決失敗など) は重複させない。
-            if [ -s "$doxy_warn_stage" ]; then
-                grep -Fxv -f "$doxy_warn_stage" "$undoc_warn_extract" >> "$doxy_warn_stage" || true
-            else
-                cat "$undoc_warn_extract" >> "$doxy_warn_stage"
-            fi
-        fi
-    fi
+    capture_doxygen_warn_log append "$undoc_warn_log" "$doxy_warn_stage" || return $?
     rm -f "$undoc_doxyfile" "$undoc_warn_log" "$undoc_warn_extract"
     return 0
 }
@@ -438,9 +509,7 @@ run_doxygen_pass() {
 run_interruptible run_doxygen_pass
 doxygen_exit=$?
 "$DOXY_WARNING_COLORIZE" < "$warn_logfile" || true
-if [ -x "$EXTRACT_DOXY_WARNINGS" ]; then
-    "$EXTRACT_DOXY_WARNINGS" "$warn_logfile" "$doxy_warn_stage"
-fi
+capture_doxygen_warn_log capture "$warn_logfile" "$doxy_warn_stage" || exit $?
 fatal_warning=0
 if [ -s "$doxy_warn_stage" ] && grep -Fq "is ambiguous" "$doxy_warn_stage"; then
     fatal_warning=1

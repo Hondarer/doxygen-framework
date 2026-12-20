@@ -43,6 +43,43 @@ class PathSpacesTest(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stdout)
             self.assertEqual(warn.read_text(encoding="utf-8").splitlines(), expected)
 
+    def test_doxygen_warn_logfile_preserves_continuations_and_errors(self):
+        script_text = (DOXYFW / "bin_internal/run_doxyfw_make.sh").read_text(encoding="utf-8")
+        start = script_text.index("capture_doxygen_warn_log() {")
+        end = script_text.index("replace_warn_file() {")
+        helper = script_text[start:end]
+
+        with tempfile.TemporaryDirectory(prefix="doxyfw warn log space ") as temp:
+            root = Path(temp)
+            log = root / "warn log.txt"
+            warn = root / "captured warnings.txt"
+            expected_lines = [
+                "D:/workspace space/prod/sample.h:12: warning: The following parameters of foo(int a, int b) are not documented:",
+                "  parameter 'a'",
+                "  parameter 'b'",
+                "/workspace space/prod/other.c:20: error: syntax error near token",
+            ]
+            raw = (
+                "\x1b[33m" + expected_lines[0] + "\x1b[0m\r\n"
+                + expected_lines[1] + "\r\n"
+                + "\x1b[31m" + expected_lines[2] + "\x1b[0m\n"
+                + expected_lines[3] + "\r\n"
+            )
+            with open(log, "w", encoding="utf-8", newline="") as handle:
+                handle.write(raw)
+
+            driver = f"{helper}\ncapture_doxygen_warn_log capture \"$1\" \"$2\"\n"
+            result = subprocess.run(
+                [BASH, "-c", driver, "_", str(log), str(warn)],
+                stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                encoding="utf-8", timeout=30,
+            )
+            self.assertEqual(result.returncode, 0, result.stdout)
+            captured = warn.read_text(encoding="utf-8")
+            self.assertNotIn("\r", captured)
+            self.assertNotIn("\x1b", captured)
+            self.assertEqual(captured.splitlines(), expected_lines)
+
     def test_generate_in_workspace_with_spaces(self):
         with tempfile.TemporaryDirectory(prefix="doxyfw space ") as temp:
             root = Path(temp)

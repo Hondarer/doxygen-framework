@@ -119,7 +119,16 @@ def inject_source_origin(markdown_dir, rundir, workspace_dir):
         if abs_origin is None:
             continue
 
-        ws_rel = os.path.relpath(abs_origin, workspace_dir).replace("\\", "/")
+        # ワークスペースの外 (Windows では別のドライブを含む) の入力は、
+        # リポジトリ上の位置を持たないため git-origin を付けない。
+        # Windows の os.path.relpath はドライブをまたぐと ValueError を送出する。
+        # see: https://docs.python.org/3/library/os.path.html#os.path.relpath
+        try:
+            ws_rel = os.path.relpath(abs_origin, workspace_dir).replace("\\", "/")
+        except ValueError:
+            continue
+        if ws_rel == ".." or ws_rel.startswith("../"):
+            continue
         inject_frontmatter(str(md_path), "git-origin", ws_rel)
         count += 1
         print("  git-origin: Files/{0} -> {1}".format(rel_under_files, ws_rel))
