@@ -5,7 +5,7 @@
 最終更新エージェント: claude code (Opus 5.5) / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `../../../../../app/general/docs/prompts/current/261211-public-header-doxygen-inventory-backlog.md` (削除あり)
-下流文書: `261220-doxy-build-followup-discussion.md`、`261220-doxy-build-followup-lightadr.md`、`261220-doxy-build-followup-design.md`、`261220-doxy-build-followup-backlog.md` (未作成・削除あり)
+下流文書: `261220-doxy-build-followup-discussion.md`、`261220-doxy-build-followup-lightadr.md`、`261220-doxy-build-followup-design.md`、`261220-doxy-build-followup-backlog.md` (削除されている場合あり)
 再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。この文書と最新の検討用 Markdown、対象成果物の実態を照合し、作業 WBS の `← **CURRENT**` (並行待機時は `🔁️`) から再開します。
 -->
 
@@ -19,7 +19,7 @@
 
 検討用 Markdown の版: 5
 
-状態: 最終仕様の承認待ち
+状態: 第 3 ゲート待ち
 
 ## 作業 WBS と進捗管理
 
@@ -42,7 +42,7 @@
     - ✅ 3.1. 最終仕様 (`261220-doxy-build-followup-design.md`) の作成 (版 5 の決定まで反映)
     - ✅ 3.2. 受入条件、正本への反映計画、並行案件との照合 (最終仕様の「正本文書とコード コメントへの反映計画」、「実装の順序とコミットの単位」、「局所検証の手順と受入条件」)
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート)。承認済み (2026-12-20 17:37)
-- 🔁️ 4. 承認された最終仕様に従った作業の実施
+- ⚠️ 4. 承認された最終仕様に従った作業の実施
     - ✅ 4.1. 省略判定の署名: doxyfw の `bin_internal/list_signature_inputs.sh`、`doxy_signature.py` の v2 の署名と、そのテスト ([Q-014](261220-doxy-build-followup-discussion.md#q-014-doxy-の署名の範囲を定める場所)、[Q-015](261220-doxy-build-followup-discussion.md#q-015-doxy-の署名に加える入力の種類))
     - ✅ 4.2. 警告の取り込み: Doxygen の `WARN_LOGFILE` のレコード単位の取り込みと重複除去、そのテスト ([Q-016](261220-doxy-build-followup-discussion.md#q-016-doxygen-の警告の取り込み方))
     - ✅ 4.3. 入口ページ: doxyfw の `postprocess.sh` による全生成単位の入口ページの生成と、そのテスト ([Q-017](261220-doxy-build-followup-discussion.md#q-017-生成単位の入口ページの保証))
@@ -51,9 +51,9 @@
     - ✅ 4.6. 生成器の文面: string catalog の生成器のスレッド セーフの種類の表と `@THREAD_SAFETY:<種類>@` の展開、ライブラリのヘッダーとの一致のテスト ([Q-020](261220-doxy-build-followup-discussion.md#q-020-生成ヘッダーのスレッド-セーフの文面の正本)、[Q-021](261220-doxy-build-followup-discussion.md#q-021-生成器の宣言の組み立て方))
     - ✅ 4.7. 正本への永続的知見の反映 (対象は最終仕様で確定)
     - ✅ 4.8. 局所検証 ([Q-024](261220-doxy-build-followup-discussion.md#q-024-版-2-の範囲の局所検証)。`app/cjson` と `app/calc` の `make doxy`、`make docs` を 1 回。コミットの前に Windows のセッションで makefw と doxyfw の `bin_test` と `app/cjson` の `make doxy` の 2 回の実行 ([Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否))) と、Git リポジトリごとのコミット ([Q-022](261220-doxy-build-followup-discussion.md#q-022-版-2-の範囲のコミットの分け方))
-    - 🔁️ 4.9. 受入条件への適合確認 ← **CURRENT**
-    - ⏸️ 4.10. 簡易 ADR (`261220-doxy-build-followup-lightadr.md`) の最終確認
-    - ⏸️ 4.11. 残課題一覧 (`261220-doxy-build-followup-backlog.md`) の再構築と、対策元の最終状態の記録
+    - ⚠️ 4.9. 受入条件への適合確認 (21 件のうち 19 件は適合。未確認: 5 の変更前の出力との diff -ru と、15 の Windows の doxy*.warn の CR。確認方法: 第 3 ゲートで扱いを相談する)
+    - ✅ 4.10. 簡易 ADR (`261220-doxy-build-followup-lightadr.md`) の最終確認
+    - ✅ 4.11. 残課題一覧 (`261220-doxy-build-followup-backlog.md`) の再構築と、対策元の最終状態の記録
 - ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
     - ⏸️ 5.1. 成果物、検証結果、解消した課題と残課題の提示
     - ⏸️ 5.2. 成果物の承認の受付と終了処理 (第 3 ゲート)
@@ -166,7 +166,7 @@ Table: 版 4 の質問
 
 最終仕様の合意版 (第 2 ゲート): 2026-12-20 17:37 に Tetsuo Honda が承認 (対話の発言「3 つの最終仕様を承認します。」)
 
-更新予定の成果物: 未確定 (候補は作業 WBS の 4)
+更新予定の成果物: 最終仕様の「変更するファイル」のとおり。Windows の失敗の修正で、doxyfw の 3 ファイルを追加で変更した (反映と検証の記録を参照)
 
 受入条件: 最終仕様の「局所検証の手順と受入条件」(Linux での確認と、コミットの前の Windows での確認)
 
@@ -182,12 +182,18 @@ Table: 案件の開始と質問の作成
 | 2026-12-20 13:23 | 版 2 の回答の確認 | Q-014 から Q-024 にすべて回答があり、補足はなし。版 1 の Q-001 から Q-013 も、版 2 の回答で確定して解決済みにした。簡易 ADR に LADR-001 から LADR-005 を記録 |
 | 2026-12-20 13:24 | 第 1 ゲートの通過 | 6 観点がすべて確認済みで、未解決の Q がないことを確かめた。合意版は版 3。作業 WBS のフェーズ 4 を版 2 の決定に合わせて見直し、最終仕様の作成を委譲 |
 | 2026-12-20 17:15 | 第 1 ゲート後の追加確認 (検討用 Markdown の版 4) | 最終仕様の確認で、局所検証に Windows の手順がない未決の点が見つかったため、[Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否) を追記。受入条件・検証の観点を未解決に戻した。回答の後に最終仕様を更新し、第 2 ゲートへ進む |
-
-## 反映と検証の記録
-
-未着手。作業後の対応箇所、検証結果、未完了項目を記録します。
 | 2026-12-20 17:22 | 版 4 の回答の確認 (検討用 Markdown の版 5) | [Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否) は推奨の A で、補足はなし。解決済みにし、簡易 ADR の [LADR-005](261220-doxy-build-followup-lightadr.md#ladr-005-コミット着手の時点局所検証) に Windows での局所検証を追記 |
 | 2026-12-20 17:23 | 第 1 ゲートの再確認 | 6 観点がすべて確認済みで、未解決の Q がないことを確かめた。合意版は版 5 |
 | 2026-12-20 17:23 | 最終仕様の更新 | 局所検証の手順と受入条件に Windows での確認の節を加え、実装の順序にコミットの前の Windows での確認を加えた。第 2 ゲートの承認待ち |
 | 2026-12-20 17:37 | 第 2 ゲートの通過 | ユーザーが対話で最終仕様を承認 (「3 つの最終仕様を承認します。」)。作業 4 に着手する |
 | 2026-12-20 22:24 | 実装と両 OS の局所検証の完了 | agy の実装 (4.1〜4.7) を受け取った。Linux は bin_test の全件と make doxy、make docs が成功。Windows で見つかった 4 件 (版の取得の失敗の扱い、想定外のスキップ、入口ページ、警告の空行) を agy が、ドライブをまたぐ相対パスの失敗をまとめ役が直し、makefw、doxyfw、cplat の bin_test が全件成功した。app/cjson の make doxy の 2 回目の省略も確かめた |
+| 2026-12-21 02:36 | 4.9 から 4.11 の確認 | CI (ルート 1cc689fb、実行 50630940194) は全ジョブ成功。受入条件の照合で記録のなかった検証のうち、修正後の Linux での cjson の make doxy の 2 回実行 (2 回目だけ省略) と、doxyfw の一時変更で省略されないこと (戻した後の差分なし) を確かめた。変更前の出力との diff -ru と、Windows の doxy*.warn の CR は記録がなく、第 3 ゲートで扱いを相談する。簡易 ADR を直し (決定は不変)、残課題一覧を作った (対策元 BL-004 の転記 1 件) |
+
+## 反映と検証の記録
+
+| 日時 (JST) | 対象 | 結果 |
+| --- | --- | --- |
+| 2026-12-20 22:24 | コミット | makefw 03deeef、doxyfw ec50640 (と整形の b8ed237)、docsfw 36aab06、cplat 5b1cc622、cjson 8d9b48f、porter 0df6909、ルート 1cc689fb |
+| 2026-12-21 02:36 | CI | 実行 50630940194 の 26 ジョブが成功。注釈は Pages の成果物の大きさの警告 (既知) だけ |
+| 2026-12-21 02:36 | 受入条件 | 21 件のうち 19 件は適合。5 (変更前の出力との diff -ru) と 15 (Windows の doxy*.warn の CR) は記録がない。15 は、内容のある doxy*.warn がどの app にもないため実データでは確かめられず、bin_test (CI の windows-script を含む) で確かめた |
+| 2026-12-21 02:36 | 一覧外の変更 | doxyfw の 3 ファイル (Windows の失敗の修正: templates/copy-markdown-from-input.sh、templates/inject-source-origin.py、bin_test/test_inject_source_origin.py) |
