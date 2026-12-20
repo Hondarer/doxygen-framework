@@ -1,8 +1,8 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-20 12:10:18 JST
-最終更新エージェント: grok / セッション ID: 01a29159-6ff5-7ab3-8110-881a5a90dff7
+最終更新日時: 2026-12-20 12:33:33 JST
+最終更新エージェント: claude code (Opus 5.5、セッション c-mod-main-wsl)
 稼働 OS: Linux (WSL)
 上流文書: `../../../../../app/general/docs/prompts/current/261211-public-header-doxygen-inventory-backlog.md` (削除あり)
 下流文書: `261220-doxy-build-followup-discussion.md`、`261220-doxy-build-followup-lightadr.md`、`261220-doxy-build-followup-design.md`、`261220-doxy-build-followup-backlog.md` (未作成・削除あり)
@@ -17,7 +17,7 @@
 
 作成日: 2026-12-20
 
-検討用 Markdown の版: 1
+検討用 Markdown の版: 2
 
 状態: 検討中
 
@@ -28,9 +28,11 @@
 - 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 残課題 BL-001、BL-002、BL-003、BL-005 と、着手時点のソース、推進計画の照合
     - ✅ 1.2. 課題・論点の抽出と確認項目 ([Q-001](261220-doxy-build-followup-discussion.md#q-001-署名に含める-doxyfw-のファイル) から [Q-013](261220-doxy-build-followup-discussion.md#q-013-見本にする-app)) の作成
-    - 🔁️ 1.3. ユーザー回答の受付と記録 ← **CURRENT**
+    - ✅ 1.3. ユーザー回答の受付と記録
+    - ✅ 1.3.1. 版 2: 全 app で対称な最終形の観点で見直した確認項目 ([Q-014](261220-doxy-build-followup-discussion.md#q-014-doxy-の署名の範囲を定める場所) から [Q-024](261220-doxy-build-followup-discussion.md#q-024-版-2-の範囲の局所検証)) の追記
+    - 🔁️ 1.3.2. 版 2 のユーザー回答の受付と記録 ← **CURRENT**
     - ⏸️ 1.4. 回答検証、簡易 ADR (`261220-doxy-build-followup-lightadr.md`) 反映、作業 WBS の見直し
-    - ⏸️ 1.5. 対策元の残課題一覧の開始時更新 (メタ情報、BL-001、BL-002、BL-003、BL-005 を検討中にし、下流文書へこの案件のパスを追記する)。今回の依頼は対策元の変更を禁止している
+    - ✅ 1.5. 対策元の残課題一覧の開始時更新 (メタ情報、BL-001、BL-002、BL-003、BL-005 を検討中にし、下流文書へこの案件のパスを追記する)。まとめ役が 2026-12-20 12:05 に実施
 - ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
     - ⏸️ 2.1. 全 6 観点の根拠と、未解決事項・質問がないことの確認
     - ⏸️ 2.2. 方針確定、簡易 ADR の一致確認、検討用 Markdown の合意版の記録
@@ -127,19 +129,35 @@ Table: 版 1 の質問
 
 | Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
 | --- | --- | --- | --- | --- |
-| [Q-001](261220-doxy-build-followup-discussion.md#q-001-署名に含める-doxyfw-のファイル) | 署名に含める doxyfw のファイル | 未回答 | [Q-002](261220-doxy-build-followup-discussion.md#q-002-署名を計算する場所)、[Q-010](261220-doxy-build-followup-discussion.md#q-010-コミットの分け方) | 未決定 |
-| [Q-002](261220-doxy-build-followup-discussion.md#q-002-署名を計算する場所) | 署名を計算する場所 | 未回答 | [Q-001](261220-doxy-build-followup-discussion.md#q-001-署名に含める-doxyfw-のファイル) | 未決定 |
-| [Q-003](261220-doxy-build-followup-discussion.md#q-003-警告の続きの行の残し方) | 警告の続きの行の残し方 | 未回答 | [Q-004](261220-doxy-build-followup-discussion.md#q-004-警告の重複を除く単位)、[Q-012](261220-doxy-build-followup-discussion.md#q-012-局所検証で実行する確認) | 未決定 |
-| [Q-004](261220-doxy-build-followup-discussion.md#q-004-警告の重複を除く単位) | 警告の重複を除く単位 | 未回答 | [Q-003](261220-doxy-build-followup-discussion.md#q-003-警告の続きの行の残し方) | 未決定 |
-| [Q-005](261220-doxy-build-followup-discussion.md#q-005-索引を追加する-app) | 索引を追加する app | 未回答 | [Q-006](261220-doxy-build-followup-discussion.md#q-006-各-app-の索引の形)、[Q-007](261220-doxy-build-followup-discussion.md#q-007-発行サイトへの-subfolder-sample-の追加) | 未決定 |
-| [Q-006](261220-doxy-build-followup-discussion.md#q-006-各-app-の索引の形) | 各 app の索引の形 | 未回答 | [Q-005](261220-doxy-build-followup-discussion.md#q-005-索引を追加する-app)、[Q-007](261220-doxy-build-followup-discussion.md#q-007-発行サイトへの-subfolder-sample-の追加) | 未決定 |
-| [Q-007](261220-doxy-build-followup-discussion.md#q-007-発行サイトへの-subfolder-sample-の追加) | 発行サイトへの subfolder-sample の追加 | 未回答 | [Q-005](261220-doxy-build-followup-discussion.md#q-005-索引を追加する-app)、[Q-006](261220-doxy-build-followup-discussion.md#q-006-各-app-の索引の形) | 未決定 |
-| [Q-008](261220-doxy-build-followup-discussion.md#q-008-生成するスレッド-セーフの文面) | 生成するスレッド セーフの文面 | 未回答 | [Q-009](261220-doxy-build-followup-discussion.md#q-009-文面の組み立て方)、[Q-010](261220-doxy-build-followup-discussion.md#q-010-コミットの分け方) | 未決定 |
-| [Q-009](261220-doxy-build-followup-discussion.md#q-009-文面の組み立て方) | 文面の組み立て方 | 未回答 | [Q-008](261220-doxy-build-followup-discussion.md#q-008-生成するスレッド-セーフの文面) | 未決定 |
-| [Q-010](261220-doxy-build-followup-discussion.md#q-010-コミットの分け方) | コミットの分け方 | 未回答 | [Q-001](261220-doxy-build-followup-discussion.md#q-001-署名に含める-doxyfw-のファイル)、[Q-005](261220-doxy-build-followup-discussion.md#q-005-索引を追加する-app)、[Q-007](261220-doxy-build-followup-discussion.md#q-007-発行サイトへの-subfolder-sample-の追加)、[Q-008](261220-doxy-build-followup-discussion.md#q-008-生成するスレッド-セーフの文面)、[Q-011](261220-doxy-build-followup-discussion.md#q-011-実装を始める時点) | 未決定 |
-| [Q-011](261220-doxy-build-followup-discussion.md#q-011-実装を始める時点) | 実装を始める時点 | 未回答 | [Q-010](261220-doxy-build-followup-discussion.md#q-010-コミットの分け方) | 未決定 |
-| [Q-012](261220-doxy-build-followup-discussion.md#q-012-局所検証で実行する確認) | 局所検証で実行する確認 | 未回答 | [Q-003](261220-doxy-build-followup-discussion.md#q-003-警告の続きの行の残し方)、[Q-009](261220-doxy-build-followup-discussion.md#q-009-文面の組み立て方)、[Q-013](261220-doxy-build-followup-discussion.md#q-013-見本にする-app) | 未決定 |
-| [Q-013](261220-doxy-build-followup-discussion.md#q-013-見本にする-app) | 見本にする app | 未回答 | [Q-012](261220-doxy-build-followup-discussion.md#q-012-局所検証で実行する確認)、[Q-005](261220-doxy-build-followup-discussion.md#q-005-索引を追加する-app) | 未決定 |
+| [Q-001](261220-doxy-build-followup-discussion.md#q-001-署名に含める-doxyfw-のファイル) | 署名に含める doxyfw のファイル | 回答済み (版 2 で見直し) | [Q-002](261220-doxy-build-followup-discussion.md#q-002-署名を計算する場所)、[Q-010](261220-doxy-build-followup-discussion.md#q-010-コミットの分け方) | 未決定 |
+| [Q-002](261220-doxy-build-followup-discussion.md#q-002-署名を計算する場所) | 署名を計算する場所 | 回答済み (版 2 で見直し) | [Q-001](261220-doxy-build-followup-discussion.md#q-001-署名に含める-doxyfw-のファイル) | 未決定 |
+| [Q-003](261220-doxy-build-followup-discussion.md#q-003-警告の続きの行の残し方) | 警告の続きの行の残し方 | 回答済み (版 2 で見直し) | [Q-004](261220-doxy-build-followup-discussion.md#q-004-警告の重複を除く単位)、[Q-012](261220-doxy-build-followup-discussion.md#q-012-局所検証で実行する確認) | 未決定 |
+| [Q-004](261220-doxy-build-followup-discussion.md#q-004-警告の重複を除く単位) | 警告の重複を除く単位 | 回答済み (版 2 で見直し) | [Q-003](261220-doxy-build-followup-discussion.md#q-003-警告の続きの行の残し方) | 未決定 |
+| [Q-005](261220-doxy-build-followup-discussion.md#q-005-索引を追加する-app) | 索引を追加する app | 回答済み (版 2 で見直し) | [Q-006](261220-doxy-build-followup-discussion.md#q-006-各-app-の索引の形)、[Q-007](261220-doxy-build-followup-discussion.md#q-007-発行サイトへの-subfolder-sample-の追加) | 未決定 |
+| [Q-006](261220-doxy-build-followup-discussion.md#q-006-各-app-の索引の形) | 各 app の索引の形 | 回答済み (版 2 で見直し) | [Q-005](261220-doxy-build-followup-discussion.md#q-005-索引を追加する-app)、[Q-007](261220-doxy-build-followup-discussion.md#q-007-発行サイトへの-subfolder-sample-の追加) | 未決定 |
+| [Q-007](261220-doxy-build-followup-discussion.md#q-007-発行サイトへの-subfolder-sample-の追加) | 発行サイトへの subfolder-sample の追加 | 回答済み (版 2 で見直し) | [Q-005](261220-doxy-build-followup-discussion.md#q-005-索引を追加する-app)、[Q-006](261220-doxy-build-followup-discussion.md#q-006-各-app-の索引の形) | 未決定 |
+| [Q-008](261220-doxy-build-followup-discussion.md#q-008-生成するスレッド-セーフの文面) | 生成するスレッド セーフの文面 | 回答済み (版 2 で見直し) | [Q-009](261220-doxy-build-followup-discussion.md#q-009-文面の組み立て方)、[Q-010](261220-doxy-build-followup-discussion.md#q-010-コミットの分け方) | 未決定 |
+| [Q-009](261220-doxy-build-followup-discussion.md#q-009-文面の組み立て方) | 文面の組み立て方 | 回答済み (版 2 で見直し) | [Q-008](261220-doxy-build-followup-discussion.md#q-008-生成するスレッド-セーフの文面) | 未決定 |
+| [Q-010](261220-doxy-build-followup-discussion.md#q-010-コミットの分け方) | コミットの分け方 | 回答済み (版 2 で見直し) | [Q-001](261220-doxy-build-followup-discussion.md#q-001-署名に含める-doxyfw-のファイル)、[Q-005](261220-doxy-build-followup-discussion.md#q-005-索引を追加する-app)、[Q-007](261220-doxy-build-followup-discussion.md#q-007-発行サイトへの-subfolder-sample-の追加)、[Q-008](261220-doxy-build-followup-discussion.md#q-008-生成するスレッド-セーフの文面)、[Q-011](261220-doxy-build-followup-discussion.md#q-011-実装を始める時点) | 未決定 |
+| [Q-011](261220-doxy-build-followup-discussion.md#q-011-実装を始める時点) | 実装を始める時点 | 回答済み (版 2 で見直し) | [Q-010](261220-doxy-build-followup-discussion.md#q-010-コミットの分け方) | 未決定 |
+| [Q-012](261220-doxy-build-followup-discussion.md#q-012-局所検証で実行する確認) | 局所検証で実行する確認 | 回答済み (版 2 で見直し) | [Q-003](261220-doxy-build-followup-discussion.md#q-003-警告の続きの行の残し方)、[Q-009](261220-doxy-build-followup-discussion.md#q-009-文面の組み立て方)、[Q-013](261220-doxy-build-followup-discussion.md#q-013-見本にする-app) | 未決定 |
+| [Q-013](261220-doxy-build-followup-discussion.md#q-013-見本にする-app) | 見本にする app | 回答済み (版 2 で見直し) | [Q-012](261220-doxy-build-followup-discussion.md#q-012-局所検証で実行する確認)、[Q-005](261220-doxy-build-followup-discussion.md#q-005-索引を追加する-app) | 未決定 |
+
+Table: 版 2 の質問
+
+| Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
+| --- | --- | --- | --- | --- |
+| [Q-014](261220-doxy-build-followup-discussion.md#q-014-doxy-の署名の範囲を定める場所) | doxy の署名の範囲を定める場所 | 未回答 | | 未決定 |
+| [Q-015](261220-doxy-build-followup-discussion.md#q-015-doxy-の署名に加える入力の種類) | doxy の署名に加える入力の種類 | 未回答 | | 未決定 |
+| [Q-016](261220-doxy-build-followup-discussion.md#q-016-doxygen-の警告の取り込み方) | Doxygen の警告の取り込み方 | 未回答 | | 未決定 |
+| [Q-017](261220-doxy-build-followup-discussion.md#q-017-生成単位の入口ページの保証) | 生成単位の入口ページの保証 | 未回答 | | 未決定 |
+| [Q-018](261220-doxy-build-followup-discussion.md#q-018-各-app-の-docs-の索引の形) | 各 app の docs の索引の形 | 未回答 | | 未決定 |
+| [Q-019](261220-doxy-build-followup-discussion.md#q-019-発行対象の-app-の決め方) | 発行対象の app の決め方 | 未回答 | | 未決定 |
+| [Q-020](261220-doxy-build-followup-discussion.md#q-020-生成ヘッダーのスレッド-セーフの文面の正本) | 生成ヘッダーのスレッド セーフの文面の正本 | 未回答 | | 未決定 |
+| [Q-021](261220-doxy-build-followup-discussion.md#q-021-生成器の宣言の組み立て方) | 生成器の宣言の組み立て方 | 未回答 | | 未決定 |
+| [Q-022](261220-doxy-build-followup-discussion.md#q-022-版-2-の範囲のコミットの分け方) | 版 2 の範囲のコミットの分け方 | 未回答 | | 未決定 |
+| [Q-023](261220-doxy-build-followup-discussion.md#q-023-版-2-の範囲の実装を始める時点) | 版 2 の範囲の実装を始める時点 | 未回答 | | 未決定 |
+| [Q-024](261220-doxy-build-followup-discussion.md#q-024-版-2-の範囲の局所検証) | 版 2 の範囲の局所検証 | 未回答 | | 未決定 |
 
 ## 対象成果物と合意版
 
@@ -161,6 +179,7 @@ Table: 案件の開始と質問の作成
 | --- | --- | --- |
 | 2026-12-20 12:00 | 案件の開始 | 全体管理文書を作成。対策元は BL-001、BL-002、BL-003、BL-005。BL-004 は依頼により対象外 |
 | 2026-12-20 12:10 | 検討用 Markdown の版 1 の作成 | 確認項目 [Q-001](261220-doxy-build-followup-discussion.md#q-001-署名に含める-doxyfw-のファイル) から [Q-013](261220-doxy-build-followup-discussion.md#q-013-見本にする-app) を提示。対策元の開始時更新は 1.5 のまま |
+| 2026-12-20 12:33 | 回答の確認と版 2 の作成 | 版 1 の全 Q を回答済みとした。[Q-008](261220-doxy-build-followup-discussion.md#q-008-生成するスレッド-セーフの文面) の補足と対話の指示 (局所対策に偏らず、全 app で対称な簡潔明解な最終形を優先) により、全 Q を見直して [Q-014](261220-doxy-build-followup-discussion.md#q-014-doxy-の署名の範囲を定める場所) から [Q-024](261220-doxy-build-followup-discussion.md#q-024-版-2-の範囲の局所検証) を追記 |
 
 ## 反映と検証の記録
 
