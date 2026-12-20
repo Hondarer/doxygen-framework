@@ -1,8 +1,8 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 検討用 Markdown (discussion)
-最終更新日時: 2026-12-20 17:15:09 JST
-最終更新エージェント: claude code (Opus 5.5、セッション c-mod-main-wsl の委譲先)
+最終更新日時: 2026-12-20 17:22:07 JST
+最終更新エージェント: claude code (Opus 5.5) / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261220-doxy-build-followup-overview.md` (削除あり)
 下流文書: `261220-doxy-build-followup-lightadr.md`、`261220-doxy-build-followup-design.md`、`261220-doxy-build-followup-backlog.md` (未作成・削除あり)
@@ -1720,7 +1720,7 @@ A を選択しました (推奨の案です)。補足はありません。ほか
 
 **Status**
 
-未回答
+解決済み
 
 **Question**
 
@@ -1756,12 +1756,15 @@ Windows での `make doxy` の所要時間は、この作業では実行して�
 
 選択方式: 単一選択
 
-- [ ] A: (推奨) コミットの前に、Windows のセッションで makefw と doxyfw の `bin_test` を実行し、`app/cjson` で `make doxy` を 2 回実行して、省略の判定と版の取得を確かめる。
-- [ ] B: Windows では局所検証しない (`bin_test` は push の後の CI に任せる)。
-- [ ] C: その他
-- [ ] X: 意図不明 (詳細な質問内容に再生成すること)
+- ✅ A: (推奨) コミットの前に、Windows のセッションで makefw と doxyfw の `bin_test` を実行し、`app/cjson` で `make doxy` を 2 回実行して、省略の判定と版の取得を確かめる。
+- ➖ B: Windows では局所検証しない (`bin_test` は push の後の CI に任せる)。
+- ➖ C: その他
+- ➖ X: 意図不明 (詳細な質問内容に再生成すること)
 
 その他の回答 / 補足:
+
+回答者: Tetsuo Honda  
+回答日時: 2026-12-20 17:21:31 JST 以前 (エージェントが回答を確認した時刻)
 
 **Recommendation**
 
@@ -1769,6 +1772,10 @@ Windows での `make doxy` の所要時間は、この作業では実行して�
 優先した基準: 両 OS で動作する構成を維持すること、CI で見えない経路を局所検証で補うこと、確認の範囲を OS で結果が変わる箇所に限ること。  
 理由: Windows の `make doxy` を実行する CI はなく、省略の判定が働かなくても失敗にならないため、案 B では Windows の誤りに気付く機会がありません。案 A の `make doxy` の 2 回の実行で、ワークスペース相対パス、`doxygen.exe` の版の行、CR の除去の 3 点をまとめて確かめられます。`bin_test` は CI でも Windows で実行されますが、コミットの前に実行すれば、push の後の CI の失敗を避けられます。入口ページの生成と発行の展開は、`bin_test` のテスト (CI では Windows でも実行) で確かめられるため、`make docs` と `app/calc` の比較は Linux だけにします。  
 重要な制約: Windows のセッションには、取り込みの対象のコミット、`make` の範囲、コミットと push をしないこと、失敗は直さず報告することを明示して依頼します。
+
+**Assessment**
+
+推奨の A が選ばれ、補足はありません。[Q-024](#q-024-版-2-の範囲の局所検証) の A (Linux での仕組みごとの局所の確認と `make docs` の 1 回) に、コミットの前の Windows の確認を加える形で両立し、矛盾はありません。Windows の確認は makefw と doxyfw の `bin_test`、`app/cjson` での `make doxy` の 2 回の実行 (2 回目だけが省略されること)、内容のある `doxy*.warn` に CR が残らないことの 3 点です。doxyfw のファイルの一時変更、`app/calc` の比較、`make docs` は Linux だけで行います。残懸念はありません。LADR-005 の局所検証の決定と、最終仕様の局所検証の手順と受入条件へ反映します。
 
 **Related**
 

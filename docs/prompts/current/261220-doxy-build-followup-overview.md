@@ -1,8 +1,8 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-20 17:15:09 JST
-最終更新エージェント: claude code (Opus 5.5、セッション c-mod-main-wsl の委譲先)
+最終更新日時: 2026-12-20 17:23:06 JST
+最終更新エージェント: claude code (Opus 5.5) / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `../../../../../app/general/docs/prompts/current/261211-public-header-doxygen-inventory-backlog.md` (削除あり)
 下流文書: `261220-doxy-build-followup-discussion.md`、`261220-doxy-build-followup-lightadr.md`、`261220-doxy-build-followup-design.md`、`261220-doxy-build-followup-backlog.md` (未作成・削除あり)
@@ -17,15 +17,15 @@
 
 作成日: 2026-12-20
 
-検討用 Markdown の版: 4
+検討用 Markdown の版: 5
 
-状態: 検討中
+状態: 最終仕様の承認待ち
 
 ## 作業 WBS と進捗管理
 
 凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる末端項目の末尾に `← **CURRENT**` を付けます。
 
-- 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
+- ✅ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 残課題 BL-001、BL-002、BL-003、BL-005 と、着手時点のソース、推進計画の照合
     - ✅ 1.2. 課題・論点の抽出と確認項目 ([Q-001](261220-doxy-build-followup-discussion.md#q-001-署名に含める-doxyfw-のファイル) から [Q-013](261220-doxy-build-followup-discussion.md#q-013-見本にする-app)) の作成
     - ✅ 1.3. ユーザー回答の受付と記録
@@ -33,15 +33,15 @@
     - ✅ 1.3.2. 版 2 のユーザー回答の受付と記録
     - ✅ 1.4. 回答検証、簡易 ADR (`261220-doxy-build-followup-lightadr.md`) 反映、作業 WBS の見直し
     - ✅ 1.5. 対策元の残課題一覧の開始時更新 (メタ情報、BL-001、BL-002、BL-003、BL-005 を検討中にし、下流文書へこの案件のパスを追記する)。まとめ役が 2026-12-20 12:05 に実施
-    - 🔁️ 1.6. 版 4: 第 1 ゲート後の追加確認 ([Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否)) の追記と回答の受付。回答の後に、最終仕様 (3.1) を更新し、第 2 ゲート (3.3) へ進む ← **CURRENT**
-- 🔁️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
+    - ✅ 1.6. 版 4: 第 1 ゲート後の追加確認 ([Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否)) の追記と回答の受付
+- ✅ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
     - ✅ 2.1. 全 6 観点の根拠と、未解決事項・質問がないことの確認
     - ✅ 2.2. 方針確定、簡易 ADR の一致確認、検討用 Markdown の合意版の記録
-    - ⏸️ 2.3. 版 4 の回答の検証、簡易 ADR への反映と、第 1 ゲートの再確認 ([Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否))
+    - ✅ 2.3. 版 4 の回答の検証、簡易 ADR への反映と、第 1 ゲートの再確認 ([Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否))
 - 🔁️ 3. 最終仕様 (`261220-doxy-build-followup-design.md`) の作成と承認の受付 (第 2 ゲート)
-    - 🔁️ 3.1. 最終仕様 (`261220-doxy-build-followup-design.md`) の作成 (委譲先が作成中)
-    - ⏸️ 3.2. 受入条件、正本への反映計画、並行案件との照合
-    - ⏸️ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
+    - ✅ 3.1. 最終仕様 (`261220-doxy-build-followup-design.md`) の作成 (版 5 の決定まで反映)
+    - ✅ 3.2. 受入条件、正本への反映計画、並行案件との照合 (最終仕様の「正本文書とコード コメントへの反映計画」、「実装の順序とコミットの単位」、「局所検証の手順と受入条件」)
+    - 🔁️ 3.3. 最終仕様の承認の受付 (第 2 ゲート)。ユーザーの承認待ち
 - ⏸️ 4. 承認された最終仕様に従った作業の実施
     - ⏸️ 4.1. 省略判定の署名: doxyfw の `bin_internal/list_signature_inputs.sh`、`doxy_signature.py` の v2 の署名と、そのテスト ([Q-014](261220-doxy-build-followup-discussion.md#q-014-doxy-の署名の範囲を定める場所)、[Q-015](261220-doxy-build-followup-discussion.md#q-015-doxy-の署名に加える入力の種類))
     - ⏸️ 4.2. 警告の取り込み: Doxygen の `WARN_LOGFILE` のレコード単位の取り込みと重複除去、そのテスト ([Q-016](261220-doxy-build-followup-discussion.md#q-016-doxygen-の警告の取り込み方))
@@ -50,7 +50,7 @@
     - ⏸️ 4.5. 発行対象: docsfw の `mergeSubfolderDocs` の `*=app/*/docs` 展開 (Pandoc と MkDocs の両方) と、そのテスト ([Q-019](261220-doxy-build-followup-discussion.md#q-019-発行対象の-app-の決め方))
     - ⏸️ 4.6. 生成器の文面: string catalog の生成器のスレッド セーフの種類の表と `@THREAD_SAFETY:<種類>@` の展開、ライブラリのヘッダーとの一致のテスト ([Q-020](261220-doxy-build-followup-discussion.md#q-020-生成ヘッダーのスレッド-セーフの文面の正本)、[Q-021](261220-doxy-build-followup-discussion.md#q-021-生成器の宣言の組み立て方))
     - ⏸️ 4.7. 正本への永続的知見の反映 (対象は最終仕様で確定)
-    - ⏸️ 4.8. 局所検証 ([Q-024](261220-doxy-build-followup-discussion.md#q-024-版-2-の範囲の局所検証)。`app/cjson` と `app/calc` の `make doxy`、`make docs` を 1 回) と、Git リポジトリごとのコミット ([Q-022](261220-doxy-build-followup-discussion.md#q-022-版-2-の範囲のコミットの分け方))
+    - ⏸️ 4.8. 局所検証 ([Q-024](261220-doxy-build-followup-discussion.md#q-024-版-2-の範囲の局所検証)。`app/cjson` と `app/calc` の `make doxy`、`make docs` を 1 回。コミットの前に Windows のセッションで makefw と doxyfw の `bin_test` と `app/cjson` の `make doxy` の 2 回の実行 ([Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否))) と、Git リポジトリごとのコミット ([Q-022](261220-doxy-build-followup-discussion.md#q-022-版-2-の範囲のコミットの分け方))
     - ⏸️ 4.9. 受入条件への適合確認
     - ⏸️ 4.10. 簡易 ADR (`261220-doxy-build-followup-lightadr.md`) の最終確認
     - ⏸️ 4.11. 残課題一覧 (`261220-doxy-build-followup-backlog.md`) の再構築と、対策元の最終状態の記録
@@ -114,7 +114,7 @@ Table: 残件の前提と未解決の判断
 | 入力・根拠 | 確認済み | 2026-12-20 の作業ツリー、対策元 (2026-12-12)、推進計画 (2026-12-11)、Doxygen 1.18.0 の上記 2 ファイル。実行による再現は未実施 |
 | 整合性・依存関係 | 確認済み | 規範が求める文書とテストの更新、推進計画の並行禁止、リポジトリをまたぐコミット。[Q-003](261220-doxy-build-followup-discussion.md#q-003-警告の続きの行の残し方)、[Q-009](261220-doxy-build-followup-discussion.md#q-009-文面の組み立て方)、[Q-010](261220-doxy-build-followup-discussion.md#q-010-コミットの分け方)、[Q-011](261220-doxy-build-followup-discussion.md#q-011-実装を始める時点)、[Q-012](261220-doxy-build-followup-discussion.md#q-012-局所検証で実行する確認) |
 | 実現性・例外 | 確認済み | 署名の渡し方、続きの行の境界、重複除去、文面の変更と組み立て。[Q-002](261220-doxy-build-followup-discussion.md#q-002-署名を計算する場所)、[Q-003](261220-doxy-build-followup-discussion.md#q-003-警告の続きの行の残し方)、[Q-004](261220-doxy-build-followup-discussion.md#q-004-警告の重複を除く単位)、[Q-008](261220-doxy-build-followup-discussion.md#q-008-生成するスレッド-セーフの文面)、[Q-009](261220-doxy-build-followup-discussion.md#q-009-文面の組み立て方) |
-| 受入条件・検証 | 未解決 | Windows での局所検証の要否を [Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否) で確認中。[Q-012](261220-doxy-build-followup-discussion.md#q-012-局所検証で実行する確認)、[Q-013](261220-doxy-build-followup-discussion.md#q-013-見本にする-app)。受入条件は未確定 |
+| 受入条件・検証 | 確認済み | Linux での仕組みごとの局所検証と、コミットの前の Windows での局所検証 ([Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否))。[Q-012](261220-doxy-build-followup-discussion.md#q-012-局所検証で実行する確認)、[Q-013](261220-doxy-build-followup-discussion.md#q-013-見本にする-app)。受入条件は最終仕様の「局所検証の手順と受入条件」 |
 
 ## 質問一覧
 
@@ -156,19 +156,19 @@ Table: 版 4 の質問
 
 | Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
 | --- | --- | --- | --- | --- |
-| [Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否) | Windows での局所検証の要否 | 未回答 | [Q-024](261220-doxy-build-followup-discussion.md#q-024-版-2-の範囲の局所検証) | 未定 (回答の後に LADR-005 へ反映) |
+| [Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否) | Windows での局所検証の要否 | 解決済み | [Q-024](261220-doxy-build-followup-discussion.md#q-024-版-2-の範囲の局所検証) | [LADR-005](261220-doxy-build-followup-lightadr.md#ladr-005-コミット着手の時点局所検証) |
 
 ## 対象成果物と合意版
 
 最終仕様の設計書: `261220-doxy-build-followup-design.md`
 
-検討用 Markdown の合意版 (第 1 ゲート): 版 3 (2026-12-20 13:24)。版 4 の追加確認の回答の後に再確認
+検討用 Markdown の合意版 (第 1 ゲート): 版 5 (2026-12-20 17:23)。版 3 (2026-12-20 13:24) の通過後、版 4 で追加した [Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否) の回答を反映して再確認
 
 最終仕様の合意版 (第 2 ゲート): 未承認
 
 更新予定の成果物: 未確定 (候補は作業 WBS の 4)
 
-受入条件: 未確定 ([Q-012](261220-doxy-build-followup-discussion.md#q-012-局所検証で実行する確認)、[Q-013](261220-doxy-build-followup-discussion.md#q-013-見本にする-app))
+受入条件: 最終仕様の「局所検証の手順と受入条件」(Linux での確認と、コミットの前の Windows での確認)
 
 ## 経緯
 
@@ -186,3 +186,6 @@ Table: 案件の開始と質問の作成
 ## 反映と検証の記録
 
 未着手。作業後の対応箇所、検証結果、未完了項目を記録します。
+| 2026-12-20 17:22 | 版 4 の回答の確認 (検討用 Markdown の版 5) | [Q-025](261220-doxy-build-followup-discussion.md#q-025-windows-での局所検証の要否) は推奨の A で、補足はなし。解決済みにし、簡易 ADR の [LADR-005](261220-doxy-build-followup-lightadr.md#ladr-005-コミット着手の時点局所検証) に Windows での局所検証を追記 |
+| 2026-12-20 17:23 | 第 1 ゲートの再確認 | 6 観点がすべて確認済みで、未解決の Q がないことを確かめた。合意版は版 5 |
+| 2026-12-20 17:23 | 最終仕様の更新 | 局所検証の手順と受入条件に Windows での確認の節を加え、実装の順序にコミットの前の Windows での確認を加えた。第 2 ゲートの承認待ち |

@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-20 17:10:21 JST
+最終更新日時: 2026-12-20 17:22:37 JST
 最終更新エージェント: claude code (Opus 5.5) / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261220-doxy-build-followup-overview.md`、`261220-doxy-build-followup-discussion.md`、`261220-doxy-build-followup-lightadr.md` (削除あり)
@@ -260,8 +260,9 @@ Table: 案件の完了後も参照する規則と理由の記載先
 2. 出力比較のため、変更前の cjson と calc の生成 Markdown と、string-catalog-sample の 6 つのカタログ定義から生成したヘッダーを退避します。
 3. doxyfw の入力一覧と makefw の署名を更新し、Doxygen の警告の取り込み、入口ページの生成の順に変更します。
 4. 12 app の索引を整え、Pandoc と MkDocs の展開処理と親リポジトリの発行設定を更新します。
-5. cplat の生成器で段落を共通化します。各変更に対応するテストと正本文書、コード コメントを反映し、局所検証を行います。
-6. コミットはユーザーの個別の指示を受けて行います。この案件の変更を各サブモジュールで 1 コミットずつにまとめ、案件文書は doxyfw に含めます。その後、親リポジトリのファイルと gitlink を親の 1 コミットにまとめます。
+5. cplat の生成器で段落を共通化します。各変更に対応するテストと正本文書、コード コメントを反映し、Linux で局所検証を行います。
+6. コミットの前に、Windows のセッションへ Windows での局所検証を依頼し、結果を確認します。
+7. コミットはユーザーの個別の指示を受けて行います。この案件の変更を各サブモジュールで 1 コミットずつにまとめ、案件文書は doxyfw に含めます。その後、親リポジトリのファイルと gitlink を親の 1 コミットにまとめます。
 
 ## 局所検証の手順と受入条件
 
@@ -301,4 +302,18 @@ python3 framework/docsfw/bin/text_style_jp.py --dry-run "$file"
 python3 framework/docsfw/bin/text_style_jp.py --in-place "$file"
 ```
 
-ワークスペース全体の `make test` は実行しません。
+### Windows で省略の判定と版の取得を確認する
+
+Windows では、パスの変換、`doxygen.exe` の版の出力の行末、`WARN_LOGFILE` の CR により、署名と警告の結果が Linux と変わる可能性があります。  
+Windows で `make doxy` を実行する CI はなく、省略の判定が働かなくても生成が毎回行われるだけで失敗しません。  
+そのため、コミットの前に Windows のセッションで次の手順を実行します。
+
+1. makefw と doxyfw の `bin_test` を実行し、全件の成功を確認します。
+2. `app/cjson` で `make doxy` を 2 回続けて実行します。入力が同じ 2 回目だけが `Skipping doxy (Doxygen inputs are unchanged)` と表示されれば合格です。これにより、スタンプのワークスペース相対パスと `doxygen.exe` の版の行が、実行ごとに一致することを確かめます。
+3. 内容のある `doxy*.warn` に CR が残っていなければ合格です。
+
+doxyfw のファイルの一時変更による確認、`app/calc` の出力比較、`make docs` は Linux だけで行います。
+
+Windows のセッションへの依頼には、取り込む対象のコミット、`make` を実行するディレクトリ、コミットと push を行わないこと、失敗は修正せずに報告することを明記します。
+
+ワークスペース全体の `make test` は、Linux と Windows のどちらでも実行しません。
