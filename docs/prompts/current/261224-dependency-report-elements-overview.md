@@ -1,0 +1,136 @@
+<!--
+生成元: agree-before-implement スキル
+文書種別: 全体管理文書 (overview)
+最終更新日時: 2026-12-24 08:24:02 JST
+最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
+稼働 OS: Linux (WSL)
+下流文書: `261224-dependency-report-elements-discussion.md`、`261224-dependency-report-elements-lightadr.md`、`261224-dependency-report-elements-design.md`、`261224-dependency-report-elements-backlog.md` (未作成・削除あり)
+再開手順: 作業前に agree-before-implement スキル (`SKILL.md`) を読み込んでください (正規のスキル配置先に見つからない場合は、ワークスペースや環境内のパスから探索してください)。この文書と最新の検討用 Markdown、対象成果物の実態を照合し、作業 WBS の `← **CURRENT**` (並行待機時は `🔁️`) から再開します。
+-->
+
+# 261224 依存関係レポートの高度化 全体管理
+
+## 案件の識別
+
+検討 ID: 261224-dependency-report-elements
+
+検討用 Markdown の版: 1
+
+状態: 検討中
+
+## 作業 WBS と進捗管理
+
+凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる末端項目の末尾に `← **CURRENT**` を付けます。
+
+- 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
+    - ✅ 1.1. 前提条件と要求事項の調査 (いまのレポートの文書とソース、cplat と porter の Doxygen の XML)
+    - ✅ 1.2. 課題・論点の抽出と確認項目 ([Q-001](261224-dependency-report-elements-discussion.md#q-001-ファイルとグループの見せ方) から [Q-017](261224-dependency-report-elements-discussion.md#q-017-csv-と-json-の出力)) の作成
+    - 🔁️ 1.3. ユーザー回答の受付と記録 ← **CURRENT**
+    - ⏸️ 1.4. 回答検証、簡易 ADR (`lightadr.md`) 反映、WBS 見直し
+- ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
+    - ⏸️ 2.1. 全論点の未解決事項・質問の解消確認
+    - ⏸️ 2.2. 方針確定・簡易 ADR 一致確認・合意版記録
+- ⏸️ 3. 最終仕様 (`design.md`) の作成と承認の受付 (第 2 ゲート)
+    - ⏸️ 3.1. 最終仕様 (`261224-dependency-report-elements-design.md`) の作成
+    - ⏸️ 3.2. 受入条件と整合性の確認
+    - ⏸️ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
+- ⏸️ 4. 承認された最終仕様に従った作業の実施
+    - ⏸️ 4.1. データの生成 (`templates/generate-dependency-report.py` の要素、グループ、依存の収集) の変更
+    - ⏸️ 4.2. 画面 (同じファイルの HTML と JavaScript) の変更
+    - ⏸️ 4.3. テスト (`bin_test/test_generate_dependency_report.py` と、画面を動かして確かめる `bin_test/*_probe.js`) の追加と変更
+    - ⏸️ 4.4. 正本ドキュメント (`docs/dependency-report.md`) への反映
+    - ⏸️ 4.5. 実際のデータ (cplat、porter、calc.net) での表示と速さの確認
+    - ⏸️ 4.6. 受入条件への適合確認
+    - ⏸️ 4.7. 簡易 ADR (`lightadr.md`) の最終確認
+    - ⏸️ 4.8. 残課題一覧 (`backlog.md`) の再構築と整理
+- ⏸️ 5. 成果物の承認の受付 (第 3 ゲート)
+    - ⏸️ 5.1. 成果物・検証結果・残課題の提示
+    - ⏸️ 5.2. 成果物の承認の受付 (第 3 ゲート・終了処理)
+
+## 対象と参照資料
+
+対象成果物: 依存関係レポート (`framework/doxyfw/templates/generate-dependency-report.py` と、その出力)
+
+今回の対象範囲: ユーザーの依頼 (2026-12-24、対話) の次の 4 点
+
+- 全体マップの最上位に、いまの「ファイル」に加えて、Doxygen の「グループ」を加える。
+- グループどうしの親子関係を表す。グループどうしの関連として表してもよい。
+- 「ファイル」と「グループ」の子に、定数、enum、マクロ、struct を加え、種類ごとの表示と非表示を容易に選べるようにする。
+- 定数、enum、マクロ、struct がほかの要素に内包されたり、再 define されたりする関係を、関数の呼び出し関係と同じように整理して可視化する。
+
+前提として扱うこと:
+
+- 依頼では docsfw のレポートとされていましたが、依存関係レポートは doxyfw が生成しているため、案件の文書を doxyfw に置きます。
+- 対象は、いまと同じく、1 回の Doxygen の実行に含まれる要素だけです。ほかの app の要素への依存は出しません。
+
+書き込み可能な検討文書: この文書、検討用 Markdown (`discussion.md`)、簡易 ADR (`lightadr.md`)、残課題一覧 (`backlog.md`、必要時)
+
+参照資料と版:
+
+- `framework/doxyfw/docs/dependency-report.md` と `templates/generate-dependency-report.py` (doxyfw ec50640)
+- Doxygen 1.17.0 で、cplat 8e04c3e3 と porter 9cb27d2 (作業ツリーに説明だけの変更あり) から作った XML。リポジトリの外に生成し、件数を数えました。
+
+Table: 調査で数えた件数 (内部向けの設定での XML)
+
+| 対象 | 関数 | マクロ | enum (値) | struct と union | typedef | 関数の外の変数 | グループ (最大の段) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| cplat | 2,280 | 543 | 71 (379) | 152 | 238 | 62 | 25 (3 段) |
+| porter | 1,392 | 402 | 44 (233) | 90 | 131 | 25 | 12 (2 段) |
+
+関数の数は、XML の宣言と定義を別々に数えた値です。レポートは同じ関数をまとめるため、cplat は 1,554 個、porter は 947 個になります (2026-12-24 の時点の生成物)。
+
+## 観点別の確認
+
+| 観点 | 状態 | 根拠・関連 Q |
+| --- | --- | --- |
+| 目的・利用者 | 確認済み | ユーザーの依頼 (対象と参照資料の 4 点)。利用者は、いまのレポートと同じく、レビューとリファクタリングの担当 |
+| 範囲・境界 | 未解決 | Q-004 から Q-007、Q-010、Q-011 |
+| 入力・根拠 | 確認済み | 必要な情報は、いまの XML にある (調査で確認) |
+| 整合性・依存関係 | 未解決 | Q-001 から Q-003、Q-008、Q-009、Q-016 |
+| 実現性・例外 | 未解決 | 要素と依存の増加による表示の速さは、最終仕様で目標を決め、実際のデータで確かめる |
+| 受入条件・検証 | 未解決 | 回答の後に、最終仕様で決める |
+
+## 質問一覧
+
+| Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
+| --- | --- | --- | --- | --- |
+| [Q-001](261224-dependency-report-elements-discussion.md#q-001-ファイルとグループの見せ方) | ファイルとグループの見せ方 | 未回答 | なし | 未反映 |
+| [Q-002](261224-dependency-report-elements-discussion.md#q-002-グループに属さない要素の置き場所) | グループに属さない要素の置き場所 | 未回答 | なし | 未反映 |
+| [Q-003](261224-dependency-report-elements-discussion.md#q-003-グループの親子の表し方) | グループの親子の表し方 | 未回答 | なし | 未反映 |
+| [Q-004](261224-dependency-report-elements-discussion.md#q-004-定数に含めるもの) | 「定数」に含めるもの | 未回答 | なし | 未反映 |
+| [Q-005](261224-dependency-report-elements-discussion.md#q-005-enum-の値の扱い) | enum の値の扱い | 未回答 | なし | 未反映 |
+| [Q-006](261224-dependency-report-elements-discussion.md#q-006-typedef-の扱い) | typedef の扱い | 未回答 | なし | 未反映 |
+| [Q-007](261224-dependency-report-elements-discussion.md#q-007-struct-に含める型の範囲) | struct に含める型の範囲 | 未回答 | なし | 未反映 |
+| [Q-008](261224-dependency-report-elements-discussion.md#q-008-関係の種類の見分け) | 関係の種類の見分け | 未回答 | なし | 未反映 |
+| [Q-009](261224-dependency-report-elements-discussion.md#q-009-マクロを経由する呼び出しの表示) | マクロを経由する呼び出しの表示 | 未回答 | なし | 未反映 |
+| [Q-010](261224-dependency-report-elements-discussion.md#q-010-再-defineの意味) | 「再 define」の意味 | 未回答 | なし | 未反映 |
+| [Q-011](261224-dependency-report-elements-discussion.md#q-011-関数の本体での型の使用) | 関数の本体での型の使用 | 未回答 | なし | 未反映 |
+| [Q-012](261224-dependency-report-elements-discussion.md#q-012-種類の表示を選ぶ場所) | 種類の表示を選ぶ場所 | 未回答 | なし | 未反映 |
+| [Q-013](261224-dependency-report-elements-discussion.md#q-013-最初に表示する種類) | 最初に表示する種類 | 未回答 | なし | 未反映 |
+| [Q-014](261224-dependency-report-elements-discussion.md#q-014-一覧の画面の構成) | 一覧の画面の構成 | 未回答 | なし | 未反映 |
+| [Q-015](261224-dependency-report-elements-discussion.md#q-015-グループの一覧の追加) | グループの一覧の追加 | 未回答 | なし | 未反映 |
+| [Q-016](261224-dependency-report-elements-discussion.md#q-016-level-と分類の対象) | level と分類の対象 | 未回答 | なし | 未反映 |
+| [Q-017](261224-dependency-report-elements-discussion.md#q-017-csv-と-json-の出力) | CSV と JSON の出力 | 未回答 | なし | 未反映 |
+
+## 対象成果物と合意版
+
+最終仕様の設計書: `261224-dependency-report-elements-design.md`
+
+検討用 Markdown の合意版 (第 1 ゲート): 未確定
+
+最終仕様の合意版 (第 2 ゲート): 未承認
+
+更新予定の成果物: 未確定
+
+受入条件: 未確定
+
+## 経緯
+
+| 日時 (JST) | 出来事 | 内容・参照先 |
+| --- | --- | --- |
+| 2026-12-24 08:16 | 案件の開始 | ユーザーが対話で、依存関係レポートの高度化の案件の開始を依頼した。いまのレポートの文書とソースの調査を始めた |
+| 2026-12-24 08:24 | 検討用 Markdown の版 1 | cplat と porter の XML で件数と参照の種類を調べ、Q-001 から Q-017 を作成した |
+
+## 反映と検証の記録
+
+未着手。作業後の対応箇所、検証結果、未完了項目を記録します。
