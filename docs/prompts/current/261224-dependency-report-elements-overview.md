@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-24 08:24:02 JST
+最終更新日時: 2026-12-24 19:20:26 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 下流文書: `261224-dependency-report-elements-discussion.md`、`261224-dependency-report-elements-lightadr.md`、`261224-dependency-report-elements-design.md`、`261224-dependency-report-elements-backlog.md` (未作成・削除あり)
@@ -14,7 +14,7 @@
 
 検討 ID: 261224-dependency-report-elements
 
-検討用 Markdown の版: 1
+検討用 Markdown の版: 2
 
 状態: 検討中
 
@@ -25,8 +25,9 @@
 - 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 前提条件と要求事項の調査 (いまのレポートの文書とソース、cplat と porter の Doxygen の XML)
     - ✅ 1.2. 課題・論点の抽出と確認項目 ([Q-001](261224-dependency-report-elements-discussion.md#q-001-ファイルとグループの見せ方) から [Q-017](261224-dependency-report-elements-discussion.md#q-017-csv-と-json-の出力)) の作成
-    - 🔁️ 1.3. ユーザー回答の受付と記録 ← **CURRENT**
-    - ⏸️ 1.4. 回答検証、簡易 ADR (`lightadr.md`) 反映、WBS 見直し
+    - ✅ 1.3. ユーザー回答の受付と記録
+    - ✅ 1.4. 回答検証、簡易 ADR (`lightadr.md`) 反映、WBS 見直し
+    - 🔁️ 1.5. 版 2 の追加の質問 (Q-018 から Q-021) の回答の受付、検証、簡易 ADR への反映 ← **CURRENT**
 - ⏸️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
     - ⏸️ 2.1. 全論点の未解決事項・質問の解消確認
     - ⏸️ 2.2. 方針確定・簡易 ADR 一致確認・合意版記録
@@ -94,23 +95,27 @@ Table: 調査で数えた件数 (内部向けの設定での XML)
 
 | Q-ID | 論点 | 状態 | 依存・関連 | 反映先の決定 |
 | --- | --- | --- | --- | --- |
-| [Q-001](261224-dependency-report-elements-discussion.md#q-001-ファイルとグループの見せ方) | ファイルとグループの見せ方 | 未回答 | なし | 未反映 |
-| [Q-002](261224-dependency-report-elements-discussion.md#q-002-グループに属さない要素の置き場所) | グループに属さない要素の置き場所 | 未回答 | なし | 未反映 |
-| [Q-003](261224-dependency-report-elements-discussion.md#q-003-グループの親子の表し方) | グループの親子の表し方 | 未回答 | なし | 未反映 |
-| [Q-004](261224-dependency-report-elements-discussion.md#q-004-定数に含めるもの) | 「定数」に含めるもの | 未回答 | なし | 未反映 |
-| [Q-005](261224-dependency-report-elements-discussion.md#q-005-enum-の値の扱い) | enum の値の扱い | 未回答 | なし | 未反映 |
-| [Q-006](261224-dependency-report-elements-discussion.md#q-006-typedef-の扱い) | typedef の扱い | 未回答 | なし | 未反映 |
-| [Q-007](261224-dependency-report-elements-discussion.md#q-007-struct-に含める型の範囲) | struct に含める型の範囲 | 未回答 | なし | 未反映 |
-| [Q-008](261224-dependency-report-elements-discussion.md#q-008-関係の種類の見分け) | 関係の種類の見分け | 未回答 | なし | 未反映 |
-| [Q-009](261224-dependency-report-elements-discussion.md#q-009-マクロを経由する呼び出しの表示) | マクロを経由する呼び出しの表示 | 未回答 | なし | 未反映 |
-| [Q-010](261224-dependency-report-elements-discussion.md#q-010-再-defineの意味) | 「再 define」の意味 | 未回答 | なし | 未反映 |
-| [Q-011](261224-dependency-report-elements-discussion.md#q-011-関数の本体での型の使用) | 関数の本体での型の使用 | 未回答 | なし | 未反映 |
-| [Q-012](261224-dependency-report-elements-discussion.md#q-012-種類の表示を選ぶ場所) | 種類の表示を選ぶ場所 | 未回答 | なし | 未反映 |
-| [Q-013](261224-dependency-report-elements-discussion.md#q-013-最初に表示する種類) | 最初に表示する種類 | 未回答 | なし | 未反映 |
-| [Q-014](261224-dependency-report-elements-discussion.md#q-014-一覧の画面の構成) | 一覧の画面の構成 | 未回答 | なし | 未反映 |
-| [Q-015](261224-dependency-report-elements-discussion.md#q-015-グループの一覧の追加) | グループの一覧の追加 | 未回答 | なし | 未反映 |
-| [Q-016](261224-dependency-report-elements-discussion.md#q-016-level-と分類の対象) | level と分類の対象 | 未回答 | なし | 未反映 |
-| [Q-017](261224-dependency-report-elements-discussion.md#q-017-csv-と-json-の出力) | CSV と JSON の出力 | 未回答 | なし | 未反映 |
+| [Q-001](261224-dependency-report-elements-discussion.md#q-001-ファイルとグループの見せ方) | ファイルとグループの見せ方 | 解決済み | なし | LADR-001 |
+| [Q-002](261224-dependency-report-elements-discussion.md#q-002-グループに属さない要素の置き場所) | グループに属さない要素の置き場所 | 解決済み | なし | LADR-001 |
+| [Q-003](261224-dependency-report-elements-discussion.md#q-003-グループの親子の表し方) | グループの親子の表し方 | 解決済み | なし | LADR-001 |
+| [Q-004](261224-dependency-report-elements-discussion.md#q-004-定数に含めるもの) | 「定数」に含めるもの | 解決済み | なし | LADR-002 |
+| [Q-005](261224-dependency-report-elements-discussion.md#q-005-enum-の値の扱い) | enum の値の扱い | 解決済み | なし | LADR-002 |
+| [Q-006](261224-dependency-report-elements-discussion.md#q-006-typedef-の扱い) | typedef の扱い | 解決済み | なし | LADR-002 |
+| [Q-007](261224-dependency-report-elements-discussion.md#q-007-struct-に含める型の範囲) | struct に含める型の範囲 | 解決済み | なし | LADR-002 |
+| [Q-008](261224-dependency-report-elements-discussion.md#q-008-関係の種類の見分け) | 関係の種類の見分け | 解決済み | なし | LADR-003 |
+| [Q-009](261224-dependency-report-elements-discussion.md#q-009-マクロを経由する呼び出しの表示) | マクロを経由する呼び出しの表示 | 解決済み | なし | LADR-003 |
+| [Q-010](261224-dependency-report-elements-discussion.md#q-010-再-defineの意味) | 「再 define」の意味 | 解決済み | なし | LADR-002 |
+| [Q-011](261224-dependency-report-elements-discussion.md#q-011-関数の本体での型の使用) | 関数の本体での型の使用 | 解決済み | なし | LADR-003 |
+| [Q-012](261224-dependency-report-elements-discussion.md#q-012-種類の表示を選ぶ場所) | 種類の表示を選ぶ場所 | 解決済み | なし | LADR-004 |
+| [Q-013](261224-dependency-report-elements-discussion.md#q-013-最初に表示する種類) | 最初に表示する種類 | 解決済み | なし | LADR-004 |
+| [Q-014](261224-dependency-report-elements-discussion.md#q-014-一覧の画面の構成) | 一覧の画面の構成 | 解決済み | なし | LADR-004 |
+| [Q-015](261224-dependency-report-elements-discussion.md#q-015-グループの一覧の追加) | グループの一覧の追加 | 解決済み | なし | LADR-004 |
+| [Q-016](261224-dependency-report-elements-discussion.md#q-016-level-と分類の対象) | level と分類の対象 | 未解決 | Q-018 から Q-021 | 未反映 |
+| [Q-017](261224-dependency-report-elements-discussion.md#q-017-csv-と-json-の出力) | CSV と JSON の出力 | 解決済み | なし | LADR-005 |
+| [Q-018](261224-dependency-report-elements-discussion.md#q-018-影響しうる範囲の区分) | 影響しうる範囲の区分 | 未回答 | Q-016 | 未反映 |
+| [Q-019](261224-dependency-report-elements-discussion.md#q-019-level-の規則の一本化) | level の規則の一本化 | 未回答 | Q-016 | 未反映 |
+| [Q-020](261224-dependency-report-elements-discussion.md#q-020-影響しうる範囲の表示の方法) | 影響しうる範囲の表示の方法 | 未回答 | Q-016 | 未反映 |
+| [Q-021](261224-dependency-report-elements-discussion.md#q-021-実際の影響の数の表示) | 実際の影響の数の表示 | 未回答 | Q-016 | 未反映 |
 
 ## 対象成果物と合意版
 
@@ -130,6 +135,7 @@ Table: 調査で数えた件数 (内部向けの設定での XML)
 | --- | --- | --- |
 | 2026-12-24 08:16 | 案件の開始 | ユーザーが対話で、依存関係レポートの高度化の案件の開始を依頼した。いまのレポートの文書とソースの調査を始めた |
 | 2026-12-24 08:24 | 検討用 Markdown の版 1 | cplat と porter の XML で件数と参照の種類を調べ、Q-001 から Q-017 を作成した |
+| 2026-12-24 19:20 | Q-001 から Q-017 の回答の確認と検討用 Markdown の版 2 | Q-016 は B、ほかはすべて A。Q-008、Q-009、Q-010、Q-016、Q-017 に補足があった。16 問を解決済みとし、LADR-001 から LADR-005 に記録した。Q-016 は、選択と補足の「規則の一本化」がそのままでは両立せず、「影響しうる範囲」の区別という新しい要求もあるため未解決とし、Q-018 から Q-021 で確認する |
 
 ## 反映と検証の記録
 
