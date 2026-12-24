@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-24 20:54:29 JST
+最終更新日時: 2026-12-24 21:17:39 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 下流文書: `261224-dependency-report-elements-discussion.md`、`261224-dependency-report-elements-lightadr.md`、`261224-dependency-report-elements-design.md`、`261224-dependency-report-elements-backlog.md` (未作成・削除あり)
@@ -14,9 +14,9 @@
 
 検討 ID: 261224-dependency-report-elements
 
-検討用 Markdown の版: 4
+検討用 Markdown の版: 5
 
-状態: 検討中 (版 4 の回答待ち)
+状態: 検討中 (版 5 の回答待ち)
 
 ## 作業 WBS と進捗管理
 
@@ -28,7 +28,8 @@
     - ✅ 1.3. ユーザー回答の受付と記録
     - ✅ 1.4. 回答検証、簡易 ADR (`lightadr.md`) 反映、WBS 見直し
     - ✅ 1.5. 版 2 の追加の質問 (Q-018 から Q-021) の回答の受付、検証、簡易 ADR への反映
-    - 🔁️ 1.6. 版 4 の追加の質問 (Q-022 から Q-032) の回答の受付、検証、簡易 ADR への反映 ← **CURRENT**
+    - ✅ 1.6. 版 4 の追加の質問 (Q-022 から Q-032) の回答の受付、検証、簡易 ADR への反映
+    - 🔁️ 1.7. 版 5 の追加の質問 (Q-033 から Q-035) の回答の受付、検証、簡易 ADR への反映 ← **CURRENT**
 - 🔁️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
     - 🔁️ 2.1. 全論点の未解決事項・質問の解消確認
     - ⏸️ 2.2. 方針確定・簡易 ADR 一致確認・合意版記録
@@ -117,17 +118,20 @@ Table: 調査で数えた件数 (内部向けの設定での XML)
 | [Q-019](261224-dependency-report-elements-discussion.md#q-019-level-の規則の一本化) | level の規則の一本化 | 解決済み | Q-016 | LADR-006 |
 | [Q-020](261224-dependency-report-elements-discussion.md#q-020-影響しうる範囲の表示の方法) | 影響しうる範囲の表示の方法 | 解決済み | Q-016 | LADR-006 |
 | [Q-021](261224-dependency-report-elements-discussion.md#q-021-実際の影響の数の表示) | 実際の影響の数の表示 | 解決済み | Q-016 | LADR-006 |
-| [Q-022](261224-dependency-report-elements-discussion.md#q-022-依存の深さに数える依存) | 依存の深さに数える依存 | 未回答 | なし | 未反映 |
-| [Q-023](261224-dependency-report-elements-discussion.md#q-023-宣言に付いたマクロの扱い) | 宣言に付いたマクロの扱い | 未回答 | なし | 未反映 |
-| [Q-024](261224-dependency-report-elements-discussion.md#q-024-型のメンバーだけを使う関数の扱い) | 型のメンバーだけを使う関数の扱い | 未回答 | なし | 未反映 |
-| [Q-025](261224-dependency-report-elements-discussion.md#q-025-main-の影響しうる範囲) | main の影響しうる範囲 | 未回答 | なし | 未反映 |
-| [Q-026](261224-dependency-report-elements-discussion.md#q-026-c-の要素の影響しうる範囲) | C# の要素の影響しうる範囲 | 未回答 | なし | 未反映 |
-| [Q-027](261224-dependency-report-elements-discussion.md#q-027-c-の静的なメンバーの扱い) | C# の静的なメンバーの扱い | 未回答 | なし | 未反映 |
-| [Q-028](261224-dependency-report-elements-discussion.md#q-028-関係の種類の割り当て) | 関係の種類の割り当て | 未回答 | なし | 未反映 |
-| [Q-029](261224-dependency-report-elements-discussion.md#q-029-一覧の列の入れ替え) | 一覧の列の入れ替え | 未回答 | なし | 未反映 |
-| [Q-030](261224-dependency-report-elements-discussion.md#q-030-次に開いたときに使う設定) | 次に開いたときに使う設定 | 未回答 | なし | 未反映 |
-| [Q-031](261224-dependency-report-elements-discussion.md#q-031-以前の-url-の扱い) | 以前の URL の扱い | 未回答 | なし | 未反映 |
-| [Q-032](261224-dependency-report-elements-discussion.md#q-032-読み飛ばされるソースの扱い) | 読み飛ばされるソースの扱い | 未回答 | なし | 未反映 |
+| [Q-022](261224-dependency-report-elements-discussion.md#q-022-依存の深さに数える依存) | 依存の深さに数える依存 | 解決済み | なし | LADR-006 |
+| [Q-023](261224-dependency-report-elements-discussion.md#q-023-宣言に付いたマクロの扱い) | 宣言に付いたマクロの扱い | 解決済み | なし | LADR-003 |
+| [Q-024](261224-dependency-report-elements-discussion.md#q-024-型のメンバーだけを使う関数の扱い) | 型のメンバーだけを使う関数の扱い | 解決済み | なし | LADR-003 |
+| [Q-025](261224-dependency-report-elements-discussion.md#q-025-main-の影響しうる範囲) | main の影響しうる範囲 | 解決済み | なし | LADR-006 |
+| [Q-026](261224-dependency-report-elements-discussion.md#q-026-c-の要素の影響しうる範囲) | C# の要素の影響しうる範囲 | 解決済み | なし | LADR-006 |
+| [Q-027](261224-dependency-report-elements-discussion.md#q-027-c-の静的なメンバーの扱い) | C# の静的なメンバーの扱い | 解決済み | なし | LADR-002 |
+| [Q-028](261224-dependency-report-elements-discussion.md#q-028-関係の種類の割り当て) | 関係の種類の割り当て | 解決済み | なし | LADR-003 |
+| [Q-029](261224-dependency-report-elements-discussion.md#q-029-一覧の列の入れ替え) | 一覧の列の入れ替え | 解決済み | なし | LADR-004 |
+| [Q-030](261224-dependency-report-elements-discussion.md#q-030-次に開いたときに使う設定) | 次に開いたときに使う設定 | 解決済み | なし | LADR-004 |
+| [Q-031](261224-dependency-report-elements-discussion.md#q-031-以前の-url-の扱い) | 以前の URL の扱い | 解決済み | なし | LADR-004 |
+| [Q-032](261224-dependency-report-elements-discussion.md#q-032-読み飛ばされるソースの扱い) | 読み飛ばされるソースの扱い | 未解決 | Q-033 から Q-035 | 未反映 |
+| [Q-033](261224-dependency-report-elements-discussion.md#q-033-doxygen-の定義を-os-の条件に効かせる方法) | DOXYGEN の定義を OS の条件に効かせる方法 | 未回答 | Q-032 | 未反映 |
+| [Q-034](261224-dependency-report-elements-discussion.md#q-034-1-つのファイルの中の-os-ごとの分岐) | 1 つのファイルの中の OS ごとの分岐 | 未回答 | Q-032 | 未反映 |
+| [Q-035](261224-dependency-report-elements-discussion.md#q-035-文書の生成の設定を変える案件) | 文書の生成の設定を変える案件 | 未回答 | Q-032 | 未反映 |
 
 ## 対象成果物と合意版
 
@@ -150,6 +154,7 @@ Table: 調査で数えた件数 (内部向けの設定での XML)
 | 2026-12-24 19:20 | Q-001 から Q-017 の回答の確認と検討用 Markdown の版 2 | Q-016 は B、ほかはすべて A。Q-008、Q-009、Q-010、Q-016、Q-017 に補足があった。16 問を解決済みとし、LADR-001 から LADR-005 に記録した。Q-016 は、選択と補足の「規則の一本化」がそのままでは両立せず、「影響しうる範囲」の区別という新しい要求もあるため未解決とし、Q-018 から Q-021 で確認する |
 | 2026-12-24 20:06 | 版 2 の回答の確認、第 1 ゲートの通過と検討用 Markdown の版 3 | Q-018 は B、Q-019 から Q-021 は A。補足はなかった。Q-016 も解決済みとし、LADR-006 に記録した。未回答の質問と残った懸念はないため、第 1 ゲートを通過した (合意版は版 3)。表示の速さの目標と受入条件の案は、最終仕様で示して承認を受ける |
 | 2026-12-24 20:54 | 最終仕様の案の確認、第 1 ゲートの通過の取り消しと検討用 Markdown の版 4 | 最終仕様の案を作り、決定を cplat、porter、calc.net の実際のデータに当てはめて確かめた。要素は cplat で 2,423 個、porter で 1,587 個、依存は 9,727 件と 7,282 件。循環は最大 3 個の組。マクロを隠したときの関数の間の線は、いまのレポートと 1 件も違わない。決定といまの動作から決まらない 11 点が見つかったため、第 1 ゲートの通過を取り消し、Q-022 から Q-032 で確認する。Q-018 に書いた、`static` もヘッダーの宣言もない関数の数 (99 個と 63 個) は誤りで、正しくは 12 個と 5 個。Q-025 で訂正した |
+| 2026-12-24 21:17 | 版 4 の回答の確認と検討用 Markdown の版 5 | Q-022 から Q-031 は A、Q-032 は C (その他) で「プラットフォームを横断しても包括的なドキュメントが出るよう、`DOXYGEN` の定義を加えるべき」。`DOXYGEN` は設定で定義済みで、`platform.h` もそれに応じて 2 つの OS のマクロを定義するが、`INCLUDE_PATH` が空のため読まれていないことが分かった。一時的な出力先で試すと、中身が 1 個も出ない cplat のソースが 50 個から 1 個に減った。実現の方法と、行う案件を、Q-033 から Q-035 で確認する |
 
 ## 反映と検証の記録
 

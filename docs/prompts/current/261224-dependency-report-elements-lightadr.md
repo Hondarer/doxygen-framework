@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-24 20:06:44 JST
+最終更新日時: 2026-12-24 21:17:39 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261224-dependency-report-elements-overview.md`、`261224-dependency-report-elements-discussion.md` (削除あり)
@@ -15,11 +15,11 @@
 | 決定 ID | 題名 | 最終更新日 | 源泉 |
 | --- | --- | --- | --- |
 | [LADR-001](#ladr-001-ファイルとグループの見せ方) | ファイルとグループの見せ方 | 2026-12-24 | [Q-001](261224-dependency-report-elements-discussion.md#q-001-ファイルとグループの見せ方)、[Q-002](261224-dependency-report-elements-discussion.md#q-002-グループに属さない要素の置き場所)、[Q-003](261224-dependency-report-elements-discussion.md#q-003-グループの親子の表し方) |
-| [LADR-002](#ladr-002-加える要素の種類) | 加える要素の種類 | 2026-12-24 | [Q-004](261224-dependency-report-elements-discussion.md#q-004-定数に含めるもの)、[Q-005](261224-dependency-report-elements-discussion.md#q-005-enum-の値の扱い)、[Q-006](261224-dependency-report-elements-discussion.md#q-006-typedef-の扱い)、[Q-007](261224-dependency-report-elements-discussion.md#q-007-struct-に含める型の範囲)、[Q-010](261224-dependency-report-elements-discussion.md#q-010-再-defineの意味) |
-| [LADR-003](#ladr-003-関係の種類と表示) | 関係の種類と表示 | 2026-12-24 | [Q-008](261224-dependency-report-elements-discussion.md#q-008-関係の種類の見分け)、[Q-009](261224-dependency-report-elements-discussion.md#q-009-マクロを経由する呼び出しの表示)、[Q-011](261224-dependency-report-elements-discussion.md#q-011-関数の本体での型の使用) |
-| [LADR-004](#ladr-004-種類の選択と一覧) | 種類の選択と一覧 | 2026-12-24 | [Q-012](261224-dependency-report-elements-discussion.md#q-012-種類の表示を選ぶ場所)、[Q-013](261224-dependency-report-elements-discussion.md#q-013-最初に表示する種類)、[Q-014](261224-dependency-report-elements-discussion.md#q-014-一覧の画面の構成)、[Q-015](261224-dependency-report-elements-discussion.md#q-015-グループの一覧の追加) |
+| [LADR-002](#ladr-002-加える要素の種類) | 加える要素の種類 | 2026-12-24 | [Q-004](261224-dependency-report-elements-discussion.md#q-004-定数に含めるもの)、[Q-005](261224-dependency-report-elements-discussion.md#q-005-enum-の値の扱い)、[Q-006](261224-dependency-report-elements-discussion.md#q-006-typedef-の扱い)、[Q-007](261224-dependency-report-elements-discussion.md#q-007-struct-に含める型の範囲)、[Q-010](261224-dependency-report-elements-discussion.md#q-010-再-defineの意味)、[Q-027](261224-dependency-report-elements-discussion.md#q-027-c-の静的なメンバーの扱い) |
+| [LADR-003](#ladr-003-関係の種類と表示) | 関係の種類と表示 | 2026-12-24 | [Q-008](261224-dependency-report-elements-discussion.md#q-008-関係の種類の見分け)、[Q-009](261224-dependency-report-elements-discussion.md#q-009-マクロを経由する呼び出しの表示)、[Q-011](261224-dependency-report-elements-discussion.md#q-011-関数の本体での型の使用)、[Q-023](261224-dependency-report-elements-discussion.md#q-023-宣言に付いたマクロの扱い)、[Q-024](261224-dependency-report-elements-discussion.md#q-024-型のメンバーだけを使う関数の扱い)、[Q-028](261224-dependency-report-elements-discussion.md#q-028-関係の種類の割り当て) |
+| [LADR-004](#ladr-004-種類の選択と一覧) | 種類の選択と一覧 | 2026-12-24 | [Q-012](261224-dependency-report-elements-discussion.md#q-012-種類の表示を選ぶ場所)、[Q-013](261224-dependency-report-elements-discussion.md#q-013-最初に表示する種類)、[Q-014](261224-dependency-report-elements-discussion.md#q-014-一覧の画面の構成)、[Q-015](261224-dependency-report-elements-discussion.md#q-015-グループの一覧の追加)、[Q-029](261224-dependency-report-elements-discussion.md#q-029-一覧の列の入れ替え)、[Q-030](261224-dependency-report-elements-discussion.md#q-030-次に開いたときに使う設定)、[Q-031](261224-dependency-report-elements-discussion.md#q-031-以前の-url-の扱い) |
 | [LADR-005](#ladr-005-csv-の出力) | CSV の出力 | 2026-12-24 | [Q-017](261224-dependency-report-elements-discussion.md#q-017-csv-と-json-の出力) |
-| [LADR-006](#ladr-006-影響しうる範囲と-level) | 影響しうる範囲と level | 2026-12-24 | [Q-016](261224-dependency-report-elements-discussion.md#q-016-level-と分類の対象)、[Q-018](261224-dependency-report-elements-discussion.md#q-018-影響しうる範囲の区分)、[Q-019](261224-dependency-report-elements-discussion.md#q-019-level-の規則の一本化)、[Q-020](261224-dependency-report-elements-discussion.md#q-020-影響しうる範囲の表示の方法)、[Q-021](261224-dependency-report-elements-discussion.md#q-021-実際の影響の数の表示) |
+| [LADR-006](#ladr-006-影響しうる範囲と-level) | 影響しうる範囲と level | 2026-12-24 | [Q-016](261224-dependency-report-elements-discussion.md#q-016-level-と分類の対象)、[Q-018](261224-dependency-report-elements-discussion.md#q-018-影響しうる範囲の区分)、[Q-019](261224-dependency-report-elements-discussion.md#q-019-level-の規則の一本化)、[Q-020](261224-dependency-report-elements-discussion.md#q-020-影響しうる範囲の表示の方法)、[Q-021](261224-dependency-report-elements-discussion.md#q-021-実際の影響の数の表示)、[Q-022](261224-dependency-report-elements-discussion.md#q-022-依存の深さに数える依存)、[Q-025](261224-dependency-report-elements-discussion.md#q-025-main-の影響しうる範囲)、[Q-026](261224-dependency-report-elements-discussion.md#q-026-c-の要素の影響しうる範囲) |
 
 ## LADR-001 ファイルとグループの見せ方
 
@@ -71,6 +71,7 @@
 - struct、union、enum の `typedef` は本体にまとめ、ほかの `typedef` は「型の別名」とします。
 - 型の種類の画面の名前は「型 (struct など)」とし、struct か union かなどは詳細の欄に出します。
 - 「再 define」は、別の名前を付け直すマクロを指します。同じ名前で範囲の違うマクロは、ファイルの違う別々の要素とし、名前だけでまとめません。
+- C# では、`static` のメンバー変数を定数か変数とします。プロパティは、クラスの一部とします。
 
 ### 経緯
 
@@ -81,6 +82,7 @@
 | 2026-12-24 19:18 | [Q-006](261224-dependency-report-elements-discussion.md#q-006-typedef-の扱い) | A | なし | 新規に決定 |
 | 2026-12-24 19:18 | [Q-007](261224-dependency-report-elements-discussion.md#q-007-struct-に含める型の範囲) | A | なし | 新規に決定 |
 | 2026-12-24 19:18 | [Q-010](261224-dependency-report-elements-discussion.md#q-010-再-defineの意味) | A | 各ファイルの define など、スコープが違う同名の define は同時に存在しうる。 | 新規に決定 |
+| 2026-12-24 21:09 | [Q-027](261224-dependency-report-elements-discussion.md#q-027-c-の静的なメンバーの扱い) | A | なし | C# の静的なメンバーの扱いを追加 |
 
 ## LADR-003 関係の種類と表示
 
@@ -101,6 +103,9 @@
 - 「凡例」のボタンを置き、ページ内の、ドラッグで動かせて開閉できる重ね表示で、線と要素の見た目の意味を示します。
 - マクロを表示しているときは、途中のマクロを通る線だけにします。途中のマクロには印を付け、詳細の欄に、どこからどこへの中継かを出します。マクロを表示していないときは、いまと同じ直接の線にします。
 - 型の使用は、引数と戻り値に加えて、関数の本体での使用も表示します。
+- `CPLAT_EXPORT` など、関数の宣言に付いたマクロも、使用先に入れます。
+- 型の名前を書かずにメンバーだけを使う関数も、その型の使用元に数えます。
+- 関係の種類は、使う側と使われる側の種類の組で決めます。関数から関数、マクロから関数は「呼び出し」、関数からほかの種類と、定数と変数から型への参照は「使用」、型から型への参照は「内包」、残りは「定義」です。派生クラスから基底クラスは「内包」とします。
 
 ### 経緯
 
@@ -109,6 +114,9 @@
 | 2026-12-24 19:18 | [Q-008](261224-dependency-report-elements-discussion.md#q-008-関係の種類の見分け) | A | 表現が多くなるので、「凡例」ボタンを押したら、別ウインドウに凡例を表示できると良い。ページ内のドラッグ可能なエキスパンド部品のオーバーレイでもよい。 | 新規に決定 |
 | 2026-12-24 19:18 | [Q-009](261224-dependency-report-elements-discussion.md#q-009-マクロを経由する呼び出しの表示) | A | 中継箇所は表示しているときはわかるとよい。 | 新規に決定 |
 | 2026-12-24 19:18 | [Q-011](261224-dependency-report-elements-discussion.md#q-011-関数の本体での型の使用) | A | なし | 新規に決定 |
+| 2026-12-24 21:09 | [Q-023](261224-dependency-report-elements-discussion.md#q-023-宣言に付いたマクロの扱い) | A | なし | 宣言に付いたマクロの扱いを追加 |
+| 2026-12-24 21:09 | [Q-024](261224-dependency-report-elements-discussion.md#q-024-型のメンバーだけを使う関数の扱い) | A | なし | メンバーだけを使う関数の扱いを追加 |
+| 2026-12-24 21:09 | [Q-028](261224-dependency-report-elements-discussion.md#q-028-関係の種類の割り当て) | A | なし | 関係の割り当てを追加 |
 
 ## LADR-004 種類の選択と一覧
 
@@ -129,6 +137,9 @@
 - 最初は関数だけを表示し、次に開いたときは前回の選択を使います。
 - 「関数一覧」を、種類の列を持つ 1 つの「要素一覧」にまとめます。
 - 「グループ一覧」を加え、親のグループ、要素の数 (種類ごと)、またがるファイルの数を列に持たせます。
+- 要素一覧では、「export」「呼び出し先」「呼び出し元」などの列を、「範囲」「使用先」「使用元」などの列に入れ替え、12 列とします。
+- 種類、範囲、分け方の選択を、すべてのレポートで共通に覚え、次に開いたときに使います。
+- 以前の URL の項目名は読みません。
 
 ### 経緯
 
@@ -138,6 +149,9 @@
 | 2026-12-24 19:18 | [Q-013](261224-dependency-report-elements-discussion.md#q-013-最初に表示する種類) | A | なし | 新規に決定 |
 | 2026-12-24 19:18 | [Q-014](261224-dependency-report-elements-discussion.md#q-014-一覧の画面の構成) | A | なし | 新規に決定 |
 | 2026-12-24 19:18 | [Q-015](261224-dependency-report-elements-discussion.md#q-015-グループの一覧の追加) | A | なし | 新規に決定 |
+| 2026-12-24 21:09 | [Q-029](261224-dependency-report-elements-discussion.md#q-029-一覧の列の入れ替え) | A | なし | 列の入れ替えを追加 |
+| 2026-12-24 21:09 | [Q-030](261224-dependency-report-elements-discussion.md#q-030-次に開いたときに使う設定) | A | なし | 覚える設定を追加 |
+| 2026-12-24 21:09 | [Q-031](261224-dependency-report-elements-discussion.md#q-031-以前の-url-の扱い) | A | なし | 以前の URL の扱いを追加 |
 
 ## LADR-005 CSV の出力
 
@@ -189,6 +203,9 @@
 - いまの関数の分類は、「呼び出しの分類」として、関数の列に残します。
 - 範囲は、すべてのタブに共通のボタン、一覧の列、詳細の欄、マップの枠線の太さで示します。
 - 一覧に、間接を含む使用元の数と、影響を受けるファイルの数を加えます。
+- 依存の深さには、マクロや型の使用も含めて、すべての種類への依存を数えます。
+- `main` も規則のとおり app 内とします。
+- C# の要素の範囲は、アクセス修飾子で決めます。`public` は公開、`internal` は app 内、`private` はファイル内です。`src` の下は、`public` でも app 内とします。
 
 ### 経緯
 
@@ -199,3 +216,6 @@
 | 2026-12-24 20:04 | [Q-019](261224-dependency-report-elements-discussion.md#q-019-level-の規則の一本化) | A | なし | level を共通の規則に決定 |
 | 2026-12-24 20:04 | [Q-020](261224-dependency-report-elements-discussion.md#q-020-影響しうる範囲の表示の方法) | A | なし | 表示の方法を決定 |
 | 2026-12-24 20:04 | [Q-021](261224-dependency-report-elements-discussion.md#q-021-実際の影響の数の表示) | A | なし | 実際の影響の数の追加を決定 |
+| 2026-12-24 21:09 | [Q-022](261224-dependency-report-elements-discussion.md#q-022-依存の深さに数える依存) | A | なし | 深さの数え方を追加 |
+| 2026-12-24 21:09 | [Q-025](261224-dependency-report-elements-discussion.md#q-025-main-の影響しうる範囲) | A | なし | `main` の扱いを追加 |
+| 2026-12-24 21:09 | [Q-026](261224-dependency-report-elements-discussion.md#q-026-c-の要素の影響しうる範囲) | A | なし | C# の扱いを追加 |
