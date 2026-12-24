@@ -156,6 +156,7 @@ CATEGORY が指定された場合、makefile は次の処理を自動的に行�
     - SUBCATEGORY なし: `/tmp/doxyfw-tmp-{UID}/{CATEGORY}/run.XXXXXX/` 配下を使用します。
     - SUBCATEGORY あり: `/tmp/doxyfw-tmp-{UID}/{CATEGORY}_{SUBCATEGORY}/run.XXXXXX/` 配下を使用します。
 4. `INPUT_FILTER` を `framework/doxyfw/bin_internal/input-filter.py` の絶対パスへ置き換えます。
+    - `input-filter.py` は、PlantUML のコード フェンスを取り除き、OS の条件で分かれたソースの中身を両方とも Doxygen に渡します。変換の規則と、app で必要な `INCLUDE_PATH` の設定は、[OS の条件で分かれたソースの文書化](os-conditional-sources.md) を参照してください。
 5. 入力ファイルの絶対パスに非 ASCII 文字が含まれていないかを `framework/doxyfw/bin_internal/check-input-filenames.py` で検査し、含まれていればエラーで中止します。
     - Windows の Doxygen は、`INPUT_FILTER` へ渡すパスを ANSI コード ページで解釈するため、非 ASCII のパスでは強制終了するか、ファイルの内容が警告なしに欠落します。Doxygen 側の制約のため、OS を問わず同じ条件で検査します。
 6. 書き換えた一時 Doxyfile で Doxygen を実行します。

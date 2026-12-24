@@ -20,6 +20,7 @@ Doxygen と Doxybook2 を連携させ、ソース コードから HTML 仕様書
 - [ドキュメントの性質に応じた出し分け](document-separation.md) - 公開 API と内部仕様の分離構成、コメント同期
 - [makefile の利用方法](makefile-usage.md) - make コマンドによる生成手順とオプション
 - [入力ファイルの選択](choose-input.md) - Doxyfile での解析対象ディレクトリ指定方法
+- [OS の条件で分かれたソースの文書化](os-conditional-sources.md) - `INCLUDE_PATH` の設定と、Linux 用と Windows 用の中身を両方とも出す変換の仕様
 
 ### フレームワークの保守
 
