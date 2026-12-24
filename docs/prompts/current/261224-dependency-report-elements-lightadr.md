@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-25 07:08:56 JST
+最終更新日時: 2026-12-25 08:19:53 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261224-dependency-report-elements-overview.md`、`261224-dependency-report-elements-discussion.md` (削除あり)
@@ -15,12 +15,13 @@
 | 決定 ID | 題名 | 最終更新日 | 源泉 |
 | --- | --- | --- | --- |
 | [LADR-001](#ladr-001-ファイルとグループの見せ方) | ファイルとグループの見せ方 | 2026-12-24 | [Q-001](261224-dependency-report-elements-discussion.md#q-001-ファイルとグループの見せ方)、[Q-002](261224-dependency-report-elements-discussion.md#q-002-グループに属さない要素の置き場所)、[Q-003](261224-dependency-report-elements-discussion.md#q-003-グループの親子の表し方) |
-| [LADR-002](#ladr-002-加える要素の種類) | 加える要素の種類 | 2026-12-24 | [Q-004](261224-dependency-report-elements-discussion.md#q-004-定数に含めるもの)、[Q-005](261224-dependency-report-elements-discussion.md#q-005-enum-の値の扱い)、[Q-006](261224-dependency-report-elements-discussion.md#q-006-typedef-の扱い)、[Q-007](261224-dependency-report-elements-discussion.md#q-007-struct-に含める型の範囲)、[Q-010](261224-dependency-report-elements-discussion.md#q-010-再-defineの意味)、[Q-027](261224-dependency-report-elements-discussion.md#q-027-c-の静的なメンバーの扱い) |
+| [LADR-002](#ladr-002-加える要素の種類) | 加える要素の種類 | 2026-12-25 | [Q-004](261224-dependency-report-elements-discussion.md#q-004-定数に含めるもの)、[Q-005](261224-dependency-report-elements-discussion.md#q-005-enum-の値の扱い)、[Q-006](261224-dependency-report-elements-discussion.md#q-006-typedef-の扱い)、[Q-007](261224-dependency-report-elements-discussion.md#q-007-struct-に含める型の範囲)、[Q-010](261224-dependency-report-elements-discussion.md#q-010-再-defineの意味)、[Q-027](261224-dependency-report-elements-discussion.md#q-027-c-の静的なメンバーの扱い)、[Q-036](261224-dependency-report-elements-discussion.md#q-036-os-ごとのファイルに定義が分かれた関数の扱い) |
 | [LADR-003](#ladr-003-関係の種類と表示) | 関係の種類と表示 | 2026-12-24 | [Q-008](261224-dependency-report-elements-discussion.md#q-008-関係の種類の見分け)、[Q-009](261224-dependency-report-elements-discussion.md#q-009-マクロを経由する呼び出しの表示)、[Q-011](261224-dependency-report-elements-discussion.md#q-011-関数の本体での型の使用)、[Q-023](261224-dependency-report-elements-discussion.md#q-023-宣言に付いたマクロの扱い)、[Q-024](261224-dependency-report-elements-discussion.md#q-024-型のメンバーだけを使う関数の扱い)、[Q-028](261224-dependency-report-elements-discussion.md#q-028-関係の種類の割り当て) |
 | [LADR-004](#ladr-004-種類の選択と一覧) | 種類の選択と一覧 | 2026-12-24 | [Q-012](261224-dependency-report-elements-discussion.md#q-012-種類の表示を選ぶ場所)、[Q-013](261224-dependency-report-elements-discussion.md#q-013-最初に表示する種類)、[Q-014](261224-dependency-report-elements-discussion.md#q-014-一覧の画面の構成)、[Q-015](261224-dependency-report-elements-discussion.md#q-015-グループの一覧の追加)、[Q-029](261224-dependency-report-elements-discussion.md#q-029-一覧の列の入れ替え)、[Q-030](261224-dependency-report-elements-discussion.md#q-030-次に開いたときに使う設定)、[Q-031](261224-dependency-report-elements-discussion.md#q-031-以前の-url-の扱い) |
 | [LADR-005](#ladr-005-csv-の出力) | CSV の出力 | 2026-12-24 | [Q-017](261224-dependency-report-elements-discussion.md#q-017-csv-と-json-の出力) |
 | [LADR-006](#ladr-006-影響しうる範囲と-level) | 影響しうる範囲と level | 2026-12-24 | [Q-016](261224-dependency-report-elements-discussion.md#q-016-level-と分類の対象)、[Q-018](261224-dependency-report-elements-discussion.md#q-018-影響しうる範囲の区分)、[Q-019](261224-dependency-report-elements-discussion.md#q-019-level-の規則の一本化)、[Q-020](261224-dependency-report-elements-discussion.md#q-020-影響しうる範囲の表示の方法)、[Q-021](261224-dependency-report-elements-discussion.md#q-021-実際の影響の数の表示)、[Q-022](261224-dependency-report-elements-discussion.md#q-022-依存の深さに数える依存)、[Q-025](261224-dependency-report-elements-discussion.md#q-025-main-の影響しうる範囲)、[Q-026](261224-dependency-report-elements-discussion.md#q-026-c-の要素の影響しうる範囲) |
 | [LADR-007](#ladr-007-os-を横断した文書の生成) | OS を横断した文書の生成 | 2026-12-25 | [Q-032](261224-dependency-report-elements-discussion.md#q-032-読み飛ばされるソースの扱い)、[Q-033](261224-dependency-report-elements-discussion.md#q-033-doxygen-の定義を-os-の条件に効かせる方法)、[Q-034](261224-dependency-report-elements-discussion.md#q-034-1-つのファイルの中の-os-ごとの分岐)、[Q-035](261224-dependency-report-elements-discussion.md#q-035-文書の生成の設定を変える案件) |
+| [LADR-008](#ladr-008-多くの要素の並べ方) | 多くの要素の並べ方 | 2026-12-25 | [Q-037](261224-dependency-report-elements-discussion.md#q-037-多くの要素を表示するときの並べ方) |
 
 ## LADR-001 ファイルとグループの見せ方
 
@@ -54,7 +55,7 @@
 ## LADR-002 加える要素の種類
 
 決定者: Tetsuo Honda  
-最終更新日: 2026-12-24
+最終更新日: 2026-12-25
 
 ### 背景と課題
 
@@ -64,6 +65,7 @@
 
 - struct と enum の多くは `typedef struct foo { ... } foo;` の形で定義され、Doxygen は本体と `typedef` を別々に出力します。
 - 同じ名前のマクロを、複数の `.c` で定義している例が、cplat に 3 つ、porter に 4 つあります。
+- 両方の OS のソースを読むと、1 つの宣言に対して Linux 用と Windows 用のファイルに定義が 1 つずつある関数が、cplat に 121 組あります。Doxygen の出力では、使用元が片方の定義だけに付きます。 ([Q-036](261224-dependency-report-elements-discussion.md#q-036-os-ごとのファイルに定義が分かれた関数の扱い) の Context)
 
 ### 決定
 
@@ -73,6 +75,7 @@
 - 型の種類の画面の名前は「型 (struct など)」とし、struct か union かなどは詳細の欄に出します。
 - 「再 define」は、別の名前を付け直すマクロを指します。同じ名前で範囲の違うマクロは、ファイルの違う別々の要素とし、名前だけでまとめません。
 - C# では、`static` のメンバー変数を定数か変数とします。プロパティは、クラスの一部とします。
+- OS ごとのファイルに定義が分かれた関数は、定義ごとに要素とし、使用元を両方の定義に付けます。
 
 ### 経緯
 
@@ -84,6 +87,7 @@
 | 2026-12-24 19:18 | [Q-007](261224-dependency-report-elements-discussion.md#q-007-struct-に含める型の範囲) | A | なし | 新規に決定 |
 | 2026-12-24 19:18 | [Q-010](261224-dependency-report-elements-discussion.md#q-010-再-defineの意味) | A | 各ファイルの define など、スコープが違う同名の define は同時に存在しうる。 | 新規に決定 |
 | 2026-12-24 21:09 | [Q-027](261224-dependency-report-elements-discussion.md#q-027-c-の静的なメンバーの扱い) | A | なし | C# の静的なメンバーの扱いを追加 |
+| 2026-12-25 08:19 | [Q-036](261224-dependency-report-elements-discussion.md#q-036-os-ごとのファイルに定義が分かれた関数の扱い) | A | なし | OS ごとに定義が分かれた関数の扱いを追加 |
 
 ## LADR-003 関係の種類と表示
 
@@ -252,3 +256,27 @@ OS ごとの条件で囲まれたソースを Doxygen が読み飛ばすため�
 | 2026-12-25 06:59 | [Q-033](261224-dependency-report-elements-discussion.md#q-033-doxygen-の定義を-os-の条件に効かせる方法) | A | なし | 実現の方法を追加 |
 | 2026-12-25 06:59 | [Q-034](261224-dependency-report-elements-discussion.md#q-034-1-つのファイルの中の-os-ごとの分岐) | A | この処理で Q-033 の効果が発生する機会がないように思うが、両方有効にすると理解した。 | 変換の処理と、両方を有効にすることを追加 |
 | 2026-12-25 06:59 | [Q-035](261224-dependency-report-elements-discussion.md#q-035-文書の生成の設定を変える案件) | A | なし | 行う案件と順序を追加 |
+
+## LADR-008 多くの要素の並べ方
+
+決定者: Tetsuo Honda  
+最終更新日: 2026-12-25
+
+### 背景と課題
+
+要素の種類を増やすと、使用元が非常に多い要素が現れ、全体マップの位置の計算に時間がかかります。
+
+### 得られた事実
+
+- cplat で最も多い `CPLAT_OK` は、880 個の要素から使われています。1 つ先の要素が 300 個を超えるのは、3,537 個のうち 5 個です。 ([Q-037](261224-dependency-report-elements-discussion.md#q-037-多くの要素を表示するときの並べ方) の Context)
+- 試作では、`CPLAT_OK` の選択に、位置を計算すると 6.3 秒から 8.9 秒、計算しないと 3.8 秒から 4.6 秒かかりました。 ([Q-037](261224-dependency-report-elements-discussion.md#q-037-多くの要素を表示するときの並べ方) の Context)
+
+### 決定
+
+- 全体マップで 300 個を超える要素を表示するときは、要素の位置を計算せず、箱ごとに格子状に並べます。300 個以下の場合は、これまでと同じ並べ方です。
+
+### 経緯
+
+| 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
+| --- | --- | --- | --- | --- |
+| 2026-12-25 08:19 | [Q-037](261224-dependency-report-elements-discussion.md#q-037-多くの要素を表示するときの並べ方) | A | なし | 新規に決定 |
