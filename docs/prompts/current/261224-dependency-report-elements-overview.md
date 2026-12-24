@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-24 21:17:39 JST
+最終更新日時: 2026-12-25 07:08:56 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 下流文書: `261224-dependency-report-elements-discussion.md`、`261224-dependency-report-elements-lightadr.md`、`261224-dependency-report-elements-design.md`、`261224-dependency-report-elements-backlog.md` (未作成・削除あり)
@@ -14,30 +14,31 @@
 
 検討 ID: 261224-dependency-report-elements
 
-検討用 Markdown の版: 5
+検討用 Markdown の版: 6
 
-状態: 検討中 (版 5 の回答待ち)
+状態: 合意済み (最終仕様の作成中)
 
 ## 作業 WBS と進捗管理
 
 凡例: ⏸️ 未着手、🔁️ 実施中、🚫 ブロック中、⚠️ 要注意、✅ 完了。現在取り組んでいる末端項目の末尾に `← **CURRENT**` を付けます。
 
-- 🔁️ 1. 検討用 Markdown のための情報収集と質問の実施
+- ✅ 1. 検討用 Markdown のための情報収集と質問の実施
     - ✅ 1.1. 前提条件と要求事項の調査 (いまのレポートの文書とソース、cplat と porter の Doxygen の XML)
     - ✅ 1.2. 課題・論点の抽出と確認項目 ([Q-001](261224-dependency-report-elements-discussion.md#q-001-ファイルとグループの見せ方) から [Q-017](261224-dependency-report-elements-discussion.md#q-017-csv-と-json-の出力)) の作成
     - ✅ 1.3. ユーザー回答の受付と記録
     - ✅ 1.4. 回答検証、簡易 ADR (`lightadr.md`) 反映、WBS 見直し
     - ✅ 1.5. 版 2 の追加の質問 (Q-018 から Q-021) の回答の受付、検証、簡易 ADR への反映
     - ✅ 1.6. 版 4 の追加の質問 (Q-022 から Q-032) の回答の受付、検証、簡易 ADR への反映
-    - 🔁️ 1.7. 版 5 の追加の質問 (Q-033 から Q-035) の回答の受付、検証、簡易 ADR への反映 ← **CURRENT**
-- 🔁️ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
-    - 🔁️ 2.1. 全論点の未解決事項・質問の解消確認
-    - ⏸️ 2.2. 方針確定・簡易 ADR 一致確認・合意版記録
+    - ✅ 1.7. 版 5 の追加の質問 (Q-033 から Q-035) の回答の受付、検証、簡易 ADR への反映
+- ✅ 2. 前提合意と残懸念の解消 (第 1 ゲート: 自動通過)
+    - ✅ 2.1. 全論点の未解決事項・質問の解消確認
+    - ✅ 2.2. 方針確定・簡易 ADR 一致確認・合意版記録
 - 🔁️ 3. 最終仕様 (`design.md`) の作成と承認の受付 (第 2 ゲート)
-    - 🔁️ 3.1. 最終仕様 (`261224-dependency-report-elements-design.md`) の作成
+    - 🔁️ 3.1. 最終仕様 (`261224-dependency-report-elements-design.md`) の作成 ← **CURRENT**
     - ⏸️ 3.2. 受入条件と整合性の確認
     - ⏸️ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
 - ⏸️ 4. 承認された最終仕様に従った作業の実施
+    - ⏸️ 4.0. 文書の生成の設定 (`Doxyfile` の `INCLUDE_PATH`、`bin_internal/input-filter.py` の OS の条件の変換、cplat のコメントの重複の修正) と、全 app の文書の差分の確認
     - ⏸️ 4.1. データの生成 (`templates/generate-dependency-report.py` の要素、グループ、依存の収集) の変更
     - ⏸️ 4.2. 画面 (同じファイルの HTML と JavaScript) の変更
     - ⏸️ 4.3. テスト (`bin_test/test_generate_dependency_report.py` と、画面を動かして確かめる `bin_test/*_probe.js`) の追加と変更
@@ -128,16 +129,16 @@ Table: 調査で数えた件数 (内部向けの設定での XML)
 | [Q-029](261224-dependency-report-elements-discussion.md#q-029-一覧の列の入れ替え) | 一覧の列の入れ替え | 解決済み | なし | LADR-004 |
 | [Q-030](261224-dependency-report-elements-discussion.md#q-030-次に開いたときに使う設定) | 次に開いたときに使う設定 | 解決済み | なし | LADR-004 |
 | [Q-031](261224-dependency-report-elements-discussion.md#q-031-以前の-url-の扱い) | 以前の URL の扱い | 解決済み | なし | LADR-004 |
-| [Q-032](261224-dependency-report-elements-discussion.md#q-032-読み飛ばされるソースの扱い) | 読み飛ばされるソースの扱い | 未解決 | Q-033 から Q-035 | 未反映 |
-| [Q-033](261224-dependency-report-elements-discussion.md#q-033-doxygen-の定義を-os-の条件に効かせる方法) | DOXYGEN の定義を OS の条件に効かせる方法 | 未回答 | Q-032 | 未反映 |
-| [Q-034](261224-dependency-report-elements-discussion.md#q-034-1-つのファイルの中の-os-ごとの分岐) | 1 つのファイルの中の OS ごとの分岐 | 未回答 | Q-032 | 未反映 |
-| [Q-035](261224-dependency-report-elements-discussion.md#q-035-文書の生成の設定を変える案件) | 文書の生成の設定を変える案件 | 未回答 | Q-032 | 未反映 |
+| [Q-032](261224-dependency-report-elements-discussion.md#q-032-読み飛ばされるソースの扱い) | 読み飛ばされるソースの扱い | 解決済み | Q-033 から Q-035 | LADR-007 |
+| [Q-033](261224-dependency-report-elements-discussion.md#q-033-doxygen-の定義を-os-の条件に効かせる方法) | DOXYGEN の定義を OS の条件に効かせる方法 | 解決済み | Q-032 | LADR-007 |
+| [Q-034](261224-dependency-report-elements-discussion.md#q-034-1-つのファイルの中の-os-ごとの分岐) | 1 つのファイルの中の OS ごとの分岐 | 解決済み | Q-032 | LADR-007 |
+| [Q-035](261224-dependency-report-elements-discussion.md#q-035-文書の生成の設定を変える案件) | 文書の生成の設定を変える案件 | 解決済み | Q-032 | LADR-007 |
 
 ## 対象成果物と合意版
 
 最終仕様の設計書: `261224-dependency-report-elements-design.md`
 
-検討用 Markdown の合意版 (第 1 ゲート): 未確定
+検討用 Markdown の合意版 (第 1 ゲート): 版 6
 
 最終仕様の合意版 (第 2 ゲート): 未承認
 
@@ -155,6 +156,7 @@ Table: 調査で数えた件数 (内部向けの設定での XML)
 | 2026-12-24 20:06 | 版 2 の回答の確認、第 1 ゲートの通過と検討用 Markdown の版 3 | Q-018 は B、Q-019 から Q-021 は A。補足はなかった。Q-016 も解決済みとし、LADR-006 に記録した。未回答の質問と残った懸念はないため、第 1 ゲートを通過した (合意版は版 3)。表示の速さの目標と受入条件の案は、最終仕様で示して承認を受ける |
 | 2026-12-24 20:54 | 最終仕様の案の確認、第 1 ゲートの通過の取り消しと検討用 Markdown の版 4 | 最終仕様の案を作り、決定を cplat、porter、calc.net の実際のデータに当てはめて確かめた。要素は cplat で 2,423 個、porter で 1,587 個、依存は 9,727 件と 7,282 件。循環は最大 3 個の組。マクロを隠したときの関数の間の線は、いまのレポートと 1 件も違わない。決定といまの動作から決まらない 11 点が見つかったため、第 1 ゲートの通過を取り消し、Q-022 から Q-032 で確認する。Q-018 に書いた、`static` もヘッダーの宣言もない関数の数 (99 個と 63 個) は誤りで、正しくは 12 個と 5 個。Q-025 で訂正した |
 | 2026-12-24 21:17 | 版 4 の回答の確認と検討用 Markdown の版 5 | Q-022 から Q-031 は A、Q-032 は C (その他) で「プラットフォームを横断しても包括的なドキュメントが出るよう、`DOXYGEN` の定義を加えるべき」。`DOXYGEN` は設定で定義済みで、`platform.h` もそれに応じて 2 つの OS のマクロを定義するが、`INCLUDE_PATH` が空のため読まれていないことが分かった。一時的な出力先で試すと、中身が 1 個も出ない cplat のソースが 50 個から 1 個に減った。実現の方法と、行う案件を、Q-033 から Q-035 で確認する |
+| 2026-12-25 07:08 | 版 5 の回答の確認、第 1 ゲートの通過と検討用 Markdown の版 6 | Q-033 から Q-035 はすべて A。Q-034 に「この処理で Q-033 の効果が発生する機会がないように思うが、両方有効にすると理解した。」の補足があった。一時的な出力先で比べると、変換だけでは中身の出ない cplat のソースが 15 個残り、両方を有効にすると 0 個になったため、理解のとおり両方を有効にする。Q-032 も解決済みとし、LADR-007 に記録した。未回答の質問と残った懸念はないため、第 1 ゲートを通過した (合意版は版 6)。最終仕様の案を、Q-022 から Q-035 の決定に合わせて仕上げる |
 
 ## 反映と検証の記録
 
