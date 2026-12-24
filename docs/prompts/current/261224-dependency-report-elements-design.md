@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-25 08:19:53 JST
+最終更新日時: 2026-12-25 08:41:23 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261224-dependency-report-elements-overview.md`、`261224-dependency-report-elements-discussion.md`、`261224-dependency-report-elements-lightadr.md` (削除あり)
@@ -346,6 +346,7 @@ Doxygen は、この組の片方の定義だけに使用元を付け、`referenc
 
 - **使用元**: 組のどれかへの参照を、次の順で最初に当てはまる定義への依存にする。使う側と同じファイルの定義、使う側とファイル名の OS の部分 (`_linux.` か `_windows.`) が同じ定義、組のすべての定義。
 - **使用先**: 組の関数では、`references` のうち、自分の本体の行に同じ名前の参照があるものだけを採用する。
+- **宣言の情報**: ヘッダーの宣言が属するグループ、宣言に付いたマクロ (`CPLAT_EXPORT` など)、引数と戻り値の型は、組のすべての定義に付ける。1 つの宣言を、すべての定義が共有しているためである。
 
 例えば、`cplat_account_get_current` を呼び出す関数は、`account_linux.c` と `account_windows.c` の定義の両方を使用先に持ちます。  
 `account_windows.c` の中の関数から同じファイルの定義を呼び出す場合は、`account_windows.c` の定義だけが使用先になります。
