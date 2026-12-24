@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-24 19:20:26 JST
+最終更新日時: 2026-12-24 20:06:44 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261224-dependency-report-elements-overview.md`、`261224-dependency-report-elements-discussion.md` (削除あり)
@@ -19,6 +19,7 @@
 | [LADR-003](#ladr-003-関係の種類と表示) | 関係の種類と表示 | 2026-12-24 | [Q-008](261224-dependency-report-elements-discussion.md#q-008-関係の種類の見分け)、[Q-009](261224-dependency-report-elements-discussion.md#q-009-マクロを経由する呼び出しの表示)、[Q-011](261224-dependency-report-elements-discussion.md#q-011-関数の本体での型の使用) |
 | [LADR-004](#ladr-004-種類の選択と一覧) | 種類の選択と一覧 | 2026-12-24 | [Q-012](261224-dependency-report-elements-discussion.md#q-012-種類の表示を選ぶ場所)、[Q-013](261224-dependency-report-elements-discussion.md#q-013-最初に表示する種類)、[Q-014](261224-dependency-report-elements-discussion.md#q-014-一覧の画面の構成)、[Q-015](261224-dependency-report-elements-discussion.md#q-015-グループの一覧の追加) |
 | [LADR-005](#ladr-005-csv-の出力) | CSV の出力 | 2026-12-24 | [Q-017](261224-dependency-report-elements-discussion.md#q-017-csv-と-json-の出力) |
+| [LADR-006](#ladr-006-影響しうる範囲と-level) | 影響しうる範囲と level | 2026-12-24 | [Q-016](261224-dependency-report-elements-discussion.md#q-016-level-と分類の対象)、[Q-018](261224-dependency-report-elements-discussion.md#q-018-影響しうる範囲の区分)、[Q-019](261224-dependency-report-elements-discussion.md#q-019-level-の規則の一本化)、[Q-020](261224-dependency-report-elements-discussion.md#q-020-影響しうる範囲の表示の方法)、[Q-021](261224-dependency-report-elements-discussion.md#q-021-実際の影響の数の表示) |
 
 ## LADR-001 ファイルとグループの見せ方
 
@@ -161,3 +162,40 @@
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
 | 2026-12-24 19:18 | [Q-017](261224-dependency-report-elements-discussion.md#q-017-csv-と-json-の出力) | A | CSV フォーマットは破壊的に変更してよい。 | 新規に決定 |
+
+## LADR-006 影響しうる範囲と level
+
+決定者: Tetsuo Honda  
+最終更新日: 2026-12-24
+
+### 背景と課題
+
+依存関係レポートは、変更の影響する範囲を可視化するためのものです。要素をどこで宣言したかによって、影響しうる範囲が変わります。
+
+### 得られた事実
+
+- いまのレポートには、置き場所を示す「領域」の列 (`include`、`include_internal`、`libsrc`、`src`) があります。level の計算では、`include` と `include_internal` を同じに扱っています。
+- いまの level は、関数の呼び出し先の場所などから決まり、関数以外には使えません。
+- cplat と porter の `libsrc` と `src` の中には、合わせて 44 個のヘッダーがあります。
+
+### 決定
+
+- 影響しうる範囲を、4 つに分けます。
+    - 公開: `include` のヘッダーで宣言または定義したもの。ほかの app にも影響しえます。
+    - app 内: `include_internal` のヘッダーで宣言または定義したもの。`static` がなく、どのヘッダーにも宣言がない関数も含めます。
+    - モジュール内: `libsrc` と `src` の中のヘッダーで宣言または定義したもの。
+    - ファイル内: `.c` の中だけで使うもの。
+- level を、すべての種類で共通の「範囲の基準 + 依存の深さ」に変えます。基準は、ファイル内 0、モジュール内 1000、app 内 2000、公開 3000 です。循環は 9000 + 循環の大きさです。関数の level の数字も変わります。
+- いまの関数の分類は、「呼び出しの分類」として、関数の列に残します。
+- 範囲は、すべてのタブに共通のボタン、一覧の列、詳細の欄、マップの枠線の太さで示します。
+- 一覧に、間接を含む使用元の数と、影響を受けるファイルの数を加えます。
+
+### 経緯
+
+| 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
+| --- | --- | --- | --- | --- |
+| 2026-12-24 19:18 | [Q-016](261224-dependency-report-elements-discussion.md#q-016-level-と分類の対象) | B | 定数が公開 include にあるか、include_internal にあるか、各ファイルにあるかで影響しうる範囲が変わる。依存関係レポートはその影響範囲を可視化するためにある。ルールが一本化できるなら一本化したほうがいい。include_internal の概念がないなら導入したい。 | 選択と補足が両立しないため、次の 4 問で確認 |
+| 2026-12-24 20:04 | [Q-018](261224-dependency-report-elements-discussion.md#q-018-影響しうる範囲の区分) | B | なし | 4 つの区分に決定 |
+| 2026-12-24 20:04 | [Q-019](261224-dependency-report-elements-discussion.md#q-019-level-の規則の一本化) | A | なし | level を共通の規則に決定 |
+| 2026-12-24 20:04 | [Q-020](261224-dependency-report-elements-discussion.md#q-020-影響しうる範囲の表示の方法) | A | なし | 表示の方法を決定 |
+| 2026-12-24 20:04 | [Q-021](261224-dependency-report-elements-discussion.md#q-021-実際の影響の数の表示) | A | なし | 実際の影響の数の追加を決定 |
