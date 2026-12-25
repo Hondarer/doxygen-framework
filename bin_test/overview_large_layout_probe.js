@@ -230,90 +230,374 @@ async function run(reportPath, filePath) {
   }
 }
 
-// 要素の数が境の値を超えると、配置の計算をせずに、箱ごとに格子状に並べることを確認するシナリオ。
-//   - manyId: 境の値を超える数の要素を表示する選択。cola を起動せず、箱の中の要素が重ならないこと。
-//   - fewId: 境の値と同じ数の要素を表示する選択。これまでどおり cola を起動すること。
-//   - 「レイアウト再実行」では、箱の配置だけを計算し、箱どうしも重ならないこと。
-async function runGrid(reportPath, manyId, fewId) {
+// 要素の数が境の値を超えると、要素を箱ごとに格子状に並べ、箱を重ならないように並べ直すこと、
+// 選択を解除するか、境の値以下の要素を選ぶと、箱が元の位置へ戻ることを確認するシナリオ。
+//
+// 使うレポート (test_grid_layout_for_many_elements が作る) の要素:
+//   - many、second: 使用元が境の値を超える。使用元の組はそれぞれ違う。
+//   - few: 使用元が 299 個で、自分を含めてちょうど 300 個になる。
+//   - whole: 使用元が、user_0.c のすべての要素である。
+//   - huge.c: 310 個の要素があるファイル。lonely_N.c: ほかと関係がないファイル。
+async function runGrid(reportPath) {
   const browser = await resolvePuppeteer().launch({ args: ['--no-sandbox'] });
-  try {
+  const errors = [];
+  const HASH = '#tab=overview&kinds=function,macro&scopes=public,app,module,file&box=';
+
+  async function openMap(boxMode) {
     const page = await browser.newPage();
-    await page.setViewport({ width: 1600, height: 1100 });
-    const errors = [];
+    await page.setViewport({ width: 1400, height: 1000 });
     page.on('pageerror', (e) => errors.push(String(e)));
     await page.evaluateOnNewDocument(() => { window.__DEP_REPORT_TEST__ = true; });
-    await page.goto('file://' + reportPath, { waitUntil: 'load' });
-    await page.evaluate(() => window.depReportOverviewTestApi.activateOverview());
-    await waitOverviewReady(page);
-    const readState = () => page.evaluate(() => {
+    await page.goto('file://' + reportPath + HASH + boxMode, { waitUntil: 'load' });
+    await waitMap(page);
+    return page;
+  }
+
+  async function waitMap(page) {
+    await page.waitForFunction(() => {
       const api = window.depReportOverviewTestApi;
-      const sizeOf = (id) => {
-        const style = api.styleOf(id, ['width', 'height']);
-        return { width: parseFloat(style.width), height: parseFloat(style.height) };
-      };
-      return {
-        layoutRunCount: api.layoutRunCount(),
-        lastLayoutNodeCount: api.lastLayoutNodeCount(),
-        boxCount: api.boxIds().length,
-        elementCount: api.elementIds().length,
-        boxes: api.boxIds().map((id) => ({
+      return api && !api.isInitializing() && !api.isRelayoutHidden() && !api.isLayoutRunning() &&
+        !api.isPositionAnimationActive() && api.renderedSignature() === api.currentSignature();
+    }, { timeout: 30000, polling: 50 });
+  }
+
+  // マップの状態。箱の範囲は、名前を含めて、画面の拡大率によらない座標で返す。
+  const readMap = (page) => page.evaluate(() => {
+    const api = window.depReportOverviewTestApi;
+    const viewport = api.viewport();
+    const numberOf = (id, name) => parseFloat(api.styleOf(id, [name])[name]);
+    return {
+      layoutRunCount: api.layoutRunCount(),
+      viewport,
+      graphSize: api.graphSize(),
+      boxes: api.boxIds().map((id) => {
+        const bounds = api.renderedBoundingBoxOf(id);
+        return {
           id,
-          children: (api.childPositions(id) || []).map((child) => Object.assign(child, sizeOf(child.id)))
-        })).filter((box) => box.children.length > 0)
-      };
-    });
-    const overlaps = (items) => {
-      let count = 0;
-      for (let i = 0; i < items.length; i++) {
-        for (let j = i + 1; j < items.length; j++) {
-          const a = items[i];
-          const b = items[j];
-          if (Math.abs(a.x - b.x) < (a.width + b.width) / 2 && Math.abs(a.y - b.y) < (a.height + b.height) / 2) count += 1;
+          position: api.positionOf(id),
+          left: (bounds.x1 - viewport.pan.x) / viewport.zoom,
+          right: (bounds.x2 - viewport.pan.x) / viewport.zoom,
+          top: (bounds.y1 - viewport.pan.y) / viewport.zoom,
+          bottom: (bounds.y2 - viewport.pan.y) / viewport.zoom,
+          labelSize: numberOf(id, 'font-size'),
+          children: (api.childPositions(id) || []).map((child) => Object.assign(child, {
+            width: numberOf(child.id, 'width'), height: numberOf(child.id, 'height')
+          }))
+        };
+      })
+    };
+  });
+
+  // 間隔が spacing 未満の組も、重なっているものとして数える。
+  function overlapsOf(rects, spacing) {
+    const result = [];
+    for (let i = 0; i < rects.length; i++) {
+      for (let j = i + 1; j < rects.length; j++) {
+        const a = rects[i];
+        const b = rects[j];
+        if (a.left < b.right + spacing && b.left < a.right + spacing && a.top < b.bottom + spacing && b.top < a.bottom + spacing) {
+          result.push([a.id, b.id]);
         }
       }
-      return count;
-    };
-    const extentOf = (box) => {
-      const edges = (axis, size) => box.children.map((child) => [child[axis] - child[size] / 2, child[axis] + child[size] / 2]);
-      const xs = edges('x', 'width');
-      const ys = edges('y', 'height');
-      const left = Math.min(...xs.map((edge) => edge[0]));
-      const right = Math.max(...xs.map((edge) => edge[1]));
-      const top = Math.min(...ys.map((edge) => edge[0]));
-      const bottom = Math.max(...ys.map((edge) => edge[1]));
-      return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top };
-    };
-    const summary = (before, after) => ({
-      layoutRuns: after.layoutRunCount - before.layoutRunCount,
-      lastLayoutNodeCount: after.lastLayoutNodeCount,
-      boxCount: after.boxCount,
-      elementCount: after.elementCount,
-      elementOverlaps: after.boxes.reduce((sum, box) => sum + overlaps(box.children), 0),
-      boxOverlaps: overlaps(after.boxes.map(extentOf)),
-      columnCounts: after.boxes.map((box) => new Set(box.children.map((child) => child.x)).size)
-    });
+    }
+    return result;
+  }
 
-    const initial = await readState();
-    await page.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), manyId);
-    await waitOverviewReady(page);
-    const many = await readState();
-    await page.evaluate(() => document.getElementById('overviewRelayout').click());
-    await sleep(100);
-    await waitOverviewReady(page);
-    const relayout = await readState();
-    await page.evaluate(() => window.depReportOverviewTestApi.clearSelection());
-    await waitOverviewReady(page);
-    const cleared = await readState();
-    await page.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), fewId);
-    await waitOverviewReady(page);
-    const few = await readState();
+  function summary(map, before) {
+    const elements = [].concat(...map.boxes.map((box) => box.children.map((child) => ({
+      id: child.id, box,
+      left: child.x - child.width / 2, right: child.x + child.width / 2,
+      top: child.y - child.height / 2, bottom: child.y + child.height / 2
+    }))));
+    const width = Math.max(...map.boxes.map((box) => box.right)) - Math.min(...map.boxes.map((box) => box.left));
+    const height = Math.max(...map.boxes.map((box) => box.bottom)) - Math.min(...map.boxes.map((box) => box.top));
+    const expanded = map.boxes.filter((box) => box.children.length > 0);
+    const fitZoom = Math.min((map.graphSize.width - 60) / width, (map.graphSize.height - 60) / height);
     return {
-      pageErrors: errors,
-      gridElementCount: await page.evaluate(() => window.depReportOverviewTestApi.gridElementCount()),
-      many: summary(initial, many),
-      relayout: summary(many, relayout),
-      few: summary(cleared, few)
+      layoutRuns: before ? map.layoutRunCount - before.layoutRunCount : 0,
+      elementCount: elements.length,
+      boxCount: map.boxes.length,
+      expandedCount: expanded.length,
+      // 要素が格子状に並んでいる箱。要素が 1 列か 2 列に収まる小さい箱は、見分けられないため数えない。
+      gridBoxes: expanded.filter((box) => box.children.length > 4 &&
+        new Set(box.children.map((child) => child.x)).size === Math.ceil(Math.sqrt(box.children.length))).map((box) => box.id).sort(),
+      boxOverlaps: overlapsOf(map.boxes, 0),
+      // 並べ直した箱は、名前を含めて 28 px 離す。文字の大きさの見積もりの差を見込んで確かめる。
+      closeBoxes: overlapsOf(map.boxes, 18),
+      elementOverlaps: overlapsOf(elements, 0).length,
+      outsideElements: elements.filter((item) => (
+        item.left < item.box.left - 1 || item.right > item.box.right + 1 || item.top < item.box.top - 1 || item.bottom > item.box.bottom + 1
+      )).length,
+      // 全体の縦横の比を、マップの縦横の比で割った値。1 に近いほど、マップの形に近い。
+      aspect: (width / height) / (map.graphSize.width / map.graphSize.height),
+      labelSizes: Array.from(new Set(expanded.map((box) => box.labelSize))),
+      collapsedLabelSizes: Array.from(new Set(map.boxes.filter((box) => box.children.length === 0).map((box) => box.labelSize))),
+      fittedLabelSize: expanded.length > 0 ? expanded[0].labelSize * fitZoom : 0,
+      viewportKept: before ? Math.abs(map.viewport.zoom - before.viewport.zoom) < 0.001 &&
+        distance(map.viewport.pan, before.viewport.pan) < 0.5 : null
     };
+  }
+
+  // 2 つの状態の間で、最も動いた箱の移動量。片方にしかない箱は数えない。
+  function movedDistance(before, after) {
+    const positions = new Map(before.boxes.map((box) => [box.id, box.position]));
+    return Math.max(...after.boxes.filter((box) => positions.has(box.id)).map((box) => distance(positions.get(box.id), box.position)));
+  }
+
+  try {
+    const result = { pageErrors: errors };
+    const page = await openMap('file');
+    const api = (name, ...args) => page.evaluate((method, values) => window.depReportOverviewTestApi[method](...values), name, args);
+    const click = (selector) => page.evaluate((target) => document.querySelector(target).click(), selector);
+    const select = async (id) => {
+      await api('selectElement', id);
+      await waitMap(page);
+      return readMap(page);
+    };
+    const clear = async () => {
+      await api('clearSelection');
+      await waitMap(page);
+      return readMap(page);
+    };
+    // first の操作で箱が動き始めてから 2 回目の描画の時点で、second の操作を行う。操作は API の名前と
+    // 引数、または "click" とセレクターで指定する。返り値は、割り込んだ時点で箱が動いていたかどうか。
+    const interrupt = async (first, second) => {
+      const moving = await page.evaluate((start, action) => new Promise((resolve, reject) => {
+        const map = window.depReportOverviewTestApi;
+        const perform = ([name, ...args]) => (name === 'click' ? document.querySelector(args[0]).click() : map[name](...args));
+        const deadline = performance.now() + 10000;
+        let frames = 0;
+        const check = () => {
+          if (performance.now() > deadline) {
+            reject(new Error('箱が動き始めない'));
+            return;
+          }
+          frames = map.isPositionAnimationActive() ? frames + 1 : 0;
+          if (frames < 2) {
+            requestAnimationFrame(check);
+            return;
+          }
+          const targets = map.boxIds().map((id) => ({ id, position: map.animationTargetOf(id) }));
+          if (action) perform(action);
+          resolve({ frames, targets });
+        };
+        perform(start);
+        requestAnimationFrame(check);
+      }), first, second);
+      if (second) {
+        await sleep(50);
+        await waitMap(page);
+      }
+      return moving;
+    };
+    result.gridElementCount = await api('gridElementCount');
+
+    // --- 選択、続けての選択、箱のドラッグ、レイアウト再実行、解除 ---
+    const initial = await readMap(page);
+    const many = await select('many');
+    result.many = Object.assign(summary(many, initial), { moved: movedDistance(initial, many) });
+    const second = await select('second');
+    result.second = summary(second, many);
+    await click('#overviewFit');
+    const point = await api('renderedPositionOf', 'libsrc/lonely_0.c');
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.down();
+    await page.mouse.move(point.x + 30, point.y - 20, { steps: 4 });
+    await page.mouse.up();
+    await sleep(100);
+    const dragged = await readMap(page);
+    result.draggedDistance = movedDistance(second, dragged);
+    await click('#overviewRelayout');
+    await sleep(100);
+    await waitMap(page);
+    const relayout = await readMap(page);
+    result.relayout = Object.assign(summary(relayout, dragged), { moved: movedDistance(second, relayout) });
+    await api('selectElement', 'many');
+    await waitMap(page);
+    const draggedAgain = await api('renderedPositionOf', 'libsrc/lonely_1.c');
+    await page.mouse.move(draggedAgain.x, draggedAgain.y);
+    await page.mouse.down();
+    await page.mouse.move(draggedAgain.x + 30, draggedAgain.y - 20, { steps: 4 });
+    await page.mouse.up();
+    const cleared = await clear();
+    result.cleared = Object.assign(summary(cleared, dragged), { moved: movedDistance(initial, cleared) });
+
+    // --- 300 個以下の要素の選択 ---
+    const manyAgain = await select('many');
+    const few = await select('few');
+    result.few = Object.assign(summary(few, manyAgain), { moved: movedDistance(initial, few) });
+    result.fewCleared = { moved: movedDistance(initial, await clear()) };
+    // many から whole へ移ると、user_0.c の要素は変わらず、ほかのファイルの要素はすべて消える。
+    const manyBeforeWhole = await select('many');
+    const whole = await select('whole');
+    result.whole = Object.assign(summary(whole, manyBeforeWhole), { moved: movedDistance(initial, whole) });
+    const beforeHuge = await clear();
+
+    // --- 300 個を超える要素がある箱の選択 ---
+    await api('selectFile', 'libsrc/huge.c');
+    await waitMap(page);
+    const huge = await readMap(page);
+    result.huge = summary(huge, beforeHuge);
+    result.hugeCleared = { moved: movedDistance(initial, await clear()) };
+
+    // --- 種類のボタン ---
+    const beforeKind = await select('many');
+    await click('[data-kind="enum"]');
+    await waitMap(page);
+    const withEnum = await readMap(page);
+    result.withEnum = summary(withEnum, beforeKind);
+    const enumCleared = await clear();
+    const positionIn = (map, id) => map.boxes.find((box) => box.id === id).position;
+    result.enumCleared = Object.assign(summary(enumCleared), {
+      moved: movedDistance(initial, enumCleared),
+      // 並べ直している間に現れた箱と、線でつながる箱との距離。
+      newBoxDistance: distance(positionIn(enumCleared, 'libsrc/enums.c'), positionIn(enumCleared, 'libsrc/lonely_3.c'))
+    });
+    await select('many');
+    // 元の位置へ戻してから配置を計算することを、箱が動く間の位置で確かめる。
+    await page.evaluate((home) => {
+      const map = window.depReportOverviewTestApi;
+      const watch = { passedHome: false, runsAtHome: null, active: true };
+      window.depReportHomeWatch = watch;
+      const runs = map.layoutRunCount();
+      const check = () => {
+        const moved = home.map((box) => {
+          const position = map.positionOf(box.id);
+          return position ? Math.hypot(position.x - box.position.x, position.y - box.position.y) : 0;
+        });
+        if (!watch.passedHome && Math.max(...moved) < 1) {
+          watch.passedHome = true;
+          watch.runsAtHome = map.layoutRunCount() - runs;
+        }
+        if (watch.active) requestAnimationFrame(check);
+      };
+      check();
+    }, enumCleared.boxes.map((box) => ({ id: box.id, position: box.position })));
+    await click('[data-kind="macro"]');
+    await waitMap(page);
+    const withoutMacro = await readMap(page);
+    result.withoutMacro = Object.assign(summary(withoutMacro, enumCleared), await page.evaluate(() => {
+      window.depReportHomeWatch.active = false;
+      return { passedHome: window.depReportHomeWatch.passedHome, runsAtHome: window.depReportHomeWatch.runsAtHome };
+    }));
+    await click('[data-kind="macro"]');
+    await waitMap(page);
+    result.withMacro = summary(await readMap(page));
+    result.withMacroCleared = { moved: movedDistance(withoutMacro, await clear()) };
+
+    // --- 途中の割り込み ---
+    const base = await readMap(page);
+    const interrupts = {};
+    const pack = ['selectElement', 'many'];
+    await interrupt(pack, ['clearSelection']);
+    interrupts.clearWhilePacking = { moved: movedDistance(base, await readMap(page)) };
+    await select('many');
+    await interrupt(['clearSelection'], pack);
+    interrupts.selectWhileReturning = { closeBoxes: summary(await readMap(page)).closeBoxes, moved: movedDistance(base, await clear()) };
+    await interrupt(pack, ['selectElement', 'few']);
+    interrupts.fewWhilePacking = { moved: movedDistance(base, await readMap(page)) };
+    interrupts.fewClearedAfterPacking = { moved: movedDistance(base, await clear()) };
+    await interrupt(pack, ['click', '#overviewRelayout']);
+    interrupts.relayoutWhilePacking = { closeBoxes: summary(await readMap(page)).closeBoxes, moved: movedDistance(base, await clear()) };
+    // 表示する要素が変わらない操作で割り込まれても、並べ直しを最後まで行う (many には使用先がない)。
+    await interrupt(pack, ['setOverviewDepth', 'dependency', '0']);
+    interrupts.sameElementsWhilePacking = { closeBoxes: summary(await readMap(page)).closeBoxes };
+    await api('setOverviewDepth', 'dependency', '1');
+    interrupts.sameElementsWhilePacking.moved = movedDistance(base, await clear());
+    // 選択中の要素を、動き終わる直前に押す。選択は変わらないが、途中の位置で止まらず、並べ直しを
+    // 最後まで行う。押す前に動きが終わったか、ほかの要素に当たった場合は、やり直す。
+    await select('many');
+    await click('#overviewFit');
+    await clear();
+    let tapped = false;
+    for (let attempt = 0; attempt < 10 && !tapped; attempt++) {
+      if (attempt > 0) await clear();
+      const tapPoint = await page.evaluate(() => new Promise((resolve) => {
+        const map = window.depReportOverviewTestApi;
+        const deadline = performance.now() + 5000;
+        const check = () => {
+          const target = map.animationTargetOf('many');
+          const position = map.positionOf('many');
+          const isNear = target && position && Math.hypot(target.x - position.x, target.y - position.y) < 30;
+          if (isNear || performance.now() > deadline) {
+            resolve(map.renderedPositionOf('many'));
+            return;
+          }
+          requestAnimationFrame(check);
+        };
+        map.selectElement('many');
+        requestAnimationFrame(check);
+      }));
+      await page.mouse.move(tapPoint.x, tapPoint.y);
+      const movingBefore = await api('isPositionAnimationActive');
+      await page.mouse.down();
+      // 動きが止まり、選択の反映がまだ終わっていなければ、押したことで途中で止まっている。
+      const stopped = movingBefore && !(await api('isPositionAnimationActive')) &&
+        (await api('renderedSignature')) !== (await api('currentSignature'));
+      await page.mouse.up();
+      await sleep(100);
+      tapped = stopped && JSON.parse(await api('currentSignature'))[0] === 'many';
+      await waitMap(page);
+    }
+    interrupts.tapWhilePacking = { tapped, closeBoxes: summary(await readMap(page)).closeBoxes, moved: movedDistance(base, await clear()) };
+    // 通常の「レイアウト再実行」で箱が動いている間に選ぶと、移動先の位置へ戻る。
+    const relayoutMoving = await interrupt(['click', '#overviewRelayout'], pack);
+    const afterMoving = await clear();
+    interrupts.packWhileMoving = { moved: movedDistance({ boxes: relayoutMoving.targets }, afterMoving) };
+    interrupts.packWhileMoving.movedFromBase = movedDistance(base, afterMoving);
+    result.interrupts = interrupts;
+
+    // --- ほかのタブでの解除、箱の非表示 ---
+    await select('many');
+    await api('activateElementList');
+    await api('clearSelection');
+    await api('activateOverview');
+    await waitMap(page);
+    result.clearedInList = { moved: movedDistance(afterMoving, await readMap(page)) };
+    await select('many');
+    await api('hideBox', 'libsrc/user_0.c');
+    await api('hideBox', 'libsrc/lonely_2.c');
+    await api('revealAll');
+    await waitMap(page);
+    const revealed = await readMap(page);
+    result.revealed = summary(revealed);
+    await api('hideBox', 'libsrc/user_1.c');
+    await clear();
+    await api('revealAll');
+    await waitMap(page);
+    const revealedAfterClear = await readMap(page);
+    result.revealedAfterClear = { boxCount: revealedAfterClear.boxes.length, moved: movedDistance(afterMoving, revealedAfterClear) };
+
+    // --- 分け方の切り替えと初期化。前の位置を持ち越さず、最初から開いたときと同じ配置になる ---
+    const control = {};
+    for (const mode of ['file', 'group']) {
+      const fresh = await openMap(mode);
+      await fresh.evaluate(() => document.querySelector('[data-kind="enum"]').click());
+      await waitMap(fresh);
+      await fresh.evaluate(() => document.getElementById('overviewReset').click());
+      await sleep(100);
+      await waitMap(fresh);
+      control[mode] = await readMap(fresh);
+      await fresh.close();
+    }
+    await select('many');
+    await click('[data-box-mode="group"]');
+    await sleep(100);
+    await waitMap(page);
+    const grouped = await readMap(page);
+    result.grouped = summary(grouped);
+    result.groupedCleared = { moved: movedDistance(control.group, await clear()) };
+    await select('many');
+    await click('[data-box-mode="file"]');
+    await sleep(100);
+    await waitMap(page);
+    result.backToFile = summary(await readMap(page));
+    await click('#overviewReset');
+    await sleep(100);
+    await waitMap(page);
+    const reset = await readMap(page);
+    result.reset = Object.assign(summary(reset), { moved: movedDistance(control.file, reset) });
+    return result;
   } finally {
     await browser.close();
   }
@@ -323,11 +607,11 @@ if (require.main === module) {
   const reportPath = process.argv[2];
   const filePath = process.argv[3] || 'src/big_file.c';
   if (!reportPath) {
-    console.error('usage: node overview_large_layout_probe.js <index.html path> [file path | --grid <element id> <element id>]');
+    console.error('usage: node overview_large_layout_probe.js <index.html path> [file path | --grid]');
     process.exit(2);
   }
   const probe = filePath === '--grid'
-    ? runGrid(path.resolve(reportPath), process.argv[4], process.argv[5])
+    ? runGrid(path.resolve(reportPath))
     : run(path.resolve(reportPath), filePath);
   probe
     .then((result) => {

@@ -3947,7 +3947,8 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   const OVERVIEW_ANIMATION_MS = 430;
   // 状態クラス (ミュート等) のフェードの時間。
   const OVERVIEW_FADE_MS = 215;
-  // 全体マップに表示する要素がこの数を超えると、要素どうしの配置を計算せず、箱ごとに格子状に並べる。
+  // 全体マップに表示する要素がこの数を超えると、要素どうしの配置を計算せず、箱ごとに格子状に並べ、
+  // 箱も重ならないように並べ直す。
   // 配置の計算の時間は要素の数とともに増え、1,000 個前後では計算しても線と名前が重なって読み取れないためである。
   const OVERVIEW_GRID_ELEMENT_COUNT = 300;
 
@@ -4037,6 +4038,14 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   // 次の反映で全体の配置を計算し直す。分け方が変わっていれば、マップを作り直す。
   let overviewLaidOutViewSignature = null;
   let overviewRenderedBoxMode = "";
+  // 要素の数が OVERVIEW_GRID_ELEMENT_COUNT を超えて箱を並べ直したときに覚える、並べ直す前の箱の
+  // 位置 (箱の id から引く)。並べ直していないときは null。元の位置へ戻し終わるまで残し、並べ直した
+  // 位置や、動いている途中の位置で上書きしない。
+  let overviewBoxHomePositions = null;
+  // 箱を並べ直し終わっているかどうか。途中で割り込まれた場合は、次の sync で並べ直す。
+  let overviewBoxesPacked = false;
+  // 並べ直した箱の名前の文字の大きさ [px]。通常の見た目のときは 0。
+  let overviewPackedLabelSize = 0;
   // 全体マップの背景右クリックメニューで切り替える、使用元と使用先の表示深さ。
   // 0 = 非表示、1 = 1 つ先 (既定)、Infinity = すべて。URL・永続化は行わないページ内一時設定。
   let overviewUserDepth = 1;
@@ -5087,7 +5096,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       {{
         selector: ".dep-element-node",
         style: {{
-          "z-index": 4,
+          "z-index": 5,
           "z-compound-depth": "top"
         }}
       }},
@@ -5225,6 +5234,8 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     // (fadeMode: "muted") を再適用する。2 回目の適用では色が変化しないため補間は走らない。
     applyOverviewFadeMode("none");
     applyOverviewFadeMode("muted");
+    // 並べ直した箱の名前の地の色は、箱ごとに指定しているため、ここで付け直す。
+    if (overviewPackedLabelSize > 0) setOverviewPackedLabelStyle(overviewPackedLabelSize);
   }}
 
   // 現在のスタイルシートを指定の fadeMode で適用し直す。色は変えないため、モード切替
@@ -5332,7 +5343,9 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     if (overviewCy) {{
       const node = overviewCy.getElementById(boxId);
       if (node && node.length) {{
-        const position = node.position();
+        // 箱を並べ直している間は、並べ直す前の位置を覚える。
+        const home = overviewBoxHomePositions ? overviewBoxHomePositions.get(boxId) : null;
+        const position = home || node.position();
         savedPosition = {{ x: position.x, y: position.y }};
         // UI 用語は「非表示」だが、描画を軽くするため実体を削除する。compound 子の
         // 要素のノードと接続エッジは Cytoscape が連動して削除する。割り込み時はここで削除せず、
@@ -5465,6 +5478,11 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
 
   function relayoutOverviewGraph() {{
     if (!overviewCy || overviewLayoutRunning) return;
+    // 箱を並べ直している間と、元の位置へ戻す途中では、sync に任せて、覚えた位置を保つ。
+    if (overviewBoxHomePositions) {{
+      renderOverviewGraph({{ force: true, relayoutAll: true }});
+      return;
+    }}
     const layoutToken = ++overviewLayoutToken;
     setOverviewLayoutRunning(true);
     requestOverviewFrame(() => {{
@@ -6173,6 +6191,17 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   const OVERVIEW_COLLAPSED_BOX_AREA = 88 * 88;
   // 箱の配置を計算し始めるときの広さの、箱の面積の合計に対する比。
   const OVERVIEW_BOX_SPREAD_MARGIN = 2.5;
+  // 並べ直した箱の間隔 [px]。
+  const OVERVIEW_PACKED_BOX_GAP = 28;
+  // 並べ直した箱の名前の文字の大きさ [px] の範囲。全体を画面に収めたときに
+  // OVERVIEW_PACKED_LABEL_SCREEN_SIZE [px] 以上で見える、最も小さい値を選ぶ。
+  const OVERVIEW_PACKED_LABEL_MIN_SIZE = 12;
+  const OVERVIEW_PACKED_LABEL_MAX_SIZE = 96;
+  const OVERVIEW_PACKED_LABEL_SCREEN_SIZE = 9;
+  // 箱の名前の文字の大きさに対する、行の高さの比。
+  const OVERVIEW_PACKED_LABEL_LINE_HEIGHT = 1.3;
+  // 並べ直した箱を収める範囲の、マップの端からの余白 [px]。上は、マップに重ねたボタンの列を避ける。
+  const OVERVIEW_PACKED_VIEW_MARGIN = {{ x: 30, y: 50 }};
 
   // 箱の中の要素を、箱の中心のまわりに格子状に並べたときの、列の数と 1 マスの大きさ。
   function overviewGridCells(children) {{
@@ -6185,14 +6214,13 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return {{ columns: Math.ceil(Math.sqrt(children.length)), width: width + OVERVIEW_GRID_GAP, height: height + OVERVIEW_GRID_GAP }};
   }}
 
-  function arrangeOverviewElementsInGrids(centerOf) {{
+  function arrangeOverviewElementsInGrids() {{
     overviewCy.batch(() => {{
       overviewCy.nodes(":parent").forEach((box) => {{
         const children = box.children();
         const cells = overviewGridCells(children);
         const rowCount = Math.ceil(children.length / cells.columns);
-        const boxCenter = centerOf(box);
-        const center = {{ x: boxCenter.x, y: boxCenter.y }};
+        const center = {{ x: box.position("x"), y: box.position("y") }};
         children.forEach((child, index) => {{
           child.position({{
             x: center.x + (index % cells.columns - (cells.columns - 1) / 2) * cells.width,
@@ -6201,6 +6229,173 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
         }});
       }});
     }});
+  }}
+
+  // 長方形を高い順に左から並べ、行の幅を超えたら次の行へ送る。行の幅は、全体を viewSize に収めた
+  // ときに最も大きく見える値を選ぶ。その結果、全体の縦横の比は viewSize に近くなる。
+  // boxes は {{ id, width, height }} の配列。positions は、全体の左上を原点とする長方形の左上の位置。
+  function packOverviewRectangles(boxes, viewSize) {{
+    const sorted = boxes.slice().sort((a, b) => b.height - a.height);
+    const area = boxes.reduce((sum, box) => sum + box.width * box.height, 0);
+    const widest = boxes.reduce((width, box) => Math.max(width, box.width), 0);
+    const idealWidth = Math.sqrt(area * viewSize.width / viewSize.height);
+    let best = null;
+    for (let factor = 0.7; factor < 2; factor += 0.02) {{
+      const rowWidth = Math.max(widest, idealWidth * factor);
+      const positions = new Map();
+      let width = 0;
+      let x = 0;
+      let y = 0;
+      let rowHeight = 0;
+      for (const box of sorted) {{
+        if (x > 0 && x + box.width > rowWidth) {{
+          x = 0;
+          y += rowHeight;
+          rowHeight = 0;
+        }}
+        positions.set(box.id, {{ x: x, y: y }});
+        x += box.width;
+        width = Math.max(width, x);
+        rowHeight = Math.max(rowHeight, box.height);
+      }}
+      const height = y + rowHeight;
+      const zoom = Math.min(viewSize.width / width, viewSize.height / height);
+      if (!best || zoom > best.zoom) best = {{ positions, width, height, zoom }};
+    }}
+    return best;
+  }}
+
+  // 表示中の箱を、名前も含めて重ならないように、center を中心として並べる。箱の中の要素は、
+  // 先に格子状に並べておくこと。
+  function packOverviewBoxes(center) {{
+    const boxes = overviewCy.nodes(".dep-box-node");
+    if (boxes.length === 0) return;
+    const context = document.createElement("canvas").getContext("2d");
+    context.font = "100px " + boxes[0].style("font-family");
+    const items = boxes.map((box) => {{
+      // 要素を入れた箱の名前は、箱の上に 1 行で表示する。そのほかの箱の名前は、箱に重ねて表示する。
+      const isExpanded = box.isParent();
+      const bounds = box.boundingBox({{ includeLabels: !isExpanded, includeOverlays: false }});
+      return {{ box, bounds, labelWidth: isExpanded ? context.measureText(box.data("label")).width / 100 : 0 }};
+    }});
+    const labelHeight = (item, labelSize) => (item.labelWidth > 0 ? labelSize * OVERVIEW_PACKED_LABEL_LINE_HEIGHT : 0);
+    const viewSize = {{
+      width: Math.max(1, overviewCy.width() - OVERVIEW_PACKED_VIEW_MARGIN.x * 2),
+      height: Math.max(1, overviewCy.height() - OVERVIEW_PACKED_VIEW_MARGIN.y * 2)
+    }};
+    let best = null;
+    for (let labelSize = OVERVIEW_PACKED_LABEL_MIN_SIZE; labelSize <= OVERVIEW_PACKED_LABEL_MAX_SIZE; labelSize += 4) {{
+      const packed = packOverviewRectangles(items.map((item) => ({{
+        id: item.box.id(),
+        width: Math.max(item.bounds.w, item.labelWidth * labelSize) + OVERVIEW_PACKED_BOX_GAP,
+        height: item.bounds.h + labelHeight(item, labelSize) + OVERVIEW_PACKED_BOX_GAP
+      }})), viewSize);
+      const screenSize = labelSize * packed.zoom;
+      if (!best || screenSize > best.screenSize) best = {{ packed, labelSize, screenSize }};
+      if (screenSize >= OVERVIEW_PACKED_LABEL_SCREEN_SIZE) break;
+    }}
+    const left = center.x - best.packed.width / 2 + OVERVIEW_PACKED_BOX_GAP / 2;
+    const top = center.y - best.packed.height / 2 + OVERVIEW_PACKED_BOX_GAP / 2;
+    overviewCy.batch(() => {{
+      for (const item of items) {{
+        const position = best.packed.positions.get(item.box.id());
+        const width = Math.max(item.bounds.w, item.labelWidth * best.labelSize);
+        const dx = left + position.x + (width - item.bounds.w) / 2 - item.bounds.x1;
+        const dy = top + position.y + labelHeight(item, best.labelSize) - item.bounds.y1;
+        const moved = item.box.isParent() ? item.box.children() : item.box;
+        moved.positions((node) => ({{ x: node.position("x") + dx, y: node.position("y") + dy }}));
+      }}
+    }});
+    setOverviewPackedLabelStyle(best.labelSize);
+  }}
+
+  // 並べ直した箱の名前を大きくし、多くの線が重なっても読めるように、名前と箱を線より手前に描く。
+  // labelSize が 0 のときは、通常の見た目に戻す。
+  function setOverviewPackedLabelStyle(labelSize) {{
+    const style = {{
+      "font-size": labelSize,
+      "text-wrap": "none",
+      "text-background-color": graphColors().background,
+      "text-background-opacity": 0.8,
+      "z-compound-depth": "top",
+      "z-index": 4
+    }};
+    overviewCy.batch(() => {{
+      overviewCy.nodes(".dep-box-node").forEach((box) => {{
+        box.removeStyle(Object.keys(style).join(" "));
+        if (labelSize > 0 && box.isParent()) box.style(style);
+      }});
+    }});
+    overviewPackedLabelSize = labelSize;
+  }}
+
+  // 位置を覚えていなければ、いまの箱の位置を覚える。動いている途中の箱は、移動先の位置を覚える。
+  function rememberOverviewBoxHomePositions(interruptedTargets) {{
+    if (overviewBoxHomePositions) return;
+    overviewBoxHomePositions = new Map();
+    overviewCy.nodes(".dep-box-node").forEach((box) => {{
+      const target = interruptedTargets && !overviewUserMovedNodePositions.has(box.id()) ? interruptedTargets.get(box.id()) : null;
+      const position = target || box.position();
+      overviewBoxHomePositions.set(box.id(), {{ x: position.x, y: position.y }});
+    }});
+  }}
+
+  function forgetOverviewBoxHomePositions() {{
+    overviewBoxHomePositions = null;
+    overviewBoxesPacked = false;
+    overviewPackedLabelSize = 0;
+  }}
+
+  // 位置を計算し終わった状態から呼ぶ。targetPositions の位置へ、すぐに、または動かしながら移す。
+  function moveOverviewNodes(startPositions, targetPositions, opts) {{
+    // 並べ直した状態で箱を動かした記録が残っていると、その箱だけが移動先へ動かない。
+    overviewUserMovedNodePositions.clear();
+    if (opts.instant) {{
+      restoreOverviewNodePositions(targetPositions);
+      if (opts.fit) fitOverviewGraph();
+      if (opts.onComplete) opts.onComplete();
+      return;
+    }}
+    restoreOverviewNodePositions(startPositions);
+    animateOverviewPositions(startPositions, targetPositions, {{ fit: opts.fit, onComplete: opts.onComplete }});
+  }}
+
+  // 要素を箱ごとに格子状に並べ、箱を重ならないように並べ直す。並べ直す前の箱の位置を覚える。
+  function packOverviewLayout(opts) {{
+    rememberOverviewBoxHomePositions(null);
+    overviewBoxesPacked = false;
+    const startPositions = overviewNodePositions();
+    arrangeOverviewElementsInGrids();
+    const home = Array.from(overviewBoxHomePositions.values());
+    const middle = (values) => (Math.min(...values) + Math.max(...values)) / 2;
+    packOverviewBoxes({{ x: middle(home.map((position) => position.x)), y: middle(home.map((position) => position.y)) }});
+    moveOverviewNodes(startPositions, overviewNodePositions(), Object.assign({{}}, opts, {{
+      onComplete: () => {{
+        overviewBoxesPacked = true;
+        overviewPendingRelayoutNodeIds.clear();
+        if (opts.onComplete) opts.onComplete();
+      }}
+    }}));
+  }}
+
+  // 箱を、並べ直す前の位置へ戻す。中の要素は、箱と一緒に動かす。
+  function returnOverviewBoxesHome(opts) {{
+    const startPositions = overviewNodePositions();
+    const targetPositions = new Map(startPositions);
+    overviewCy.nodes(".dep-box-node").forEach((box) => {{
+      const start = startPositions.get(box.id());
+      const home = overviewBoxHomePositions.get(box.id()) || start;
+      box.union(box.children()).forEach((node) => {{
+        const position = startPositions.get(node.id());
+        targetPositions.set(node.id(), {{ x: position.x + home.x - start.x, y: position.y + home.y - start.y }});
+      }});
+    }});
+    moveOverviewNodes(startPositions, targetPositions, Object.assign({{}}, opts, {{
+      onComplete: () => {{
+        forgetOverviewBoxHomePositions();
+        if (opts.onComplete) opts.onComplete();
+      }}
+    }}));
   }}
 
   // 箱の配置だけを計算するための、箱と箱の間の線の複製を作る。cola は、要素を展開した箱につながる
@@ -6288,8 +6483,13 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     // そうでない場合 (全体の配置) は、続けて layoutBoxes で箱の配置を計算する。
     let layoutTarget = overviewCy;
     const elementCount = overviewCy.nodes(".dep-element-node").length;
-    const usesGrid = elementCount > OVERVIEW_GRID_ELEMENT_COUNT;
-    if (elementCount > 0 && !usesGrid) {{
+    if (elementCount > OVERVIEW_GRID_ELEMENT_COUNT) {{
+      overviewLayoutInitialized = true;
+      stopOverviewPositionAnimation();
+      packOverviewLayout({{ instant: immediate || instantPositions, fit, onComplete }});
+      return;
+    }}
+    if (elementCount > 0) {{
       const layoutParents = overviewCy.nodes(":parent");
       const layoutChildren = layoutParents.children();
       if (layoutChildren.length > 0) {{
@@ -6444,15 +6644,6 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
         finishLayout();
       }});
     }};
-    if (usesGrid) {{
-      arrangeOverviewElementsInGrids((box) => anchorCenters.get(box.id()) || box.position());
-      if (scopeToVisibleChildren) {{
-        finishLayout();
-      }} else {{
-        layoutBoxes();
-      }}
-      return;
-    }}
     startLayout(layoutTarget, (aborted) => {{
       if (aborted || scopeToVisibleChildren || elementCount === 0) {{
         finishLayout();
@@ -7052,6 +7243,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   }}
 
   // 新しく表示する箱に最初の位置を与える。線でつながる箱の近くで、ほかの箱と重ならない場所を選ぶ。
+  // 箱を並べ直している間は、並べ直す前の位置を基準とし、選んだ場所も並べ直す前の位置として覚える。
   // 返り値は、位置を与えた箱の id と位置。
   function placeOverviewNewBoxes(targetElements, previousPositions) {{
     const placed = new Map();
@@ -7068,15 +7260,28 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }}
     const NEW_BOX_SIZE = OVERVIEW_MAX_COLLAPSED_BOX_SIZE;
     const occupied = [];
-    overviewCy.nodes(".dep-box-node").forEach((node) => {{
-      occupied.push({{ x: node.position("x"), y: node.position("y"), w: node.outerWidth(), h: node.outerHeight() }});
-    }});
+    if (overviewBoxHomePositions) {{
+      for (const position of overviewBoxHomePositions.values()) {{
+        occupied.push({{ x: position.x, y: position.y, w: NEW_BOX_SIZE, h: NEW_BOX_SIZE }});
+      }}
+    }} else {{
+      overviewCy.nodes(".dep-box-node").forEach((node) => {{
+        occupied.push({{ x: node.position("x"), y: node.position("y"), w: node.outerWidth(), h: node.outerHeight() }});
+      }});
+    }}
     const isFree = (x, y) => occupied.every((box) => (
       Math.abs(box.x - x) > (box.w + NEW_BOX_SIZE) / 2 + 14 || Math.abs(box.y - y) > (box.h + NEW_BOX_SIZE) / 2 + 14
     ));
-    const mapCenter = overviewNodeCenter(previousPositions) || {{ x: 0, y: 0 }};
-    const positionOf = (id) => placed.get(id) || previousPositions.get(id);
+    const basePositions = overviewBoxHomePositions || previousPositions;
+    const mapCenter = overviewNodeCenter(basePositions) || {{ x: 0, y: 0 }};
+    const positionOf = (id) => placed.get(id) || basePositions.get(id);
     for (const element of newBoxes) {{
+      const home = overviewBoxHomePositions ? overviewBoxHomePositions.get(element.data.id) : null;
+      if (home) {{
+        element.position = {{ x: home.x, y: home.y }};
+        placed.set(element.data.id, element.position);
+        continue;
+      }}
       const known = (neighbors.get(element.data.id) || []).map(positionOf).filter(Boolean);
       const start = known.length > 0
         ? {{ x: known.reduce((sum, item) => sum + item.x, 0) / known.length, y: known.reduce((sum, item) => sum + item.y, 0) / known.length }}
@@ -7205,8 +7410,19 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     // 表示条件が変わったときは、いまの位置から全体の配置を計算し直す (「レイアウト再実行」と同じ動き)。
     // 途中で割り込まれた場合も、次の sync で計算し直す。
     const viewChanged = overviewLaidOutViewSignature !== viewSignature();
+    // 要素の数が境の値を超える間は、箱を並べ直す。並べ直す前の位置は、最初の 1 回だけ覚える。
+    const willPack = targetElements.filter((element) => element.data.parent).length > OVERVIEW_GRID_ELEMENT_COUNT;
+    if (willPack) rememberOverviewBoxHomePositions(opts && opts.interruptedTargets);
     const placedBoxes = placeOverviewNewBoxes(targetElements, previousPositions);
     for (const [boxId, position] of placedBoxes) anchorCenters.set(boxId, position);
+    if (overviewBoxHomePositions) {{
+      // 新しく現れた箱と、再表示した箱の位置も、戻る先として覚える。
+      for (const positions of [placedBoxes, overviewRestorePositions]) {{
+        for (const [boxId, position] of positions) {{
+          if (position) overviewBoxHomePositions.set(boxId, {{ x: position.x, y: position.y }});
+        }}
+      }}
+    }}
     anchorOverviewChildPositions(targetElements, anchorCenters);
     // 復活させる箱のノードは元位置に固定したい。movingNodeIds から除外することで
     // ロック対象 (非移動) となり、レイアウトで element.position (復活位置) から流されない。
@@ -7338,6 +7554,14 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       if (movingNodeIds.size > 0) layoutNeeded = true;
     }}
 
+    // 並べ直した箱を元の位置へ戻すときは、要素を箱ごとの格子状の並びから、通常の配置へ戻す。
+    const willReturn = Boolean(overviewBoxHomePositions) && !willPack;
+    if (willReturn) {{
+      setOverviewPackedLabelStyle(0);
+      overviewCy.nodes(".dep-element-node").forEach((node) => movingNodeIds.add(node.id()));
+      layoutNeeded = true;
+    }}
+
     if (!isLatestOverviewSync(token)) return false;
 
     // --- Phase C 本体 ---
@@ -7360,6 +7584,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }};
     const markPhaseCLayoutDone = () => {{
       phaseCLayoutDone = true;
+      if (willReturn) forgetOverviewBoxHomePositions();
       finishPhaseCIfReady();
     }};
     const startPhaseC = () => {{
@@ -7424,22 +7649,42 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       return true;
     }}
 
-    if (viewChanged) {{
-      applyOverviewUserMovedPositions(previousPositions, anchorCenters);
+    const instantPositions = Boolean(opts && opts.hideDuringUpdate);
+    const relayoutAll = viewChanged || Boolean(opts && opts.relayoutAll);
+    if (willPack && (layoutNeeded || relayoutAll || !overviewBoxesPacked)) {{
+      if (opts) opts.layoutStarted = true;
+      phaseCLayoutDone = false;
+      // 並べ直した箱は元の位置へ戻すため、表示条件が変わっても、後で全体の配置を計算し直さない。
+      overviewLaidOutViewSignature = viewSignature();
+      runOverviewLayout({{ instantPositions, syncToken: token, onComplete: markPhaseCLayoutDone }});
+      schedulePhaseCAfterPaint();
+      return true;
+    }}
+
+    if (relayoutAll && !willPack) {{
       if (opts) opts.layoutStarted = true;
       phaseCLayoutDone = false;
       const laidOutViewSignature = viewSignature();
-      runOverviewLayout({{
-        manual: true,
-        animatePositions: !(opts && opts.hideDuringUpdate),
-        instantPositions: Boolean(opts && opts.hideDuringUpdate),
-        syncToken: token,
-        onComplete: () => {{
-          overviewLaidOutViewSignature = laidOutViewSignature;
-          overviewPendingRelayoutNodeIds.clear();
-          markPhaseCLayoutDone();
-        }}
-      }});
+      const layoutAll = () => {{
+        if (!isLatestOverviewSync(token)) return;
+        runOverviewLayout({{
+          manual: true,
+          animatePositions: !instantPositions,
+          instantPositions,
+          syncToken: token,
+          onComplete: () => {{
+            overviewLaidOutViewSignature = laidOutViewSignature;
+            overviewPendingRelayoutNodeIds.clear();
+            markPhaseCLayoutDone();
+          }}
+        }});
+      }};
+      if (willReturn) {{
+        returnOverviewBoxesHome({{ instant: instantPositions, onComplete: layoutAll }});
+      }} else {{
+        applyOverviewUserMovedPositions(previousPositions, anchorCenters);
+        layoutAll();
+      }}
       schedulePhaseCAfterPaint();
       return true;
     }}
@@ -7457,9 +7702,11 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       applyOverviewAnchorCentersToCurrentPositions(anchorCenters);
       if (opts) opts.layoutStarted = true;
       phaseCLayoutDone = false;
+      if (willReturn) overviewUserMovedNodePositions.clear();
       runOverviewLayout({{
         movingNodeIds,
-        anchorCenters,
+        // 計算の間は箱をいまの位置に置き、計算が終わったら、並べ直す前の位置へ動かす。
+        anchorCenters: willReturn ? new Map(overviewBoxHomePositions) : anchorCenters,
         immediate,
         animatePositions: !(opts && opts.hideDuringUpdate),
         instantPositions: Boolean(opts && opts.hideDuringUpdate),
@@ -7470,6 +7717,14 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
         scopeToVisibleChildren: true,
         syncToken: token
       }});
+      schedulePhaseCAfterPaint();
+      return true;
+    }}
+
+    if (willReturn) {{
+      if (opts) opts.layoutStarted = true;
+      phaseCLayoutDone = false;
+      returnOverviewBoxesHome({{ instant: instantPositions, onComplete: markPhaseCLayoutDone }});
       schedulePhaseCAfterPaint();
       return true;
     }}
@@ -7502,10 +7757,12 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     // overviewLayoutRunning と操作ロック/controls-inert が孤児化して固着する。差し替える側で
     // 明示的に解放する。
     if (overviewLayoutRunning) setOverviewLayoutRunning(false);
+    const interrupted = overviewPositionAnimation || overviewDeferredPositionAnimation;
+    const syncOpts = Object.assign(opts || {{}}, {{ interruptedTargets: interrupted ? interrupted.targetPositions : null }});
     overviewDeferredPositionAnimation = null;
     stopOverviewPositionAnimation();
     stopOverviewActiveLayout();
-    const completed = syncOverviewElementsCore(targetElements || buildOverviewElements(), opts || {{}}, token);
+    const completed = syncOverviewElementsCore(targetElements || buildOverviewElements(), syncOpts, token);
     if (completed && isLatestOverviewSync(token) && opts && opts.onSyncComplete) opts.onSyncComplete();
   }}
 
@@ -7530,6 +7787,8 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       overviewDeferredPositionAnimation = null;
       markOverviewElementLayoutInterrupted(node);
       overviewElementGrabInterruptedLayout = true;
+      // 箱を並べ直す途中か、戻す途中で止めた場合は、放した後に続きを行う。
+      if (overviewBoxHomePositions) overviewSyncAfterDrag = true;
       stopOverviewPositionAnimation();
       return;
     }}
@@ -7766,6 +8025,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     ++overviewRelayoutRevealToken;
     overviewLayoutInitialized = false;
     overviewLaidOutViewSignature = null;
+    forgetOverviewBoxHomePositions();
     stopOverviewPositionAnimation();
     resetOverviewGraphAsync(token, opts || {{}});
   }}
@@ -7784,6 +8044,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     overviewPendingSelectionSignature = null;
     overviewVisualStateSignature = null;
     overviewLayoutInitialized = false;
+    forgetOverviewBoxHomePositions();
     overviewPendingRelayoutNodeIds.clear();
     setOverviewControlsInert(true);
     setOverviewGraphInteractionLocked(true);
@@ -7886,6 +8147,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       if (overviewCy && overviewRenderedBoxMode !== boxMode()) {{
         overviewCy.elements().remove();
         overviewLayoutInitialized = false;
+        forgetOverviewBoxHomePositions();
       }}
       const alreadyLaidOut = Boolean(overviewLayoutInitialized && overviewCy && overviewCy.elements().length > 0);
       const requestedImmediate = Boolean(opts && opts.immediate);
@@ -9396,6 +9658,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       boxIds: () => (overviewCy ? overviewCy.nodes(".dep-box-node").map((node) => node.id()) : []),
       elementIds: () => (overviewCy ? overviewCy.nodes(".dep-element-node").map((node) => node.id()) : []),
       gridElementCount: () => OVERVIEW_GRID_ELEMENT_COUNT,
+      animationTargetOf: (id) => (overviewPositionAnimation ? overviewPositionAnimation.targetPositions.get(id) || null : null),
       downloadText: (kind) => generatedDownloadText(kind),
       clearSelection: () => clearOverviewSelection(),
       hideBox: (id) => hideOverviewBox(id),

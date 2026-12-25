@@ -5156,41 +5156,145 @@ class ReportScreenTest(unittest.TestCase):
             self.assertIn("\n## 値\n\n- MODE_A = 1 使用元 2\n  - [api_open](", data["enumCopy"])
             self.assertIn("\n- MODE_B 使用元 0\n", data["enumCopy"])
 
+    def _generate_grid_report(self, temp_dir):
+        """300 個を超える要素を表示する選択を、確かめるためのレポートを作る。"""
+        def function(name, path, line, *targets, **attributes):
+            return member_xml("function", name, name, (path, line), (path, line, line + 1),
+                              inner=references_xml(*[(target, target) for target in targets]), **attributes)
+
+        def macro(name, path, line, *targets):
+            references = "".join(ref_xml(target, target) for target in targets)
+            return member_xml("define", name, name, (path, line), (path, line), inner="<initializer>{}</initializer>".format(references))
+
+        hub = "libsrc/hub.c"
+        documents = [
+            file_xml(hub, *[function(name, hub, line) for line, name in ((1, "many"), (5, "second"), (9, "few"), (13, "whole"))]),
+            file_xml("libsrc/huge.c", *[function("huge_{:03d}".format(i), "libsrc/huge.c", i * 3 + 1, static="yes") for i in range(310)]),
+            file_xml("libsrc/enums.c", member_xml("enum", "mode", "mode", ("include_internal/mode.h", 1), ("libsrc/enums.c", 1, 2),
+                                                 inner='<enumvalue id="mode_a"><name>MODE_A</name></enumvalue>')),
+        ]
+        for index in range(8):
+            path = "libsrc/lonely_{}.c".format(index)
+            documents.append(file_xml(path, function("lonely_{}".format(index), path, 1, *(["mode_a"] if index == 3 else []))))
+        # 使用元の数は、many が 328、second が 318、few が 299 になる。few を選ぶと、自分を含めて
+        # ちょうど 300 個になる。マクロを隠すと、many の使用元は関数の 288 個だけになる。
+        # whole の使用元は、user_0.c のすべての要素である。
+        grouped = {}
+        for file_index in range(4):
+            whole = ["whole"] if file_index == 0 else []
+            path = "libsrc/user_{}.c".format(file_index)
+            functions = []
+            for i in range(72):
+                name = "user_{}_{:02d}".format(file_index, i)
+                if file_index == 3 and i >= 70:
+                    # 名前が長く、要素が 1 個だけの箱。名前の幅の分も離して並べることを確かめる。
+                    long_path = "libsrc/file_with_a_name_much_wider_than_the_box_{}.c".format(i)
+                    documents.append(file_xml(long_path, function(name, long_path, 1, "many", "second", "few")))
+                    continue
+                functions.append(function(name, path, i * 3 + 100, "many", "second", "few", *whole))
+            macros = []
+            for i in range(10):
+                number = file_index * 10 + i
+                targets = ["many"] + (["second"] if number < 30 else []) + (["few"] if number < 11 else []) + whole
+                macros.append(macro("USER_{}_{}".format(file_index, i), path, i + 1, *targets))
+            documents.append(file_xml(path, *functions, *macros))
+            grouped[file_index] = "".join(functions)
+        for group_id, title, members, child in (
+            ("group__PARENT", "親", grouped[1], '<innergroup refid="group__CHILD">x</innergroup>'),
+            ("group__CHILD", "子", grouped[0], ""),
+        ):
+            inner = "<title>{}</title>{}<sectiondef>{}</sectiondef>".format(title, child, members)
+            documents.append((group_id + ".xml", compound_xml("group", group_id, group_id[7:], inner)))
+        xml_dir, output_dir = temp_dir / "xml", temp_dir / "report"
+        xml_dir.mkdir()
+        for name, content in documents:
+            write_xml(xml_dir, name, content)
+        generate_dependency_report.generate_report(xml_dir, output_dir, "grid")
+        return output_dir / "index.html"
+
     def test_grid_layout_for_many_elements(self):
-        """要素が 300 個を超えると、配置の計算をせず、箱ごとに重ならずに並ぶ。"""
+        """要素が 300 個を超えると、要素を箱ごとに並べ、箱を重ならないように並べ直す。解除すると元へ戻す。"""
         with tempfile.TemporaryDirectory() as temp_dir_text:
-            xml_dir, output_dir = Path(temp_dir_text) / "xml", Path(temp_dir_text) / "report"
-            xml_dir.mkdir()
-            documents = [file_xml(
-                "libsrc/hub.c",
-                member_xml("function", "many", "many", ("libsrc/hub.c", 1), ("libsrc/hub.c", 1, 2)),
-                member_xml("function", "few", "few", ("libsrc/hub.c", 5), ("libsrc/hub.c", 5, 6)),
-            )]
-            for file_index in range(4):
-                path = "libsrc/user_{}.c".format(file_index)
-                members = []
-                for index in range(80):
-                    name = "user_{}_{:02d}".format(file_index, index)
-                    # few の使用元は 299 個で、自分を含めて、ちょうど 300 個になる。
-                    targets = [("many", "many")] + ([("few", "few")] if file_index * 80 + index < 299 else [])
-                    members.append(member_xml("function", name, name, (path, index * 5 + 1), (path, index * 5 + 1, index * 5 + 3),
-                                              inner=references_xml(*targets)))
-                documents.append(file_xml(path, *members))
-            for name, content in documents:
-                write_xml(xml_dir, name, content)
-            generate_dependency_report.generate_report(xml_dir, output_dir, "grid")
-            data = self._run_probe(LARGE_LAYOUT_PROBE_SCRIPT, output_dir / "index.html", "--grid", "many", "few")
+            index_html = self._generate_grid_report(Path(temp_dir_text))
+            data = self._run_probe(LARGE_LAYOUT_PROBE_SCRIPT, index_html, "--grid")
+
+        def assert_packed(state, element_count, box_count, expanded_count):
+            """配置の計算をせず、要素も、名前を含む箱も重ならず、全体がマップに近い形になっている。"""
+            self.assertEqual(state["layoutRuns"], 0, msg=str(state))
+            self.assertEqual(
+                (state["elementCount"], state["boxCount"], state["expandedCount"]),
+                (element_count, box_count, expanded_count), msg=str(state),
+            )
+            self.assertEqual((state["boxOverlaps"], state["elementOverlaps"], state["outsideElements"]), ([], 0, 0), msg=str(state))
+            self.assertEqual(state["closeBoxes"], [], msg=str(state))
+            self.assertGreater(state["aspect"], 0.6, msg=str(state))
+            self.assertLess(state["aspect"], 1.7, msg=str(state))
+            # 全体を画面に収めたときに、箱の名前を読み取れる大きさで表示する。
+            self.assertEqual(len(state["labelSizes"]), 1, msg=str(state))
+            self.assertGreaterEqual(state["fittedLabelSize"], 8.5, msg=str(state))
 
         self.assertEqual(data["gridElementCount"], 300)
-        many = data["many"]
-        self.assertEqual((many["elementCount"], many["layoutRuns"], many["elementOverlaps"]), (321, 0, 0), msg=str(many))
-        self.assertEqual(sorted(many["columnCounts"]), [1, 9, 9, 9, 9], msg=str(many))
-        # 「レイアウト再実行」では、箱だけの配置を 1 回計算し、箱どうしも離す。
-        relayout = data["relayout"]
-        self.assertEqual((relayout["layoutRuns"], relayout["lastLayoutNodeCount"], relayout["boxCount"]), (1, 5, 5), msg=str(relayout))
-        self.assertEqual((relayout["elementOverlaps"], relayout["boxOverlaps"]), (0, 0), msg=str(relayout))
-        few = data["few"]
-        self.assertEqual((few["elementCount"], few["layoutRuns"]), (300, 1), msg=str(few))
+        with self.subTest("300 個を超える要素の選択"):
+            assert_packed(data["many"], 329, 16, 7)
+            self.assertEqual(data["many"]["gridBoxes"], ["libsrc/user_{}.c".format(index) for index in range(4)])
+            self.assertTrue(data["many"]["viewportKept"])
+            self.assertGreater(data["many"]["moved"], 100)
+        with self.subTest("続けて別の要素を選ぶと、もう一度並べ直す"):
+            assert_packed(data["second"], 319, 16, 7)
+        with self.subTest("箱を動かした後のレイアウト再実行"):
+            self.assertGreater(data["draggedDistance"], 50)
+            assert_packed(data["relayout"], 319, 16, 7)
+            self.assertLess(data["relayout"]["moved"], 0.5)
+        with self.subTest("解除すると、最初に並べ直す前の位置へ戻る"):
+            self.assertLess(data["cleared"]["moved"], 0.5)
+            self.assertEqual((data["cleared"]["elementCount"], data["cleared"]["collapsedLabelSizes"]), (0, [11]))
+        with self.subTest("300 個以下の要素を選ぶと、元の位置で配置を計算する"):
+            few = data["few"]
+            self.assertEqual((few["elementCount"], few["layoutRuns"], few["labelSizes"]), (300, 1, [12]), msg=str(few))
+            self.assertLess(few["moved"], 1)
+            self.assertEqual(few["gridBoxes"], [])
+            self.assertLess(data["fewCleared"]["moved"], 0.5)
+            # 選択の前後で要素が変わらない箱も、格子状のままにせず、配置を計算する。
+            whole = data["whole"]
+            self.assertEqual((whole["elementCount"], whole["layoutRuns"], whole["gridBoxes"]), (83, 1, []), msg=str(whole))
+            self.assertLess(whole["moved"], 1)
+        with self.subTest("300 個を超える要素がある箱の選択"):
+            assert_packed(data["huge"], 310, 16, 1)
+            self.assertLess(data["hugeCleared"]["moved"], 0.5)
+        with self.subTest("種類のボタンで、300 個を超えたままの場合"):
+            assert_packed(data["withEnum"], 329, 17, 7)
+            self.assertLess(data["enumCleared"]["moved"], 0.5)
+            # 並べ直している間に現れた箱は、線でつながる箱の元の位置の近くの、ほかの箱と重ならない場所に置く。
+            self.assertLess(data["enumCleared"]["newBoxDistance"], 400)
+            self.assertEqual([pair for pair in data["enumCleared"]["boxOverlaps"] if "libsrc/enums.c" in pair], [])
+        with self.subTest("種類のボタンで 300 個以下になると、元の位置へ戻してから配置を計算する"):
+            without = data["withoutMacro"]
+            self.assertEqual((without["elementCount"], without["layoutRuns"]), (289, 2), msg=str(without))
+            # 箱が元の位置にそろうのは、2 回の計算 (箱の中の要素、箱の配置) が終わる前である。
+            self.assertTrue(without["passedHome"], msg=str(without))
+            self.assertLess(without["runsAtHome"], 2, msg=str(without))
+            self.assertEqual(without["labelSizes"], [12])
+        with self.subTest("種類のボタンで 300 個を超えた場合"):
+            assert_packed(data["withMacro"], 329, 17, 7)
+            self.assertLess(data["withMacroCleared"]["moved"], 0.5)
+        with self.subTest("途中で割り込んでも、覚えた位置を保つ"):
+            for name, state in data["interrupts"].items():
+                self.assertLess(state["moved"], 1, msg=name)
+                self.assertEqual(state.get("closeBoxes", []), [], msg=name)
+            self.assertTrue(data["interrupts"]["tapWhilePacking"]["tapped"])
+            self.assertGreater(data["interrupts"]["packWhileMoving"]["movedFromBase"], 1)
+        with self.subTest("ほかのタブでの解除と、箱の非表示"):
+            self.assertLess(data["clearedInList"]["moved"], 0.5)
+            assert_packed(data["revealed"], 329, 17, 7)
+            self.assertEqual(data["revealedAfterClear"]["boxCount"], 17)
+            self.assertLess(data["revealedAfterClear"]["moved"], 0.5)
+        with self.subTest("分け方の切り替えと初期化では、前の位置を持ち越さない"):
+            # 親と子のグループの箱も、互いに含まれず、重ならない。
+            assert_packed(data["grouped"], 329, 19, 9)
+            self.assertLess(data["groupedCleared"]["moved"], 0.5)
+            assert_packed(data["backToFile"], 329, 17, 7)
+            self.assertLess(data["reset"]["moved"], 0.5)
+            self.assertEqual(data["reset"]["collapsedLabelSizes"], [11])
 
     def test_text_contrast(self):
         """文字と地の色の比が 4.5 以上、枠線と背景の比が 3 以上になる。"""
