@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-26 00:14:40 JST
+最終更新日時: 2026-12-26 01:45:38 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 下流文書: `261224-dependency-report-elements-discussion.md`、`261224-dependency-report-elements-lightadr.md`、`261224-dependency-report-elements-design.md`、`261224-dependency-report-elements-backlog.md` (未作成・削除あり)
@@ -193,6 +193,7 @@ Table: 調査で数えた件数 (内部向けの設定での XML)
 | 2026-12-25 20:19 | 残課題一覧の作成 | 範囲外の 3 件 (GitHub Pages へ送る文書の大きさ、本文に直接書いた引用符とバックスラッシュの検査、使われていない変数) を記録した。Q-043 の回答と CI の結果を受けて、最後に整理する |
 | 2026-12-25 21:11 | 発行した文書での、コード スパンの崩れの確認 | CI 51763304129 (ルート 36c4dec2) の `docs` のジョブが、警告のまとめなしで成功した。発行した HTML の 2,181 ページを調べ、cplat の 5 ページにあった `</tt>` の文字がなくなったことを確かめた。残る 5 ページは、この問題を説明した文書である。両 OS のテストは、この CI の残りのジョブで確かめる |
 | 2026-12-26 00:14 | Q-043 の回答の確認と反映、検討用 Markdown の版 16 | A (200 にする) で、補足はなかった (2026-12-26 00:13:30 JST 保存)。承認済みの最終仕様のとおりのため、改訂はない。porter の 50 の設定を、public と internal の両方から除いた (fbfc06b)。未回答の質問はない。発行する文書の大きさ、公開の時間、警告を、次の CI で確かめる |
+| 2026-12-26 01:45 | 箱の並べ直しと、以前からの問題 4 件の修正の、両 OS での確認 | CI 51763304129 (ルート 36c4dec2、porter 3a4d56f、cplat 3f161aa1、doxyfw 441b1b4、OpenSSL 3.5.10) が成功した。porter は Linux の 3 種で各 2,638 件、Windows で 2,495 件、cplat は Linux で各 3,249 件、Windows で 3,226 件で、失敗は 0 件。警告のまとめはない。Oracle Linux 8 の porter のジョブは、1 回目に実行環境との通信が切れて中断したため、再実行した。スクリプトのテストも両 OS で成功し、GitHub Pages への公開も成功した。porter の図の上限を 200 にした版は、次の CI で確かめる |
 
 ## 反映と検証の記録
 
