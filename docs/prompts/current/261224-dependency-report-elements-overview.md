@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-26 01:45:38 JST
+最終更新日時: 2026-12-26 08:02:23 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 下流文書: `261224-dependency-report-elements-discussion.md`、`261224-dependency-report-elements-lightadr.md`、`261224-dependency-report-elements-design.md`、`261224-dependency-report-elements-backlog.md` (未作成・削除あり)
@@ -14,9 +14,9 @@
 
 検討 ID: 261224-dependency-report-elements
 
-検討用 Markdown の版: 16
+検討用 Markdown の版: 17
 
-状態: 作業中 (版 10、版 12、版 14 の改訂部分を承認済み)
+状態: 作業中 (版 10、版 12、版 14 の改訂部分を承認済み。Q-044 から Q-046 の回答待ち)
 
 ## 作業 WBS と進捗管理
 
@@ -49,6 +49,7 @@
     - ✅ 4.4. 正本ドキュメント (`docs/dependency-report.md`) への反映
     - ✅ 4.5. 実際のデータ (cplat、porter、calc.net) での表示と速さの確認
     - ✅ 4.5a. 確認中に見つかった以前からの問題 5 件の修正 (依存関係レポートの生成と画面、cplat の説明とコード スパンの検査、porter の Doxygen の設定)
+    - ⏸️ 4.5b. 矢印の向きの変更 (画面、凡例、`docs/dependency-report.md`、テスト)
     - 🔁️ 4.6. 受入条件への適合確認
     - ⏸️ 4.7. 簡易 ADR (`lightadr.md`) の最終確認
     - 🔁️ 4.8. 残課題一覧 (`backlog.md`) の再構築と整理
@@ -146,6 +147,9 @@ Table: 調査で数えた件数 (内部向けの設定での XML)
 | [Q-041](261224-dependency-report-elements-discussion.md#q-041-薄く表示した箱とコントラスト比の基準) | 薄く表示した箱とコントラスト比の基準 | 解決済み | Q-039 | LADR-009 |
 | [Q-042](261224-dependency-report-elements-discussion.md#q-042-確認中に見つかった以前からの問題のうちこの案件で直すもの) | 確認中に見つかった以前からの問題のうち、この案件で直すもの | 解決済み | なし | LADR-010 |
 | [Q-043](261224-dependency-report-elements-discussion.md#q-043-porter-の図に載せる要素の上限) | porter の図に載せる要素の上限 | 解決済み | Q-042 | LADR-010 |
+| [Q-044](261224-dependency-report-elements-discussion.md#q-044-呼び出し以外の線の矢印の向き) | 呼び出し以外の線の矢印の向き | 未回答 | なし | 未反映 |
+| [Q-045](261224-dependency-report-elements-discussion.md#q-045-関数を呼び出すマクロへの線の向き) | 関数を呼び出すマクロへの線の向き | 未回答 | Q-044 | 未反映 |
+| [Q-046](261224-dependency-report-elements-discussion.md#q-046-箱の間の線の矢印の向き) | 箱の間の線の矢印の向き | 未回答 | Q-044 | 未反映 |
 
 ## 対象成果物と合意版
 
@@ -194,6 +198,7 @@ Table: 調査で数えた件数 (内部向けの設定での XML)
 | 2026-12-25 21:11 | 発行した文書での、コード スパンの崩れの確認 | CI 51763304129 (ルート 36c4dec2) の `docs` のジョブが、警告のまとめなしで成功した。発行した HTML の 2,181 ページを調べ、cplat の 5 ページにあった `</tt>` の文字がなくなったことを確かめた。残る 5 ページは、この問題を説明した文書である。両 OS のテストは、この CI の残りのジョブで確かめる |
 | 2026-12-26 00:14 | Q-043 の回答の確認と反映、検討用 Markdown の版 16 | A (200 にする) で、補足はなかった (2026-12-26 00:13:30 JST 保存)。承認済みの最終仕様のとおりのため、改訂はない。porter の 50 の設定を、public と internal の両方から除いた (fbfc06b)。未回答の質問はない。発行する文書の大きさ、公開の時間、警告を、次の CI で確かめる |
 | 2026-12-26 01:45 | 箱の並べ直しと、以前からの問題 4 件の修正の、両 OS での確認 | CI 51763304129 (ルート 36c4dec2、porter 3a4d56f、cplat 3f161aa1、doxyfw 441b1b4、OpenSSL 3.5.10) が成功した。porter は Linux の 3 種で各 2,638 件、Windows で 2,495 件、cplat は Linux で各 3,249 件、Windows で 3,226 件で、失敗は 0 件。警告のまとめはない。Oracle Linux 8 の porter のジョブは、1 回目に実行環境との通信が切れて中断したため、再実行した。スクリプトのテストも両 OS で成功し、GitHub Pages への公開も成功した。porter の図の上限を 200 にした版は、次の CI で確かめる |
+| 2026-12-26 08:02 | 矢印の向きの変更の指示と検討用 Markdown の版 17 | 対話で「矢印の方向を、宣言→利用者にしたい。関数は呼び出し元→呼び出し先になっているので定数や enum の方向が感覚的に逆向き」と指示を受けた (calc のレポートの画面の画像つき)。変える線の範囲、中で関数を呼び出すマクロ、箱の間の線の扱いが決まらないため、Q-044 から Q-046 で確認する。箱の間の線で、呼び出しとそれ以外が混ざるのは、cplat で 1,449 本のうち 77 本、porter で 883 本のうち 65 本だった |
 
 ## 反映と検証の記録
 
