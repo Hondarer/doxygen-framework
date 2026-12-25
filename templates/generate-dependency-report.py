@@ -24,7 +24,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Set, Tuple
+from typing import Dict, Iterable, Iterator, List, Optional, Set, Tuple, Union
 
 sys.stdout.reconfigure(encoding="utf-8")
 sys.stderr.reconfigure(encoding="utf-8")
@@ -41,35 +41,10 @@ GRAPH_ASSETS = (
 )
 
 
-@dataclass
-class FunctionInfo:
-    id: str
-    name: str
-    file: str
-    line: Optional[int]
-    body_file: str
-    body_line: Optional[int]
-    compound_id: str
-    is_static: bool
-    is_exported: bool
-    html_url: str = ""
-    source_url: str = ""
-    brief: str = ""
-    callees: Set[str] = field(default_factory=set)
-    callers: Set[str] = field(default_factory=set)
-
-
 @dataclass(frozen=True)
 class DefinitionLocation:
     file: str
     line: int
-
-
-@dataclass
-class MacroInfo:
-    id: str
-    name: str
-    refs: Set[str] = field(default_factory=set)
 
 
 def normalize_path(path_text: str) -> str:
@@ -103,104 +78,6 @@ def xml_inner_text(element: Optional[ET.Element]) -> str:
     if element is None:
         return ""
     return "".join(element.itertext()).strip()
-
-
-def codeline_text(element: ET.Element) -> str:
-    parts: List[str] = []
-
-    def append_text(node: ET.Element) -> None:
-        if node.text:
-            parts.append(node.text)
-        for child in node:
-            if child.tag == "sp":
-                parts.append(" ")
-            else:
-                append_text(child)
-            if child.tail:
-                parts.append(child.tail)
-
-    append_text(element)
-    return "".join(parts)
-
-
-def collect_file_compound_ids(xml_dir: Path) -> Dict[str, str]:
-    file_compounds: Dict[str, str] = {}
-    for path in xml_files(xml_dir):
-        try:
-            root = ET.parse(path).getroot()
-        except ET.ParseError:
-            continue
-
-        compound = root.find("compounddef")
-        if compound is None or compound.get("kind") != "file":
-            continue
-
-        compound_id = compound.get("id", "")
-        if compound_id == "":
-            continue
-
-        names = set()
-        compound_name = find_text(compound, "compoundname")
-        if compound_name:
-            names.add(normalize_path(compound_name))
-        location = compound.find("location")
-        if location is not None:
-            file_name = normalize_path(location.get("file", ""))
-            if file_name:
-                names.add(file_name)
-
-        for name in names:
-            file_compounds[name] = compound_id
-
-    return file_compounds
-
-
-def collect_file_briefs(xml_dir: Path) -> Dict[str, str]:
-    file_briefs: Dict[str, str] = {}
-    for path in xml_files(xml_dir):
-        try:
-            root = ET.parse(path).getroot()
-        except ET.ParseError:
-            continue
-
-        compound = root.find("compounddef")
-        if compound is None or compound.get("kind") != "file":
-            continue
-
-        brief = xml_inner_text(compound.find("briefdescription"))
-        if not brief:
-            continue
-
-        compound_name = find_text(compound, "compoundname")
-        if compound_name:
-            file_briefs.setdefault(normalize_path(compound_name), brief)
-        location = compound.find("location")
-        if location is not None:
-            file_name = normalize_path(location.get("file", ""))
-            if file_name:
-                file_briefs.setdefault(file_name, brief)
-
-    return file_briefs
-
-
-def score_function_info(info: FunctionInfo) -> Tuple[int, int, int]:
-    body_score = 1 if info.body_file else 0
-    file_score = 1 if info.file else 0
-    line_score = 1 if info.line is not None or info.body_line is not None else 0
-    return body_score, file_score, line_score
-
-
-def canonical_priority(info: FunctionInfo) -> Tuple[int, int, int, str]:
-    group_penalty = 0 if not info.compound_id.startswith("group__") else -1
-    body_score = 1 if info.body_file else 0
-    line_score = 1 if info.line is not None else 0
-    return group_penalty, body_score, line_score, info.id
-
-
-def dedupe_key(info: FunctionInfo) -> Tuple[str, ...]:
-    if info.name and info.file and info.line is not None:
-        return info.name, info.file, str(info.line)
-    return info.id,
 
 
 def build_html_url(compound_id: str, func_id: str) -> str:
@@ -390,235 +267,9 @@ class GitUrlResolver:
         return result.returncode == 0
 
 
-def collect_raw_functions(xml_dir: Path) -> Dict[str, FunctionInfo]:
-    functions: Dict[str, FunctionInfo] = {}
-    file_compound_ids = collect_file_compound_ids(xml_dir)
-
-    for path in xml_files(xml_dir):
-        try:
-            root = ET.parse(path).getroot()
-        except ET.ParseError as exc:
-            print(f"Warning: failed to parse XML: {path}: {exc}", file=sys.stderr)
-            continue
-
-        compound = root.find("compounddef")
-        if compound is None:
-            continue
-        compound_id = compound.get("id", "")
-
-        for member in compound.findall(".//memberdef[@kind='function']"):
-            func_id = member.get("id", "")
-            if func_id == "":
-                continue
-
-            name = find_text(member, "name")
-            location = member.find("location")
-            file_path = ""
-            line = None
-            body_file = ""
-            body_line = None
-            if location is not None:
-                file_path = normalize_path(location.get("file", ""))
-                line = parse_int(location.get("line"))
-                body_file = normalize_path(location.get("bodyfile", ""))
-                body_line = parse_int(location.get("bodystart"))
-
-            effective_file = body_file or file_path
-            effective_line = body_line if body_line is not None else line
-            info = FunctionInfo(
-                id=func_id,
-                name=name or func_id,
-                file=effective_file,
-                line=effective_line,
-                body_file=body_file,
-                body_line=body_line,
-                compound_id=compound_id,
-                is_static=member.get("static") == "yes",
-                is_exported=is_public_include_header(file_path) or is_public_include_header(body_file),
-            )
-            info.html_url = build_html_url(compound_id, func_id)
-            source_compound_id = file_compound_ids.get(effective_file, "")
-            info.source_url = build_source_url(source_compound_id, effective_line)
-            info.brief = xml_inner_text(member.find("briefdescription"))
-            info.callees = {
-                ref.get("refid", "")
-                for ref in member.findall("references")
-                if ref.get("refid", "") != ""
-            }
-            info.callers = {
-                ref.get("refid", "")
-                for ref in member.findall("referencedby")
-                if ref.get("refid", "") != ""
-            }
-
-            current = functions.get(func_id)
-            if current is None or score_function_info(info) > score_function_info(current):
-                if current is not None:
-                    info.callees.update(current.callees)
-                    info.callers.update(current.callers)
-                functions[func_id] = info
-            else:
-                current.callees.update(info.callees)
-                current.callers.update(info.callers)
-
-    return functions
-
-
-def collect_macros(xml_dir: Path) -> Dict[str, MacroInfo]:
-    macros: Dict[str, MacroInfo] = {}
-
-    for path in xml_files(xml_dir):
-        try:
-            root = ET.parse(path).getroot()
-        except ET.ParseError:
-            continue
-
-        for member in root.findall(".//memberdef[@kind='define']"):
-            macro_id = member.get("id", "")
-            if macro_id == "":
-                continue
-            name = find_text(member, "name") or macro_id
-            refs: Set[str] = set()
-            initializer = member.find("initializer")
-            if initializer is not None:
-                refs = {
-                    ref.get("refid", "")
-                    for ref in initializer.findall(".//ref")
-                    if ref.get("refid", "") != ""
-                }
-            current = macros.get(macro_id)
-            if current is None:
-                macros[macro_id] = MacroInfo(id=macro_id, name=name, refs=refs)
-            else:
-                current.refs.update(refs)
-
-    return macros
-
-
-def warn_macro_reference_cycle(stack: List[str], macro_id: str, macros: Dict[str, MacroInfo]) -> None:
-    cycle_start = stack.index(macro_id) if macro_id in stack else 0
-    cycle_ids = stack[cycle_start:] + [macro_id]
-    cycle_names = [macros[mid].name if mid in macros else mid for mid in cycle_ids]
-    print(
-        "Warning: macro-reference-cycle detected: {}".format(" -> ".join(cycle_names)),
-        file=sys.stderr,
-    )
-
-
-def build_macro_target_map(
-    macros: Dict[str, MacroInfo],
-    function_ids: Set[str],
-) -> Dict[str, Set[str]]:
-    resolved: Dict[str, Set[str]] = {}
-    warned_cycles: Set[Tuple[str, ...]] = set()
-
-    def resolve(macro_id: str, stack: List[str]) -> Set[str]:
-        cached = resolved.get(macro_id)
-        if cached is not None:
-            return set(cached)
-        if macro_id in stack:
-            cycle_start = stack.index(macro_id)
-            cycle_key = tuple(stack[cycle_start:] + [macro_id])
-            if cycle_key not in warned_cycles:
-                warned_cycles.add(cycle_key)
-                warn_macro_reference_cycle(stack, macro_id, macros)
-            return set()
-
-        macro = macros.get(macro_id)
-        if macro is None:
-            return set()
-
-        targets: Set[str] = set()
-        next_stack = stack + [macro_id]
-        for refid in macro.refs:
-            if refid in function_ids:
-                targets.add(refid)
-            elif refid in macros:
-                targets.update(resolve(refid, next_stack))
-
-        resolved[macro_id] = set(targets)
-        return set(targets)
-
-    for macro_id in macros:
-        resolve(macro_id, [])
-    return resolved
-
-
-def expand_macro_references(raw_functions: Dict[str, FunctionInfo], macros: Dict[str, MacroInfo]) -> None:
-    if not macros:
-        return
-    macro_targets = build_macro_target_map(macros, set(raw_functions.keys()))
-    if not macro_targets:
-        return
-
-    macro_ids = set(macros.keys())
-    for info in raw_functions.values():
-        expanded = set(info.callees)
-        for callee_id in info.callees:
-            if callee_id not in macro_ids:
-                continue
-            expanded.update(macro_targets.get(callee_id, set()))
-        info.callees = expanded
-
-
-def canonicalize_functions(raw_functions: Dict[str, FunctionInfo]) -> Dict[str, FunctionInfo]:
-    grouped: Dict[Tuple[str, ...], List[FunctionInfo]] = defaultdict(list)
-    for info in raw_functions.values():
-        grouped[dedupe_key(info)].append(info)
-
-    alias_to_canonical: Dict[str, str] = {}
-    canonical_functions: Dict[str, FunctionInfo] = {}
-    canonical_aliases: Dict[str, Set[str]] = {}
-
-    for candidates in grouped.values():
-        canonical = max(candidates, key=canonical_priority)
-        merged_brief = canonical.brief or next(
-            (candidate.brief for candidate in candidates if candidate.brief),
-            "",
-        )
-        merged = FunctionInfo(
-            id=canonical.id,
-            name=canonical.name,
-            file=canonical.file,
-            line=canonical.line,
-            body_file=canonical.body_file,
-            body_line=canonical.body_line,
-            compound_id=canonical.compound_id,
-            is_static=any(candidate.is_static for candidate in candidates),
-            is_exported=any(candidate.is_exported for candidate in candidates),
-            html_url=canonical.html_url,
-            source_url=canonical.source_url,
-            brief=merged_brief,
-        )
-        for candidate in candidates:
-            alias_to_canonical[candidate.id] = canonical.id
-            merged.callees.update(candidate.callees)
-            merged.callers.update(candidate.callers)
-        canonical_functions[canonical.id] = merged
-        canonical_aliases[canonical.id] = {candidate.id for candidate in candidates}
-
-    scope = set(raw_functions.keys())
-    canonical_scope = set(canonical_functions.keys())
-    for canonical_id, info in canonical_functions.items():
-        remapped_callees = set()
-        for callee_id in info.callees:
-            if callee_id not in scope:
-                continue
-            mapped_id = alias_to_canonical[callee_id]
-            if mapped_id != canonical_id or callee_id == canonical_id:
-                remapped_callees.add(mapped_id)
-        info.callees = remapped_callees.intersection(canonical_scope)
-        info.callers = set()
-
-    for caller_id, info in canonical_functions.items():
-        for callee_id in info.callees:
-            canonical_functions[callee_id].callers.add(caller_id)
-
-    return canonical_functions
-
-
 HEADER_EXTENSIONS = (".h", ".hpp", ".hxx", ".hh")
 SOURCE_EXTENSIONS = (".c", ".cpp", ".cxx", ".cc", ".cs")
+PLATFORM_NAMES = ("linux", "windows")
 
 
 def is_header_path(path: str) -> bool:
@@ -627,10 +278,6 @@ def is_header_path(path: str) -> bool:
 
 def is_source_path(path: str) -> bool:
     return path.lower().endswith(SOURCE_EXTENSIONS)
-
-
-def is_public_include_header(path: str) -> bool:
-    return path_area(path) == "include" and is_header_path(path)
 
 
 def source_definition_area_rank(path: str) -> int:
@@ -644,13 +291,18 @@ def source_definition_area_rank(path: str) -> int:
     return 3
 
 
-def source_definition_platform_rank(path: str) -> int:
+def file_platform(path: str) -> str:
+    """ファイル名が示す OS の名前を返す。OS を示さない場合は空文字列を返す。"""
     name = Path(path).name.lower()
-    if "_linux." in name:
-        return 0
-    if "_windows." in name:
-        return 1
-    return 2
+    for platform in PLATFORM_NAMES:
+        if "_{}.".format(platform) in name:
+            return platform
+    return ""
+
+
+def source_definition_platform_rank(path: str) -> int:
+    platform = file_platform(path)
+    return PLATFORM_NAMES.index(platform) if platform else len(PLATFORM_NAMES)
 
 
 def source_definition_sort_key(location: DefinitionLocation) -> Tuple[int, int, str, int]:
@@ -720,49 +372,556 @@ def choose_definition_location(candidates: List[DefinitionLocation]) -> Optional
     return min(candidates, key=source_definition_sort_key)
 
 
-def find_definition_locations(
-    xml_dir: Path,
-    needed_ids: Set[str],
-    canonical_alias_map: Dict[str, str],
-) -> Dict[str, DefinitionLocation]:
-    if not needed_ids:
-        return {}
-    candidates: Dict[str, List[DefinitionLocation]] = defaultdict(list)
+# ---------------------------------------------------------------------------
+# XML の読み込み
+#
+# XML は 1 回だけ読み、要素と依存を作るのに必要な情報を取り出した後に破棄する。
+# ---------------------------------------------------------------------------
+
+TYPE_COMPOUND_KINDS = ("struct", "union", "class", "interface")
+
+
+@dataclass(frozen=True)
+class SourceRef:
+    """ソースの 1 行に付いた参照。start は、行の文字列での参照の開始位置。"""
+
+    refid: str
+    text: str
+    start: int
+
+
+@dataclass
+class SourceLine:
+    number: Optional[int]
+    text: str
+    refs: List[SourceRef]
+
+
+@dataclass
+class XmlEnumValue:
+    key: str
+    name: str
+    initializer: str
+
+
+@dataclass
+class XmlMember:
+    """memberdef の 1 個。同じ id が複数のページに出る場合は 1 個にまとめる。"""
+
+    id: str
+    kind: str
+    name: str
+    qualified_name: str
+    compound_id: str
+    compound_kind: str
+    prot: str
+    is_static: bool
+    is_extern: bool
+    is_constexpr: bool
+    args: str
+    type_text: str
+    type_refs: List[str]
+    param_refs: List[str]
+    initializer_refs: List[str]
+    enum_values: List[XmlEnumValue]
+    references: List[Tuple[str, str]]
+    file: str
+    line: Optional[int]
+    decl_file: str
+    decl_line: Optional[int]
+    body_file: str
+    body_start: Optional[int]
+    body_end: Optional[int]
+    brief: str
+    group_ids: Set[str] = field(default_factory=set)
+
+
+@dataclass
+class XmlCompound:
+    """型 (struct、union、class、interface) の compounddef。"""
+
+    id: str
+    kind: str
+    name: str
+    prot: str
+    file: str
+    line: Optional[int]
+    body_file: str
+    body_start: Optional[int]
+    body_end: Optional[int]
+    brief: str
+    base_refs: List[str]
+    group_ids: Set[str] = field(default_factory=set)
+    members: List[XmlMember] = field(default_factory=list)
+
+
+@dataclass
+class XmlFile:
+    path: str
+    compound_id: str
+    brief: str
+    include_ids: List[str]
+    lines: List[SourceLine]
+
+
+@dataclass
+class XmlGroup:
+    id: str
+    name: str
+    title: str
+    brief: str
+    child_ids: List[str]
+
+
+@dataclass
+class XmlModel:
+    members: Dict[str, XmlMember] = field(default_factory=dict)
+    compounds: Dict[str, XmlCompound] = field(default_factory=dict)
+    files: Dict[str, XmlFile] = field(default_factory=dict)
+    file_ids: Dict[str, str] = field(default_factory=dict)
+    file_briefs: Dict[str, str] = field(default_factory=dict)
+    file_paths: Dict[str, str] = field(default_factory=dict)
+    groups: Dict[str, XmlGroup] = field(default_factory=dict)
+
+
+def ref_ids(elements: Iterable[ET.Element]) -> List[str]:
+    ids: List[str] = []
+    for element in elements:
+        for ref in element.iter("ref"):
+            refid = ref.get("refid", "")
+            if refid:
+                ids.append(refid)
+    return ids
+
+
+def read_source_line(element: ET.Element) -> SourceLine:
+    """programlisting の codeline から、行の文字列と、参照の位置を取り出す。"""
+    parts: List[str] = []
+    refs: List[SourceRef] = []
+    length = 0
+
+    def append(text: Optional[str]) -> None:
+        nonlocal length
+        if text:
+            parts.append(text)
+            length += len(text)
+
+    def walk(node: ET.Element) -> None:
+        append(node.text)
+        for child in node:
+            if child.tag == "sp":
+                append(" ")
+            elif child.tag == "ref":
+                start = length
+                walk(child)
+                refid = child.get("refid", "")
+                if refid:
+                    refs.append(SourceRef(refid, "".join(child.itertext()), start))
+            else:
+                walk(child)
+            append(child.tail)
+
+    walk(element)
+    return SourceLine(parse_int(element.get("lineno")), "".join(parts), refs)
+
+
+# enum の値の id は "<ページ>_1gg<enum のハッシュ><値のハッシュ>" の形をしている。グループに属する
+# enum では、参照に書かれる id と定義の id とで、"_1" より前のページ名と "g" の数が異なる。
+# ハッシュの部分はどちらも同じなので、この部分だけで対応させる。
+_ENUM_VALUE_ID_RE = re.compile(r"_1g*(a[0-9a-f]{32}a[0-9a-f]{32})$")
+
+
+def enum_value_key(value_id: str) -> str:
+    match = _ENUM_VALUE_ID_RE.search(value_id)
+    return match.group(1) if match is not None else value_id
+
+
+def read_member(element: ET.Element, compound_id: str, compound_kind: str) -> XmlMember:
+    location = element.find("location")
+    attributes = location.attrib if location is not None else {}
+    initializer = element.find("initializer")
+    return XmlMember(
+        id=element.get("id", ""),
+        kind=element.get("kind", ""),
+        name=find_text(element, "name"),
+        qualified_name=find_text(element, "qualifiedname"),
+        compound_id=compound_id,
+        compound_kind=compound_kind,
+        prot=element.get("prot", ""),
+        is_static=element.get("static") == "yes",
+        is_extern=element.get("extern") == "yes",
+        is_constexpr=element.get("constexpr") == "yes",
+        args="".join((element.findtext("argsstring") or "").split()),
+        type_text=" ".join(xml_inner_text(element.find("type")).split()),
+        type_refs=ref_ids(element.findall("type")),
+        param_refs=ref_ids(element.findall("param")),
+        initializer_refs=ref_ids([initializer] if initializer is not None else []),
+        enum_values=[
+            XmlEnumValue(
+                key=enum_value_key(value.get("id", "")),
+                name=find_text(value, "name"),
+                initializer=xml_inner_text(value.find("initializer")).lstrip("=").strip(),
+            )
+            for value in element.findall("enumvalue")
+        ],
+        references=[
+            (ref.get("refid", ""), xml_inner_text(ref))
+            for ref in element.findall("references")
+            if ref.get("refid", "")
+        ],
+        file=normalize_path(attributes.get("file", "")),
+        line=parse_int(attributes.get("line")),
+        decl_file=normalize_path(attributes.get("declfile", "")),
+        decl_line=parse_int(attributes.get("declline")),
+        body_file=normalize_path(attributes.get("bodyfile", "")),
+        body_start=parse_int(attributes.get("bodystart")),
+        body_end=parse_int(attributes.get("bodyend")),
+        brief=xml_inner_text(element.find("briefdescription")),
+    )
+
+
+def score_member(member: XmlMember) -> Tuple[int, int, int]:
+    body_score = 1 if member.body_file else 0
+    file_score = 1 if member.body_file or member.file else 0
+    line_score = 1 if member.line is not None or member.body_start is not None else 0
+    return body_score, file_score, line_score
+
+
+def add_member(model: XmlModel, member: XmlMember) -> XmlMember:
+    """同じ id の memberdef を 1 個にまとめて登録する。場所の情報が多いほうを残す。"""
+    current = model.members.get(member.id)
+    if current is None:
+        model.members[member.id] = member
+        return member
+    kept, merged = (member, current) if score_member(member) > score_member(current) else (current, member)
+    known = set(kept.references)
+    kept.references.extend(ref for ref in merged.references if ref not in known)
+    kept.group_ids.update(merged.group_ids)
+    model.members[member.id] = kept
+    return kept
+
+
+def read_file_compound(model: XmlModel, compound: ET.Element, compound_id: str) -> None:
+    location = compound.find("location")
+    path = normalize_path(location.get("file", "")) if location is not None else ""
+    compound_name = normalize_path(find_text(compound, "compoundname"))
+    brief = xml_inner_text(compound.find("briefdescription"))
+    for name in (compound_name, path):
+        if name and compound_id:
+            model.file_ids[name] = compound_id
+        if name and brief:
+            model.file_briefs.setdefault(name, brief)
+    if compound_id and path:
+        model.file_paths[compound_id] = path
+
+    programlisting = compound.find("programlisting")
+    lines: List[SourceLine] = []
+    if path and programlisting is not None and (is_header_path(path) or is_source_path(path)):
+        lines = [read_source_line(codeline) for codeline in programlisting.findall("codeline")]
+    if path:
+        model.files[path] = XmlFile(
+            path=path,
+            compound_id=compound_id,
+            brief=brief,
+            include_ids=[inc.get("refid", "") for inc in compound.findall("includes") if inc.get("refid", "")],
+            lines=lines,
+        )
+
+
+def load_xml_model(xml_dir: Path) -> XmlModel:
+    model = XmlModel()
+    group_types: List[Tuple[str, str]] = []
+
     for path in xml_files(xml_dir):
         try:
             root = ET.parse(path).getroot()
-        except ET.ParseError:
+        except ET.ParseError as exc:
+            print(f"Warning: failed to parse XML: {path}: {exc}", file=sys.stderr)
             continue
+
         compound = root.find("compounddef")
-        if compound is None or compound.get("kind") != "file":
+        if compound is None:
             continue
-        location = compound.find("location")
-        if location is None:
-            continue
-        compound_file = normalize_path(location.get("file", ""))
-        if not compound_file or not is_source_path(compound_file):
-            continue
-        programlisting = compound.find("programlisting")
-        if programlisting is None:
-            continue
-        for codeline in programlisting.findall("codeline"):
-            lineno = parse_int(codeline.get("lineno"))
-            if lineno is None:
+        compound_id = compound.get("id", "")
+        compound_kind = compound.get("kind", "")
+
+        members: List[XmlMember] = []
+        for element in compound.iter("memberdef"):
+            if element.get("id", "") == "":
                 continue
-            text = codeline_text(codeline)
-            if ";" in text:
+            member = add_member(model, read_member(element, compound_id, compound_kind))
+            if compound_kind == "group":
+                member.group_ids.add(compound_id)
+            members.append(member)
+
+        if compound_kind == "file":
+            read_file_compound(model, compound, compound_id)
+        elif compound_kind == "group":
+            model.groups[compound_id] = XmlGroup(
+                id=compound_id,
+                name=find_text(compound, "compoundname"),
+                title=xml_inner_text(compound.find("title")) or find_text(compound, "compoundname"),
+                brief=xml_inner_text(compound.find("briefdescription")),
+                child_ids=[child.get("refid", "") for child in compound.findall("innergroup")],
+            )
+            group_types.extend((compound_id, child.get("refid", "")) for child in compound.findall("innerclass"))
+        elif compound_kind in TYPE_COMPOUND_KINDS:
+            location = compound.find("location")
+            attributes = location.attrib if location is not None else {}
+            model.compounds[compound_id] = XmlCompound(
+                id=compound_id,
+                kind=compound_kind,
+                name=find_text(compound, "compoundname"),
+                prot=compound.get("prot", ""),
+                file=normalize_path(attributes.get("file", "")),
+                line=parse_int(attributes.get("line")),
+                body_file=normalize_path(attributes.get("bodyfile", "")),
+                body_start=parse_int(attributes.get("bodystart")),
+                body_end=parse_int(attributes.get("bodyend")),
+                brief=xml_inner_text(compound.find("briefdescription")),
+                base_refs=[
+                    base.get("refid", "")
+                    for base in compound.findall("basecompoundref")
+                    if base.get("refid", "")
+                ],
+                members=members,
+            )
+
+    for group_id, type_id in group_types:
+        if type_id in model.compounds:
+            model.compounds[type_id].group_ids.add(group_id)
+    return model
+
+
+# ---------------------------------------------------------------------------
+# 要素
+# ---------------------------------------------------------------------------
+
+KIND_FUNCTION = "function"
+KIND_MACRO = "macro"
+KIND_CONSTANT = "constant"
+KIND_VARIABLE = "variable"
+KIND_ENUM = "enum"
+KIND_TYPE = "type"
+KIND_ALIAS = "alias"
+KINDS = (KIND_FUNCTION, KIND_MACRO, KIND_CONSTANT, KIND_VARIABLE, KIND_ENUM, KIND_TYPE, KIND_ALIAS)
+
+# 影響しうる範囲。狭い順に並べる。
+SCOPE_FILE = "file"
+SCOPE_MODULE = "module"
+SCOPE_APP = "app"
+SCOPE_PUBLIC = "public"
+SCOPES = (SCOPE_FILE, SCOPE_MODULE, SCOPE_APP, SCOPE_PUBLIC)
+SCOPE_LEVEL_BASES = {SCOPE_FILE: 0, SCOPE_MODULE: 1000, SCOPE_APP: 2000, SCOPE_PUBLIC: 3000}
+
+CYCLE_LEVEL_BASE = 9000
+MAX_LEVEL_DEPTH = 999
+
+
+@dataclass(frozen=True)
+class SourcePlace:
+    """宣言か定義の場所。本体のない宣言では first_line と last_line が同じになる。"""
+
+    file: str
+    first_line: Optional[int]
+    last_line: Optional[int]
+    is_body: bool
+
+
+@dataclass
+class Element:
+    id: str
+    kind: str
+    name: str
+    qualified_name: str
+    compound_id: str
+    file: str
+    line: Optional[int]
+    is_static: bool
+    type_kind: str = ""
+    body_missing: bool = False
+    owner_type_id: str = ""
+    brief: str = ""
+    other_names: List[str] = field(default_factory=list)
+    members: List[XmlMember] = field(default_factory=list)
+    # 定義が 2 つ以上のファイルに分かれた宣言のうち、XML ではほかの定義に結び付いているもの。
+    shared_declarations: List[XmlMember] = field(default_factory=list)
+    compound: Optional[XmlCompound] = None
+    group_ids: Set[str] = field(default_factory=set)
+    headers: Set[str] = field(default_factory=set)
+    files: Set[str] = field(default_factory=set)
+    external_callees: Set[str] = field(default_factory=set)
+    scope: str = SCOPE_FILE
+    depth: int = 0
+    level: int = 0
+    cycle_id: str = ""
+    cycle_size: int = 0
+
+    def places(self) -> List[SourcePlace]:
+        result: List[SourcePlace] = []
+        sources: List[Union[XmlMember, XmlCompound]] = list(self.members)
+        if self.compound is not None:
+            sources.append(self.compound)
+        for source in sources:
+            if source.file:
+                result.append(SourcePlace(source.file, source.line, source.line, False))
+            decl_file = getattr(source, "decl_file", "")
+            if decl_file:
+                decl_line = getattr(source, "decl_line", None)
+                result.append(SourcePlace(decl_file, decl_line, decl_line, False))
+            if source.body_file and source.body_start is not None:
+                last = source.body_end
+                if last is None or last < source.body_start:
+                    last = source.body_start
+                result.append(SourcePlace(source.body_file, source.body_start, last, True))
+        return result
+
+
+@dataclass
+class ElementSet:
+    """要素と、XML の id から要素を引く表。"""
+
+    elements: Dict[str, Element] = field(default_factory=dict)
+    # memberdef と compounddef の id から要素の id を引く表。型の中のメンバーは型の要素を指す。
+    owners: Dict[str, str] = field(default_factory=dict)
+    # 型の中の、要素にしないメンバー (変数、プロパティなど) の id。
+    type_member_ids: Set[str] = field(default_factory=set)
+    # enum の値のハッシュから、enum の要素の id と値の名前を引く表。
+    enum_values: Dict[str, Tuple[str, str]] = field(default_factory=dict)
+    # 本体が見つからない関数 (対象範囲外の関数)。memberdef の id から引く。
+    external_functions: Dict[str, "FunctionDefinition"] = field(default_factory=dict)
+
+    def resolve(self, refid: str) -> Optional[str]:
+        """参照の id が指す要素の id を返す。要素にならないものは None を返す。"""
+        owner = self.owners.get(refid)
+        if owner is not None:
+            return owner
+        value = self.enum_values.get(enum_value_key(refid))
+        return value[0] if value is not None else None
+
+
+def is_csharp_path(path: str) -> bool:
+    return path.lower().endswith(".cs")
+
+
+def is_c_language_path(path: str) -> bool:
+    return path.lower().endswith((".c", ".h"))
+
+
+def is_cplusplus_source_path(path: str) -> bool:
+    return is_source_path(path) and not is_c_language_path(path) and not is_csharp_path(path)
+
+
+def is_constant_variable(member: XmlMember) -> bool:
+    """変数自身が const かどうかを、型の文字列から判定する。
+
+    "const char *" は指す先だけが const で、変数自身は変更できる。ポインターを含む型では、
+    最後の "*" より後ろの const だけが変数自身に付く。
+    """
+    if member.is_constexpr:
+        return True
+    type_text = re.sub(r"<.*>", "", member.type_text)
+    if "*" in type_text:
+        type_text = type_text.rsplit("*", 1)[1]
+    return re.search(r"\bconst\b", type_text) is not None
+
+
+def last_name(qualified_name: str) -> str:
+    return re.split(r"::|\.", qualified_name)[-1]
+
+
+def without_anonymous_scopes(qualified_name: str) -> str:
+    """名前のない名前空間などに Doxygen が付ける "@番号" の部分を除く。"""
+    return "::".join(part for part in qualified_name.split("::") if not part.startswith("@"))
+
+
+def owner_type_id(member: XmlMember, types_by_name: Dict[str, str]) -> str:
+    """メソッドや static のメンバー変数が所属する型の id を返す。
+
+    グループに属する C# のメソッドは group のページに出力されるため、所属する型はページからは
+    分からず、qualifiedname から求める。
+    """
+    if member.compound_kind in TYPE_COMPOUND_KINDS:
+        return member.compound_id
+    parts = re.split(r"::|\.", member.qualified_name)
+    if len(parts) < 2:
+        return ""
+    return types_by_name.get("::".join(parts[:-1]), "")
+
+
+# ---------------------------------------------------------------------------
+# 関数の定義の場所
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class FunctionDefinition:
+    """宣言と定義の memberdef を 1 個にまとめた関数。"""
+
+    member: XmlMember
+    members: List[XmlMember]
+    file: str
+    line: Optional[int]
+    has_body: bool
+
+
+def function_place(member: XmlMember) -> Tuple[str, Optional[int]]:
+    file_path = member.body_file or member.file
+    line = member.body_start if member.body_start is not None else member.line
+    return file_path, line
+
+
+def canonical_priority(member: XmlMember) -> Tuple[int, int, int, str]:
+    group_penalty = 0 if not member.compound_id.startswith("group__") else -1
+    body_score = 1 if member.body_file else 0
+    line_score = 1 if function_place(member)[1] is not None else 0
+    return group_penalty, body_score, line_score, member.id
+
+
+def merge_function_members(model: XmlModel) -> List[FunctionDefinition]:
+    grouped: Dict[Tuple[str, ...], List[XmlMember]] = defaultdict(list)
+    for member in model.members.values():
+        if member.kind != "function":
+            continue
+        file_path, line = function_place(member)
+        if member.name and file_path and line is not None:
+            grouped[(member.name, file_path, str(line))].append(member)
+        else:
+            grouped[(member.id,)].append(member)
+
+    functions: List[FunctionDefinition] = []
+    for members in grouped.values():
+        canonical = max(members, key=canonical_priority)
+        file_path, line = function_place(canonical)
+        functions.append(
+            FunctionDefinition(
+                member=canonical,
+                members=[canonical] + [member for member in members if member is not canonical],
+                file=file_path,
+                line=line,
+                has_body=canonical.body_file != "",
+            )
+        )
+    return functions
+
+
+def find_definition_locations(
+    model: XmlModel,
+    needed: Dict[str, FunctionDefinition],
+) -> Dict[str, DefinitionLocation]:
+    """ヘッダーの宣言だけが見つかった関数の定義を、ソースの行から探す。"""
+    candidates: Dict[str, List[DefinitionLocation]] = defaultdict(list)
+    if not needed:
+        return {}
+    for path in sorted(model.files):
+        if not is_source_path(path):
+            continue
+        for line in model.files[path].lines:
+            if line.number is None or ";" in line.text:
                 continue
-            for ref in codeline.findall(".//ref"):
-                refid = ref.get("refid", "")
-                if refid == "":
-                    continue
-                target = canonical_alias_map.get(refid, refid)
-                if target not in needed_ids:
-                    continue
-                function_name = xml_inner_text(ref)
-                if not is_definition_reference_line(text, function_name):
-                    continue
-                candidates[target].append(DefinitionLocation(compound_file, lineno))
+            for ref in line.refs:
+                if ref.refid in needed and is_definition_reference_line(line.text, ref.text.strip()):
+                    candidates[ref.refid].append(DefinitionLocation(path, line.number))
     results: Dict[str, DefinitionLocation] = {}
     for target, target_candidates in candidates.items():
         location = choose_definition_location(target_candidates)
@@ -771,14 +930,14 @@ def find_definition_locations(
     return results
 
 
-def warn_include_definition_src_fallback(info: FunctionInfo, location: DefinitionLocation) -> None:
+def warn_include_definition_src_fallback(function: FunctionDefinition, location: DefinitionLocation) -> None:
     if path_area(location.file) != "src":
         return
-    if path_area(info.file) not in {"include", "include_internal"}:
+    if path_area(function.file) not in {"include", "include_internal"}:
         return
     print(
         "Warning: include function definition fallback to src: {} ({}:{})".format(
-            info.name,
+            function.member.name,
             location.file,
             location.line,
         ),
@@ -786,42 +945,776 @@ def warn_include_definition_src_fallback(info: FunctionInfo, location: Definitio
     )
 
 
-def apply_definition_locations(
-    xml_dir: Path,
-    functions: Dict[str, FunctionInfo],
+def apply_definition_locations(model: XmlModel, functions: List[FunctionDefinition]) -> None:
+    needed = {function.member.id: function for function in functions if is_header_path(function.file)}
+    for function_id, location in find_definition_locations(model, needed).items():
+        function = needed[function_id]
+        warn_include_definition_src_fallback(function, location)
+        function.file = location.file
+        function.line = location.line
+        function.has_body = True
+
+
+# Doxygen が制御構文を phantom memberdef として生成するとき、name に C キーワードが設定される。
+# bodyfile はソース ファイルを指すため、本体の有無だけでは除外できない。
+_C_KEYWORDS: frozenset = frozenset({
+    "if", "else", "for", "while", "do", "switch", "case", "default",
+    "break", "continue", "return", "goto",
+    "sizeof", "typeof", "_Alignof",
+    "typedef", "struct", "union", "enum",
+    "extern", "static", "inline", "register", "auto", "volatile",
+    "const", "restrict", "_Atomic",
+    "void", "int", "char", "short", "long", "float", "double",
+    "unsigned", "signed", "_Bool", "_Complex", "_Imaginary",
+})
+
+
+def is_external_function(function: FunctionDefinition) -> bool:
+    """自ライブラリに含まれない外部関数かどうかを判定する。
+
+    Doxygen は次の 2 種類の phantom memberdef を生成することがある。いずれも依存関係レポートの
+    対象外とする。
+
+    1. 標準ライブラリなどプロジェクト外の関数:
+       呼び出し箇所を location とした phantom エントリが生成される。本体の場所を持たない。
+
+    2. C キーワード (if, for, while など):
+       EXTRACT_ALL=YES のとき Doxygen が制御構文を「関数」として memberdef に出力することがある。
+       この場合 bodyfile がソースファイルを指すため、本体の有無では除外できない。
+       name が C キーワードかどうかで識別する。
+    """
+    if function.member.name in _C_KEYWORDS:
+        return True
+    return not function.has_body
+
+
+# ---------------------------------------------------------------------------
+# 要素の収集
+# ---------------------------------------------------------------------------
+
+_TYPEDEF_OF_TAG_RE = re.compile(r"(struct|union|enum|class) ([A-Za-z_][\w:]*)$")
+
+
+class ElementCollector:
+    """XmlModel から要素を作る。"""
+
+    def __init__(self, model: XmlModel) -> None:
+        self.model = model
+        self.result = ElementSet()
+        self.types_by_name: Dict[str, str] = {}
+        for compound in model.compounds.values():
+            self.types_by_name.setdefault(compound.name, compound.id)
+
+    def collect(self) -> ElementSet:
+        self._add_types()
+        self._add_functions()
+        self._add_members()
+        self._add_typedefs()
+        self._merge_same_file_definitions()
+        self._link_type_members()
+        self._finish()
+        return self.result
+
+    def _add(self, element: Element) -> None:
+        self.result.elements[element.id] = element
+        self.result.owners[element.id] = element.id
+
+    def _new_member_element(self, kind: str, member: XmlMember, name: str) -> Element:
+        file_path, line = function_place(member)
+        return Element(
+            id=member.id,
+            kind=kind,
+            name=name,
+            qualified_name=member.qualified_name or name,
+            compound_id=member.compound_id,
+            file=file_path or self.model.file_paths.get(member.compound_id, ""),
+            line=line,
+            is_static=member.is_static,
+            owner_type_id=owner_type_id(member, self.types_by_name),
+            members=[member],
+        )
+
+    def _add_types(self) -> None:
+        for compound in self.model.compounds.values():
+            self._add(
+                Element(
+                    id=compound.id,
+                    kind=KIND_TYPE,
+                    name=last_name(compound.name),
+                    qualified_name=compound.name,
+                    compound_id=compound.id,
+                    file=compound.body_file or compound.file,
+                    line=compound.body_start if compound.body_start is not None else compound.line,
+                    is_static=False,
+                    type_kind=compound.kind,
+                    owner_type_id=self.types_by_name.get(compound.name.rpartition("::")[0], ""),
+                    compound=compound,
+                )
+            )
+
+    def _add_functions(self) -> None:
+        functions = merge_function_members(self.model)
+        apply_definition_locations(self.model, functions)
+        for function in functions:
+            if is_external_function(function):
+                for member in function.members:
+                    self.result.external_functions[member.id] = function
+                continue
+            element = self._new_member_element(KIND_FUNCTION, function.member, function.member.name or function.member.id)
+            element.file = function.file
+            element.line = function.line
+            element.members = function.members
+            element.is_static = any(member.is_static for member in function.members)
+            self._add(element)
+            for member in function.members:
+                self.result.owners[member.id] = element.id
+
+    def _add_members(self) -> None:
+        variables: Dict[Tuple[str, str, Optional[int]], str] = {}
+        for member in self.model.members.values():
+            if member.kind == "define":
+                self._add(self._new_member_element(KIND_MACRO, member, member.name or member.id))
+            elif member.kind == "enum":
+                self._add_enum(member)
+            elif member.kind == "variable":
+                if member.compound_kind in TYPE_COMPOUND_KINDS and not member.is_static:
+                    continue
+                # extern の宣言だけがあり、定義の場所が分からない変数は、対象範囲外の変数とみなす。
+                if member.is_extern and not member.body_file:
+                    continue
+                file_path, line = function_place(member)
+                key = (member.name, file_path, line)
+                if key in variables:
+                    element = self.result.elements[variables[key]]
+                    element.members.append(member)
+                    self.result.owners[member.id] = element.id
+                    continue
+                variables[key] = member.id
+                kind = KIND_CONSTANT if is_constant_variable(member) else KIND_VARIABLE
+                self._add(self._new_member_element(kind, member, member.name or member.id))
+
+    def _add_enum(self, member: XmlMember) -> None:
+        name = member.name
+        if name == "" or name.startswith("@"):
+            first_value = member.enum_values[0].name if member.enum_values else ""
+            name = "(名前なし: {} …)".format(first_value)
+        element = self._new_member_element(KIND_ENUM, member, name)
+        if member.name == "" or member.name.startswith("@"):
+            element.qualified_name = name
+        self._add(element)
+        for value in member.enum_values:
+            self.result.enum_values[value.key] = (member.id, value.name)
+
+    def _tag_target(self, member: XmlMember, keyword: str, tag: str) -> str:
+        """typedef が名前を付けている本体の要素の id を返す。本体がない場合は空文字列を返す。"""
+        for refid in member.type_refs:
+            element = self.result.elements.get(refid)
+            if element is not None and element.kind in (KIND_TYPE, KIND_ENUM):
+                return element.id
+        if keyword != "enum":
+            return self.types_by_name.get(tag, "")
+        candidates = [
+            element
+            for element in self.result.elements.values()
+            if element.kind == KIND_ENUM and tag in (element.name, element.qualified_name)
+        ]
+        same_file = [element for element in candidates if element.file == member.file]
+        if same_file:
+            return same_file[0].id
+        return candidates[0].id if len(candidates) == 1 else ""
+
+    def _add_typedefs(self) -> None:
+        for member in list(self.model.members.values()):
+            if member.kind != "typedef":
+                continue
+            match = _TYPEDEF_OF_TAG_RE.match(member.type_text) if member.args == "" else None
+            if match is None:
+                self._add(self._new_member_element(KIND_ALIAS, member, member.name or member.id))
+                continue
+            keyword, tag = match.groups()
+            target = self._tag_target(member, keyword, tag)
+            if target:
+                element = self.result.elements[target]
+                element.members.append(member)
+                self.result.owners[member.id] = element.id
+                if member.name and member.name != element.name and member.name not in element.other_names:
+                    element.other_names.append(member.name)
+            elif member.name == tag:
+                element = self._new_member_element(KIND_ENUM if keyword == "enum" else KIND_TYPE, member, member.name)
+                element.type_kind = "" if keyword == "enum" else keyword
+                element.body_missing = True
+                self._add(element)
+            else:
+                self._add(self._new_member_element(KIND_ALIAS, member, member.name or member.id))
+
+    def _merge_same_file_definitions(self) -> None:
+        """C の同じファイルにある、種類と名前が同じ定義を 1 個にまとめる。
+
+        OS などの条件で分かれた、同じ役割の別の書き方が、別々の memberdef として出力されるためである。
+        """
+        grouped: Dict[Tuple[str, str, str], List[Element]] = defaultdict(list)
+        for element in self.result.elements.values():
+            if element.kind == KIND_TYPE or element.owner_type_id or not is_c_language_path(element.file):
+                continue
+            grouped[(element.kind, element.name, element.file)].append(element)
+        merged_ids: Dict[str, str] = {}
+        for elements in grouped.values():
+            if len(elements) < 2:
+                continue
+            elements.sort(key=lambda element: (element.line if element.line is not None else 0, element.id))
+            kept = elements[0]
+            for element in elements[1:]:
+                kept.members.extend(element.members)
+                kept.is_static = kept.is_static or element.is_static
+                merged_ids[element.id] = kept.id
+                del self.result.elements[element.id]
+        if not merged_ids:
+            return
+        for member_id, owner in self.result.owners.items():
+            self.result.owners[member_id] = merged_ids.get(owner, owner)
+        for key, (enum_id, value_name) in self.result.enum_values.items():
+            self.result.enum_values[key] = (merged_ids.get(enum_id, enum_id), value_name)
+
+    def _link_type_members(self) -> None:
+        for compound in self.model.compounds.values():
+            for member in compound.members:
+                if member.kind == "function" or member.id in self.result.owners:
+                    continue
+                self.result.owners[member.id] = compound.id
+                self.result.type_member_ids.add(member.id)
+
+    def _finish(self) -> None:
+        for element in self.result.elements.values():
+            element.brief = next((member.brief for member in element.members if member.brief), "")
+            if element.compound is not None and element.compound.brief:
+                element.brief = element.compound.brief
+            for member in element.members:
+                element.group_ids.update(member.group_ids)
+            if element.compound is not None:
+                element.group_ids.update(element.compound.group_ids)
+            element.files = {place.file for place in element.places()}
+            if element.file:
+                element.files.add(element.file)
+
+
+# ---------------------------------------------------------------------------
+# 影響しうる範囲
+# ---------------------------------------------------------------------------
+
+_TAG_KEYWORD_RE = re.compile(r"\b(?:struct|union|enum)\s+$")
+
+HEADER_AREA_SCOPES = {
+    "include": SCOPE_PUBLIC,
+    "include_internal": SCOPE_APP,
+    "libsrc": SCOPE_MODULE,
+    "src": SCOPE_MODULE,
+    "other": SCOPE_APP,
+}
+
+CSHARP_PROT_SCOPES = {
+    "public": SCOPE_PUBLIC,
+    "protected": SCOPE_PUBLIC,
+    "protected-package": SCOPE_PUBLIC,
+    "package": SCOPE_APP,
+    "private": SCOPE_FILE,
+}
+
+
+def collect_tag_uses(model: XmlModel, element_set: ElementSet) -> Dict[str, Set[str]]:
+    """型と enum について、"struct 名前" の形で書かれているファイルを集める。"""
+    uses: Dict[str, Set[str]] = defaultdict(set)
+    for source in model.files.values():
+        for line in source.lines:
+            for ref in line.refs:
+                owner = element_set.owners.get(ref.refid)
+                if owner is None or ref.refid in element_set.type_member_ids:
+                    continue
+                if element_set.elements[owner].kind not in (KIND_TYPE, KIND_ENUM):
+                    continue
+                if _TAG_KEYWORD_RE.search(line.text[: ref.start]):
+                    uses[owner].add(source.path)
+    return uses
+
+
+def collect_declaring_headers(model: XmlModel) -> Dict[str, Set[str]]:
+    """static のない関数と変数について、名前から、宣言のあるヘッダーを引く表を作る。"""
+    headers: Dict[str, Set[str]] = defaultdict(set)
+    for member in model.members.values():
+        if member.kind not in ("function", "variable") or member.is_static:
+            continue
+        if member.compound_kind in TYPE_COMPOUND_KINDS:
+            continue
+        for path in (member.file, member.decl_file, member.body_file):
+            if path and is_header_path(path):
+                headers[member.name].add(path)
+    return headers
+
+
+def widest_scope(scopes: Iterable[str]) -> str:
+    return max(scopes, key=SCOPES.index)
+
+
+def narrowest_scope(scopes: Iterable[str]) -> str:
+    return min(scopes, key=SCOPES.index)
+
+
+def has_external_linkage(element: Element) -> bool:
+    return (
+        element.kind in (KIND_FUNCTION, KIND_CONSTANT, KIND_VARIABLE)
+        and not element.is_static
+        and element.owner_type_id == ""
+    )
+
+
+def csharp_scope(element: Element, elements: Dict[str, Element]) -> str:
+    """アクセス修飾子から範囲を決める。型の中の要素は、外側の型と比べて狭いほうにする。"""
+    prots = [element.compound.prot if element.compound is not None else element.members[0].prot]
+    owner_id = element.owner_type_id
+    seen = {element.id}
+    while owner_id and owner_id in elements and owner_id not in seen:
+        seen.add(owner_id)
+        owner = elements[owner_id]
+        if owner.compound is not None:
+            prots.append(owner.compound.prot)
+        owner_id = owner.owner_type_id
+    scope = narrowest_scope(CSHARP_PROT_SCOPES.get(prot, SCOPE_APP) for prot in prots)
+    if scope == SCOPE_PUBLIC and path_area(element.file) == "src":
+        return SCOPE_APP
+    return scope
+
+
+def assign_scopes(model: XmlModel, element_set: ElementSet, tag_uses: Dict[str, Set[str]]) -> None:
+    declaring_headers = collect_declaring_headers(model)
+    for element in element_set.elements.values():
+        element.headers = {path for path in element.files if is_header_path(path)}
+        if is_csharp_path(element.file):
+            element.scope = csharp_scope(element, element_set.elements)
+            continue
+        if has_external_linkage(element):
+            element.headers |= declaring_headers.get(element.name, set())
+        if element.kind in (KIND_TYPE, KIND_ENUM):
+            element.headers |= {path for path in tag_uses.get(element.id, set()) if is_header_path(path)}
+        if element.headers:
+            element.scope = widest_scope(HEADER_AREA_SCOPES[path_area(path)] for path in element.headers)
+        elif has_external_linkage(element) and not is_in_anonymous_namespace(element):
+            element.scope = SCOPE_APP
+        else:
+            element.scope = SCOPE_FILE
+
+
+def is_in_anonymous_namespace(element: Element) -> bool:
+    return any(part.startswith("@") for part in re.split(r"::", element.qualified_name)[:-1])
+
+
+# ---------------------------------------------------------------------------
+# 依存
+# ---------------------------------------------------------------------------
+
+RELATION_CALL = "call"
+RELATION_USE = "use"
+RELATION_CONTAIN = "contain"
+RELATION_DEFINE = "define"
+RELATIONS = (RELATION_CALL, RELATION_USE, RELATION_CONTAIN, RELATION_DEFINE)
+
+_TYPE_LIKE_KINDS = (KIND_ENUM, KIND_TYPE, KIND_ALIAS)
+
+
+def relation_kind(source_kind: str, target_kind: str) -> str:
+    """使う側と使われる側の種類の組から、関係の種類を決める。"""
+    if target_kind == KIND_FUNCTION:
+        return RELATION_CALL if source_kind in (KIND_FUNCTION, KIND_MACRO) else RELATION_DEFINE
+    if source_kind == KIND_FUNCTION:
+        return RELATION_USE
+    if target_kind in _TYPE_LIKE_KINDS:
+        if source_kind in (KIND_CONSTANT, KIND_VARIABLE):
+            return RELATION_USE
+        if source_kind == KIND_TYPE:
+            return RELATION_CONTAIN
+    return RELATION_DEFINE
+
+
+def collect_definition_groups(element_set: ElementSet) -> Dict[str, List[str]]:
+    """1 つの宣言に、違うファイルの定義が 2 つ以上ある関数と変数の組を集める。"""
+    by_declaration: Dict[Tuple[str, str, str], List[Element]] = defaultdict(list)
+    for element in element_set.elements.values():
+        if not has_external_linkage(element) or is_csharp_path(element.file):
+            continue
+        # C++ のオーバーロードは同じ名前でも別の関数なので、引数の並びも比べる。
+        args = element.members[0].args if is_cplusplus_source_path(element.file) else ""
+        for header in element.headers:
+            by_declaration[(element.name, header, args)].append(element)
+    groups: Dict[str, Set[str]] = defaultdict(set)
+    for elements in by_declaration.values():
+        if len({element.file for element in elements}) < 2:
+            continue
+        ids = {element.id for element in elements}
+        for element in elements:
+            groups[element.id] |= ids
+    return {element_id: sorted(ids) for element_id, ids in groups.items()}
+
+
+class DependencyCollector:
+    """要素の間の依存を、XML の参照の情報と、ソースの行の参照から集める。"""
+
+    def __init__(self, model: XmlModel, element_set: ElementSet, tag_uses: Dict[str, Set[str]]) -> None:
+        self.model = model
+        self.element_set = element_set
+        self.elements = element_set.elements
+        self.tag_uses = tag_uses
+        self.definition_groups = collect_definition_groups(element_set)
+        self.edges: Dict[str, Set[str]] = {element_id: set() for element_id in self.elements}
+        self.self_calls: Set[str] = set()
+        self.self_macros: Set[str] = set()
+        self.enum_value_users: Dict[str, Dict[str, Set[str]]] = defaultdict(lambda: defaultdict(set))
+        self.corrections: Dict[Tuple[str, str], int] = defaultdict(int)
+        self._included: Dict[str, Set[str]] = {}
+        self._same_name: Dict[Tuple[str, str, str], List[str]] = defaultdict(list)
+        for element in self.elements.values():
+            self._same_name[(element.kind, element.name, element.file)].append(element.id)
+        self._line_owners: Dict[str, Dict[int, str]] = {}
+        self._body_names: Dict[str, Set[str]] = {}
+
+    def collect(self) -> None:
+        self._share_declarations()
+        self._assign_lines()
+        for element in self.elements.values():
+            self._collect_member_references(element)
+        for source in self.model.files.values():
+            self._collect_line_references(source)
+
+    def _share_declarations(self) -> None:
+        """定義が 2 つ以上ある宣言の、グループ、宣言に付いたマクロ、引数と戻り値の型を、すべての定義に付ける。
+
+        Doxygen は、ヘッダーの宣言を 1 つの定義だけに結び付けて出力する。
+        """
+        for element_id, group in self.definition_groups.items():
+            element = self.elements[element_id]
+            for other_id in group:
+                if other_id == element_id:
+                    continue
+                for member in self.elements[other_id].members:
+                    if is_header_path(member.decl_file or member.file):
+                        element.shared_declarations.append(member)
+                        element.group_ids.update(member.group_ids)
+
+    # --- 行の持ち主 ---
+
+    def _definition_end(self, element: Element, place: SourcePlace) -> Optional[int]:
+        """終わりの行が XML にない定数、変数、型の別名では、最初の ";" がある行までを定義とする。"""
+        if not place.is_body or place.first_line is None or place.last_line != place.first_line:
+            return place.last_line
+        if element.kind not in (KIND_CONSTANT, KIND_VARIABLE, KIND_ALIAS):
+            return place.last_line
+        source = self.model.files.get(place.file)
+        if source is None:
+            return place.last_line
+        for line in source.lines:
+            if line.number is None or line.number < place.first_line:
+                continue
+            if ";" in line.text:
+                return line.number
+        return place.last_line
+
+    def _assign_lines(self) -> None:
+        sizes: Dict[str, Dict[int, int]] = defaultdict(dict)
+        owners: Dict[str, Dict[int, str]] = defaultdict(dict)
+        for element in self.elements.values():
+            places = element.places()
+            if element.kind == KIND_FUNCTION and element.line is not None and not any(p.is_body for p in places):
+                places.append(SourcePlace(element.file, element.line, element.line, True))
+            for place in places:
+                last = self._definition_end(element, place)
+                if place.first_line is None or last is None:
+                    continue
+                size = last - place.first_line
+                for number in range(place.first_line, last + 1):
+                    current = sizes[place.file].get(number)
+                    if current is None or size < current:
+                        sizes[place.file][number] = size
+                        owners[place.file][number] = element.id
+        self._line_owners = owners
+
+    def _own_body_names(self, element: Element) -> Set[str]:
+        """関数の本体の行にある参照の名前を集める。"""
+        names = self._body_names.get(element.id)
+        if names is None:
+            names = set()
+            ranges = [
+                (place.first_line, place.last_line)
+                for place in element.places()
+                if place.is_body and place.file == element.file
+            ]
+            source = self.model.files.get(element.file)
+            for line in source.lines if source is not None else []:
+                if line.number is not None and any(first <= line.number <= last for first, last in ranges):
+                    names.update(ref.text for ref in line.refs)
+            self._body_names[element.id] = names
+        return names
+
+    # --- 参照の収集 ---
+
+    def _collect_member_references(self, element: Element) -> None:
+        for member in element.members:
+            declared_file = member.file or element.file
+            defined_file = member.body_file or element.file or declared_file
+            for refid, text in member.references:
+                if refid in self.element_set.type_member_ids:
+                    # 型のメンバーへの参照は、行の字面で確かめてから採用する。
+                    continue
+                if element.id in self.definition_groups and not self._is_own_reference(element, refid, text):
+                    continue
+                if refid in self.element_set.external_functions:
+                    element.external_callees.add(refid)
+                    continue
+                self._link(element, refid, defined_file)
+            for refid in member.type_refs + member.param_refs:
+                self._link(element, refid, declared_file, from_signature=True)
+            for refid in member.initializer_refs:
+                if element.kind == KIND_MACRO and refid in self.element_set.external_functions:
+                    element.external_callees.add(refid)
+                    continue
+                self._link(element, refid, declared_file)
+        for member in element.shared_declarations:
+            for refid in member.type_refs + member.param_refs:
+                self._link(element, refid, member.file or element.file, from_signature=True)
+        if element.compound is not None:
+            for refid in element.compound.base_refs:
+                self._link(element, refid, element.file, from_signature=True)
+            for member in element.compound.members:
+                if member.id not in self.element_set.type_member_ids:
+                    continue
+                for refid in member.type_refs:
+                    self._link(element, refid, member.file or element.file, from_signature=True)
+                for refid in member.initializer_refs:
+                    self._link(element, refid, member.file or element.file)
+
+    def _is_own_reference(self, element: Element, refid: str, text: str) -> bool:
+        """1 つの宣言に 2 つ以上の定義がある関数で、自分の本体の参照かどうかを判定する。
+
+        Doxygen は、このような関数の references に、ほかの定義の本体にある参照も混ぜて出力する。
+        """
+        names = self._own_body_names(element)
+        if not names:
+            return True
+        member = self.model.members.get(refid)
+        return text in names or (member is not None and member.name in names)
+
+    def _collect_line_references(self, source: XmlFile) -> None:
+        owners = self._line_owners.get(source.path, {})
+        members_need_operator = is_c_language_path(source.path)
+        for line in source.lines:
+            owner_id = owners.get(line.number) if line.number is not None else None
+            if owner_id is None:
+                continue
+            element = self.elements[owner_id]
+            for ref in line.refs:
+                is_type_member = ref.refid in self.element_set.type_member_ids
+                if element.kind == KIND_FUNCTION:
+                    if is_type_member:
+                        # Doxygen は、引数やローカル変数も、同じ名前のメンバーへの参照として出力する。
+                        # C では、直前に "." か "->" があるものだけをメンバーの参照とみなす。
+                        before = line.text[: ref.start].rstrip()
+                        if members_need_operator and not before.endswith((".", "->")):
+                            continue
+                    else:
+                        target_id = self.element_set.resolve(ref.refid)
+                        if target_id is None or self.elements[target_id].kind not in _TYPE_LIKE_KINDS:
+                            continue
+                elif is_type_member and self.element_set.owners[ref.refid] == element.id:
+                    continue
+                self._link(element, ref.refid, source.path)
+
+    # --- 依存の登録 ---
+
+    def _includes(self, path: str, target: str) -> bool:
+        """path のファイルが、#include で (間接を含めて) target を取り込んでいるかを判定する。"""
+        included = self._included.get(path)
+        if included is None:
+            included = set()
+            pending = [path]
+            while pending:
+                source = self.model.files.get(pending.pop())
+                for include_id in source.include_ids if source is not None else []:
+                    include_path = self.model.file_paths.get(include_id, "")
+                    if include_path and include_path not in included:
+                        included.add(include_path)
+                        pending.append(include_path)
+            self._included[path] = included
+        return target in included
+
+    def _is_misdirected(self, target: Element, path: str, from_signature: bool) -> bool:
+        """.c の中だけで定義された要素を、別のファイルから参照しているかを判定する。"""
+        if target.headers or target.file == "" or path == "" or path in target.files:
+            return False
+        if is_csharp_path(path) or is_csharp_path(target.file):
+            return False
+        if has_external_linkage(target):
+            return False
+        if target.kind in (KIND_TYPE, KIND_ENUM):
+            # "struct 名前" の形の参照は、前方宣言か、OS ごとのファイルに同じ名前の本体がある場合のもので、
+            # どちらも正しい。メンバーや引数の型にある参照も、Doxygen が型として解決したものである。
+            if from_signature or path in self.tag_uses.get(target.id, set()):
+                return False
+        return not self._includes(path, target.file)
+
+    def _link(self, source: Element, refid: str, path: str, from_signature: bool = False) -> None:
+        target_id = self.element_set.resolve(refid)
+        if target_id is None:
+            return
+        target = self.elements[target_id]
+        if target.id != source.id and self._is_misdirected(target, path, from_signature):
+            # Doxygen は、同じ名前の要素が複数の .c にあると、参照を 1 つのファイルの要素に向ける。
+            # 参照元のファイルに同じ種類、同じ名前の要素があれば付け替え、なければ除く。
+            candidates = self._same_name.get((target.kind, target.name, path), [])
+            if len(candidates) != 1:
+                self.corrections[("removed", target.id)] += 1
+                return
+            if candidates[0] != source.id:
+                self.corrections[("remapped", target.id)] += 1
+            target = self.elements[candidates[0]]
+
+        if target.id == source.id:
+            if source.kind == KIND_FUNCTION and refid not in self.element_set.type_member_ids:
+                self.self_calls.add(source.id)
+            elif source.kind == KIND_MACRO:
+                self.self_macros.add(source.id)
+            return
+        if source.kind == KIND_TYPE and target.kind == KIND_FUNCTION and target.owner_type_id == source.id:
+            return
+
+        for definition in self._definitions(source, target):
+            if definition.id == source.id:
+                self.self_calls.add(source.id)
+                continue
+            self.edges[source.id].add(definition.id)
+            value = self.element_set.enum_values.get(enum_value_key(refid))
+            if value is not None:
+                self.enum_value_users[definition.id][value[1]].add(source.id)
+
+    def _definitions(self, source: Element, target: Element) -> List[Element]:
+        """参照された要素の宣言に定義が 2 つ以上ある場合に、使用先とする定義を選ぶ。"""
+        group = [self.elements[element_id] for element_id in self.definition_groups.get(target.id, [])]
+        if not group:
+            return [target]
+        same_file = [element for element in group if element.file == source.file]
+        if same_file:
+            return same_file
+        platform = file_platform(source.file)
+        if platform:
+            same_platform = [element for element in group if file_platform(element.file) == platform]
+            if same_platform:
+                return same_platform
+        return group
+
+    def report_corrections(self) -> None:
+        for (action, target_id), count in sorted(
+            self.corrections.items(),
+            key=lambda item: (item[0][0], self.elements[item[0][1]].file, self.elements[item[0][1]].name),
+        ):
+            target = self.elements[target_id]
+            print(
+                "Info: cross-file-reference {}: {} {} ({}:{}), {} references".format(
+                    action,
+                    target.kind,
+                    target.name,
+                    target.file,
+                    target.line if target.line is not None else "",
+                    count,
+                ),
+                file=sys.stderr,
+            )
+
+
+# ---------------------------------------------------------------------------
+# マクロを隠したときに補う線
+# ---------------------------------------------------------------------------
+
+
+def warn_macro_reference_cycle(names: List[str]) -> None:
+    print(
+        "Warning: macro-reference-cycle detected: {}".format(" -> ".join(names)),
+        file=sys.stderr,
+    )
+
+
+def report_macro_reference_cycles(
+    elements: Dict[str, Element],
+    edges: Dict[str, Set[str]],
+    self_macros: Set[str],
 ) -> None:
-    needed = {fid for fid, info in functions.items() if is_header_path(info.file)}
-    if not needed:
-        return
-    alias_map: Dict[str, str] = {}
-    for fid in functions:
-        alias_map[fid] = fid
-    definitions = find_definition_locations(xml_dir, needed, alias_map)
-    if not definitions:
-        return
-    file_compound_ids = collect_file_compound_ids(xml_dir)
-    for fid, location in definitions.items():
-        info = functions[fid]
-        warn_include_definition_src_fallback(info, location)
-        def_file = location.file
-        def_line = location.line
-        info.file = def_file
-        info.line = def_line
-        info.body_file = def_file
-        info.body_line = def_line
-        source_compound_id = file_compound_ids.get(def_file, "")
-        info.source_url = build_source_url(source_compound_id, def_line)
+    macros = sorted(element.id for element in elements.values() if element.kind == KIND_MACRO)
+    macro_ids = set(macros)
+    macro_edges = {macro_id: edges[macro_id] & macro_ids for macro_id in macros}
+    for macro_id in sorted(self_macros):
+        warn_macro_reference_cycle([elements[macro_id].name] * 2)
+    components = [component for component in tarjan_scc(macros, macro_edges) if len(component) > 1]
+    for component in sorted(components, key=min):
+        # 循環の組の中を、名前の順で最初のマクロから 1 周する経路を示す。
+        members = set(component)
+        start = min(component, key=lambda macro_id: (elements[macro_id].name, macro_id))
+        path = [start]
+        while True:
+            targets = sorted(macro_edges[path[-1]] & members, key=lambda macro_id: (elements[macro_id].name, macro_id))
+            following = next((macro_id for macro_id in targets if macro_id not in path), None)
+            if following is None:
+                path.append(start if start in targets else targets[0])
+                break
+            path.append(following)
+        warn_macro_reference_cycle([elements[macro_id].name for macro_id in path])
 
 
-def collect_functions(xml_dir: Path) -> Dict[str, FunctionInfo]:
-    raw_functions = collect_raw_functions(xml_dir)
-    expand_macro_references(raw_functions, collect_macros(xml_dir))
-    functions = canonicalize_functions(raw_functions)
-    apply_definition_locations(xml_dir, functions)
-    return functions
+@dataclass
+class MacroRelays:
+    """マクロを通る経路。"""
+
+    # (始点の要素, 終点の要素) から、経路に含まれるマクロを引く表。どちらの端もマクロではない。
+    paths: Dict[Tuple[str, str], Set[str]] = field(default_factory=dict)
+    # 要素が、直接、またはほかのマクロを通って使っているマクロ。
+    reachable_macros: Dict[str, Set[str]] = field(default_factory=dict)
+
+
+def collect_macro_relays(elements: Dict[str, Element], edges: Dict[str, Set[str]]) -> MacroRelays:
+    macro_ids = {element.id for element in elements.values() if element.kind == KIND_MACRO}
+
+    def reach(start: Iterable[str]) -> Set[str]:
+        found: Set[str] = set()
+        pending = [element_id for element_id in start if element_id in macro_ids]
+        while pending:
+            macro_id = pending.pop()
+            if macro_id in found:
+                continue
+            found.add(macro_id)
+            pending.extend(target for target in edges[macro_id] if target in macro_ids)
+        return found
+
+    macro_targets: Dict[str, Set[str]] = {}
+    for macro_id in macro_ids:
+        targets: Set[str] = set()
+        for reached in reach([macro_id]):
+            targets |= edges[reached] - macro_ids
+        macro_targets[macro_id] = targets
+
+    relays = MacroRelays()
+    for element in elements.values():
+        if element.kind == KIND_MACRO:
+            continue
+        reached_macros = reach(edges[element.id])
+        if not reached_macros:
+            continue
+        relays.reachable_macros[element.id] = reached_macros
+        for macro_id in reached_macros:
+            for target_id in macro_targets[macro_id]:
+                relays.paths.setdefault((element.id, target_id), set()).add(macro_id)
+    return relays
+
+
+# ---------------------------------------------------------------------------
+# 深さ、level、影響の数
+# ---------------------------------------------------------------------------
 
 
 def tarjan_scc(nodes: Iterable[str], edges: Dict[str, Set[str]]) -> List[List[str]]:
+    """強連結成分を、使用先の成分が先になる順で返す。"""
     index = 0
     stack: List[str] = []
     on_stack: Set[str] = set()
@@ -829,97 +1722,125 @@ def tarjan_scc(nodes: Iterable[str], edges: Dict[str, Set[str]]) -> List[List[st
     lowlinks: Dict[str, int] = {}
     result: List[List[str]] = []
 
-    def strong_connect(node: str) -> None:
-        nonlocal index
-        indices[node] = index
-        lowlinks[node] = index
+    for root in nodes:
+        if root in indices:
+            continue
+        # 依存の深さは入力で決まるため、再帰を使わず、自前のスタックでたどる。
+        work: List[Tuple[str, Iterator[str]]] = []
+        indices[root] = lowlinks[root] = index
         index += 1
-        stack.append(node)
-        on_stack.add(node)
-
-        for target in edges.get(node, set()):
-            if target not in indices:
-                strong_connect(target)
-                lowlinks[node] = min(lowlinks[node], lowlinks[target])
-            elif target in on_stack:
-                lowlinks[node] = min(lowlinks[node], indices[target])
-
-        if lowlinks[node] == indices[node]:
-            component = []
-            while True:
-                popped = stack.pop()
-                on_stack.remove(popped)
-                component.append(popped)
-                if popped == node:
+        stack.append(root)
+        on_stack.add(root)
+        work.append((root, iter(edges.get(root, set()))))
+        while work:
+            node, targets = work[-1]
+            advanced = False
+            for target in targets:
+                if target not in indices:
+                    indices[target] = lowlinks[target] = index
+                    index += 1
+                    stack.append(target)
+                    on_stack.add(target)
+                    work.append((target, iter(edges.get(target, set()))))
+                    advanced = True
                     break
-            result.append(component)
-
-    for node in nodes:
-        if node not in indices:
-            strong_connect(node)
-
+                if target in on_stack:
+                    lowlinks[node] = min(lowlinks[node], indices[target])
+            if advanced:
+                continue
+            work.pop()
+            if work:
+                parent = work[-1][0]
+                lowlinks[parent] = min(lowlinks[parent], lowlinks[node])
+            if lowlinks[node] == indices[node]:
+                component: List[str] = []
+                while True:
+                    popped = stack.pop()
+                    on_stack.remove(popped)
+                    component.append(popped)
+                    if popped == node:
+                        break
+                result.append(component)
     return result
 
 
-def detect_cycle_groups(functions: Dict[str, FunctionInfo]) -> Tuple[Dict[str, str], List[Dict[str, object]]]:
-    edges = {func_id: set(info.callees) for func_id, info in functions.items()}
-    components = tarjan_scc(functions.keys(), edges)
-    func_to_scc: Dict[str, str] = {}
-    sccs: List[Dict[str, object]] = []
-
-    next_id = 1
-    for component in components:
-        if len(component) <= 1:
-            continue
-        scc_id = f"scc-{next_id}"
-        next_id += 1
-        for func_id in component:
-            func_to_scc[func_id] = scc_id
-        sccs.append(
-            {
-                "id": scc_id,
-                "size": len(component),
-                "functions": sorted(component, key=lambda value: functions[value].name),
-            }
-        )
-
-    return func_to_scc, sccs
+def element_sort_key(element: Element) -> Tuple[str, str, str]:
+    return element.file, element.name, element.id
 
 
-AREA_ORDER = {
+def assign_levels(elements: Dict[str, Element], edges: Dict[str, Set[str]]) -> List[Dict[str, object]]:
+    """依存の深さ、循環、level を求める。循環の組は 1 個の要素とみなして深さを計算する。"""
+    components = tarjan_scc(sorted(elements), edges)
+    component_of: Dict[str, int] = {}
+    for position, component in enumerate(components):
+        for element_id in component:
+            component_of[element_id] = position
+
+    depths: List[int] = []
+    for position, component in enumerate(components):
+        depth = 0
+        for element_id in component:
+            for target_id in edges[element_id]:
+                if component_of[target_id] != position:
+                    depth = max(depth, depths[component_of[target_id]] + 1)
+        depths.append(depth)
+        for element_id in component:
+            elements[element_id].depth = depth
+
+    groups = [sorted((elements[element_id] for element_id in component), key=element_sort_key)
+              for component in components if len(component) > 1]
+    groups.sort(key=lambda group: element_sort_key(group[0]))
+    cycles: List[Dict[str, object]] = []
+    for number, group in enumerate(groups, 1):
+        cycle_id = "cycle-{}".format(number)
+        for element in group:
+            element.cycle_id = cycle_id
+            element.cycle_size = len(group)
+        cycles.append({"id": cycle_id, "size": len(group), "elements": [element.id for element in group]})
+
+    for element in elements.values():
+        if element.cycle_size:
+            element.level = CYCLE_LEVEL_BASE + element.cycle_size
+        else:
+            element.level = SCOPE_LEVEL_BASES[element.scope] + min(element.depth, MAX_LEVEL_DEPTH)
+    return cycles
+
+
+def reverse_edges(edges: Dict[str, Set[str]]) -> Dict[str, Set[str]]:
+    users: Dict[str, Set[str]] = {element_id: set() for element_id in edges}
+    for source_id, targets in edges.items():
+        for target_id in targets:
+            users[target_id].add(source_id)
+    return users
+
+
+def collect_transitive_users(users: Dict[str, Set[str]]) -> Dict[str, Set[str]]:
+    """使用元を順にたどって到達する要素を、要素ごとに求める。自分自身は含めない。"""
+    result: Dict[str, Set[str]] = {}
+    for component in tarjan_scc(sorted(users), users):
+        members = set(component)
+        reached: Set[str] = set()
+        for element_id in component:
+            for user_id in users[element_id]:
+                if user_id not in members:
+                    reached.add(user_id)
+                    reached |= result[user_id]
+        for element_id in component:
+            result[element_id] = (reached | members) - {element_id}
+    return result
+
+
+# ---------------------------------------------------------------------------
+# 呼び出しの分類
+# ---------------------------------------------------------------------------
+
+CALL_KIND_RANKS = {
     "same-file": 1,
     "libsrc-file-caller": 3,
     "src-file-caller": 4,
     "other-to-libsrc-caller": 5,
     "cross-area-caller": 6,
 }
-
-DEPENDENCY_RANKS = {
-    "leaf-static": 0,
-    "include-static-leaf": 1,
-    "include-internal-static-leaf": 1,
-    "leaf-global": 1,
-    "file-local": 2,
-    "libsrc-file-caller": 3,
-    "src-file-caller": 4,
-    "other-to-libsrc-caller": 5,
-    "cross-area-caller": 6,
-    "cycle": 999,
-}
-
-DEPENDENCY_LEVEL_BASES = {
-    "leaf-static": 0,
-    "include-static-leaf": 1000,
-    "include-internal-static-leaf": 1000,
-    "leaf-global": 1000,
-    "file-local": 2000,
-    "libsrc-file-caller": 3000,
-    "src-file-caller": 4000,
-    "other-to-libsrc-caller": 5000,
-    "cross-area-caller": 6000,
-}
-
-CYCLE_DEPENDENCY_LEVEL_BASE = 9000
 
 
 def path_area(file_path: str) -> str:
@@ -942,41 +1863,7 @@ def call_area(file_path: str) -> str:
     return area
 
 
-# Doxygen が制御構文を phantom memberdef として生成するとき、name に C キーワードが設定される。
-# bodyfile はソース ファイルを指すため body_file == "" チェックでは除外できない。
-_C_KEYWORDS: frozenset = frozenset({
-    "if", "else", "for", "while", "do", "switch", "case", "default",
-    "break", "continue", "return", "goto",
-    "sizeof", "typeof", "_Alignof",
-    "typedef", "struct", "union", "enum",
-    "extern", "static", "inline", "register", "auto", "volatile",
-    "const", "restrict", "_Atomic",
-    "void", "int", "char", "short", "long", "float", "double",
-    "unsigned", "signed", "_Bool", "_Complex", "_Imaginary",
-})
-
-
-def is_external_function(info: FunctionInfo) -> bool:
-    """自ライブラリに含まれない外部関数かどうかを判定する。
-
-    Doxygen は次の 2 種類の phantom memberdef を生成することがある。いずれも依存関係レポートの
-    対象外とする。
-
-    1. 標準ライブラリなどプロジェクト外の関数:
-       呼び出し箇所を location とした phantom エントリが生成される。bodyfile を持たないため
-       body_file == "" で識別する。
-
-    2. C キーワード (if, for, while など):
-       EXTRACT_ALL=YES のとき Doxygen が制御構文を「関数」として memberdef に出力することがある。
-       この場合 bodyfile がソースファイルを指すため body_file == "" では除外できない。
-       name が C キーワードかどうかで識別する。
-    """
-    if info.name in _C_KEYWORDS:
-        return True
-    return info.body_file == ""
-
-
-def classify_call_kind(caller: FunctionInfo, callee: FunctionInfo) -> str:
+def classify_call_kind(caller: Element, callee: Element) -> str:
     if caller.file == callee.file:
         return "same-file"
 
@@ -999,7 +1886,7 @@ def classify_call_kind(caller: FunctionInfo, callee: FunctionInfo) -> str:
     return "cross-area-caller"
 
 
-def warn_reverse_boundary_call(caller: FunctionInfo, callee: FunctionInfo) -> None:
+def warn_reverse_boundary_call(caller: Element, callee: Element) -> None:
     if path_area(caller.file) != "libsrc" or path_area(callee.file) != "src":
         return
     print(
@@ -1015,11 +1902,7 @@ def warn_reverse_boundary_call(caller: FunctionInfo, callee: FunctionInfo) -> No
     )
 
 
-def warn_phantom_shadows_internal(
-    caller: FunctionInfo,
-    phantom: FunctionInfo,
-    internal: FunctionInfo,
-) -> None:
+def warn_phantom_shadows_internal(caller: Element, phantom: FunctionDefinition, internal: Element) -> None:
     """phantom な外部関数が同名の内部関数と名前が一致する場合に Warning を出力する。
 
     シグネチャ不一致の冗長な extern 宣言などにより Doxygen が別 ID の phantom を生成し、
@@ -1029,7 +1912,7 @@ def warn_phantom_shadows_internal(
         "Warning: phantom-shadows-internal: '{}' ({}:{}) is classified as external"
         " but an internal definition exists ({}:{}). Called from '{}' ({}:{})."
         " This may be caused by a redundant extern declaration with a mismatched signature.".format(
-            phantom.name,
+            phantom.member.name,
             phantom.file,
             phantom.line if phantom.line is not None else "",
             internal.file,
@@ -1042,84 +1925,306 @@ def warn_phantom_shadows_internal(
     )
 
 
-def dominant_call_kind(info: FunctionInfo, functions: Dict[str, FunctionInfo]) -> str:
-    if not info.callees:
-        return "none"
-    return max(
-        (classify_call_kind(info, functions[callee_id]) for callee_id in info.callees),
-        key=lambda kind: AREA_ORDER[kind],
-    )
+def call_cycle_members(calls: Dict[str, Set[str]]) -> Set[str]:
+    """関数の呼び出しだけで循環している関数を集める。"""
+    return {
+        function_id
+        for component in tarjan_scc(sorted(calls), calls)
+        if len(component) > 1
+        for function_id in component
+    }
 
 
-def compute_dependency_depths(
-    functions: Dict[str, FunctionInfo],
-    cycle_map: Dict[str, str],
-) -> Dict[str, Optional[int]]:
-    depths: Dict[str, Optional[int]] = {}
-    visiting: Set[str] = set()
-
-    def visit(func_id: str) -> Optional[int]:
-        if func_id in depths:
-            return depths[func_id]
-        if func_id in cycle_map:
-            depths[func_id] = None
-            return None
-        if func_id in visiting:
-            depths[func_id] = None
-            return None
-
-        visiting.add(func_id)
-        max_depth = -1
-        for callee_id in functions[func_id].callees:
-            if callee_id == func_id:
-                continue
-            callee_depth = visit(callee_id)
-            if callee_depth is None:
-                callee_depth = 0
-            max_depth = max(max_depth, callee_depth)
-        visiting.remove(func_id)
-
-        depths[func_id] = max_depth + 1
-        return depths[func_id]
-
-    for func_id in functions:
-        visit(func_id)
-
-    return depths
-
-
-def classify_function(info: FunctionInfo, functions: Dict[str, FunctionInfo], cycle_map: Dict[str, str]) -> str:
-    if info.id in cycle_map:
-        return "cycle"
-    if not info.callees:
-        if info.is_static:
-            area = path_area(info.file)
+def classify_function(element: Element, callees: List[Element], in_cycle: bool) -> Tuple[str, str]:
+    """呼び出しの分類と、分類に採用した呼び出し種別を返す。"""
+    call_kind = "none"
+    if callees:
+        call_kind = max(
+            (classify_call_kind(element, callee) for callee in callees),
+            key=lambda kind: CALL_KIND_RANKS[kind],
+        )
+    if in_cycle:
+        return "cycle", call_kind
+    if not callees:
+        if element.is_static:
+            area = path_area(element.file)
             if area == "include":
-                return "include-static-leaf"
+                return "include-static-leaf", call_kind
             if area == "include_internal":
-                return "include-internal-static-leaf"
-            return "leaf-static"
-        return "leaf-global"
-    call_kind = dominant_call_kind(info, functions)
-    if call_kind == "same-file":
-        return "file-local"
-    return call_kind
+                return "include-internal-static-leaf", call_kind
+            return "leaf-static", call_kind
+        return "leaf-global", call_kind
+    return ("file-local" if call_kind == "same-file" else call_kind), call_kind
 
 
-def compute_dependency_level(
-    info: FunctionInfo,
-    dependency_class: str,
-    dependency_depth: Optional[int],
-    cycle_group_size: Optional[int],
-) -> Optional[int]:
-    if dependency_class == "cycle" and cycle_group_size is not None:
-        return CYCLE_DEPENDENCY_LEVEL_BASE + cycle_group_size
-    if dependency_depth is None:
-        return None
-    base = DEPENDENCY_LEVEL_BASES[dependency_class]
-    if dependency_class in {"leaf-static", "include-static-leaf", "include-internal-static-leaf", "leaf-global"}:
-        return base + len(info.callers)
-    return base + dependency_depth
+# ---------------------------------------------------------------------------
+# レポートのデータ
+# ---------------------------------------------------------------------------
+
+DATA_FORMAT_VERSION = 2
+
+
+class ReportBuilder:
+    def __init__(self, model: XmlModel, source_dir: Optional[Path]) -> None:
+        self.model = model
+        self.git_urls = GitUrlResolver(source_dir)
+        self.element_set = ElementCollector(model).collect()
+        self.elements = self.element_set.elements
+        tag_uses = collect_tag_uses(model, self.element_set)
+        assign_scopes(model, self.element_set, tag_uses)
+        self.dependencies = DependencyCollector(model, self.element_set, tag_uses)
+        self.dependencies.collect()
+        self.dependencies.report_corrections()
+        self.edges = self.dependencies.edges
+        report_macro_reference_cycles(self.elements, self.edges, self.dependencies.self_macros)
+        self.relays = collect_macro_relays(self.elements, self.edges)
+        self.cycles = assign_levels(self.elements, self.edges)
+        self.users = reverse_edges(self.edges)
+        self.transitive_users = collect_transitive_users(self.users)
+        self.group_of = self._assign_groups()
+        self.calls = self._collect_calls()
+        self.functions_by_name = {
+            element.name: element for element in self.elements.values() if element.kind == KIND_FUNCTION
+        }
+
+    def _assign_groups(self) -> Dict[str, str]:
+        group_of: Dict[str, str] = {}
+        for element in self.elements.values():
+            group_ids = sorted(group_id for group_id in element.group_ids if group_id in self.model.groups)
+            if not group_ids:
+                continue
+            group_of[element.id] = group_ids[0]
+            if len(group_ids) > 1:
+                print(
+                    "Warning: element-in-multiple-groups: {} {} ({}:{}) belongs to {}. Using {}.".format(
+                        element.kind,
+                        element.name,
+                        element.file,
+                        element.line if element.line is not None else "",
+                        ", ".join(self.model.groups[group_id].name for group_id in group_ids),
+                        self.model.groups[group_ids[0]].name,
+                    ),
+                    file=sys.stderr,
+                )
+        return group_of
+
+    def _is_function(self, element_id: str) -> bool:
+        return self.elements[element_id].kind == KIND_FUNCTION
+
+    def _collect_calls(self) -> Dict[str, Set[str]]:
+        """マクロを隠したときの、関数の間の呼び出しを集める。自分自身への呼び出しを含む。"""
+        calls: Dict[str, Set[str]] = {
+            element.id: {target_id for target_id in self.edges[element.id] if self._is_function(target_id)}
+            for element in self.elements.values()
+            if element.kind == KIND_FUNCTION
+        }
+        for source_id, target_id in self.relays.paths:
+            if self._is_function(source_id) and self._is_function(target_id):
+                calls[source_id].add(target_id)
+        for function_id in self.dependencies.self_calls:
+            if function_id in calls:
+                calls[function_id].add(function_id)
+        return calls
+
+    def _external_callees(self, element: Element) -> List[str]:
+        """対象範囲外の呼び出し先の名前を、マクロを通るものを含めて返す。"""
+        ids = set(element.external_callees)
+        for macro_id in self.relays.reachable_macros.get(element.id, set()):
+            ids |= self.elements[macro_id].external_callees
+        phantoms = {
+            self.element_set.external_functions[member_id].member.id: self.element_set.external_functions[member_id]
+            for member_id in ids
+        }
+        names: Set[str] = set()
+        for _, phantom in sorted(phantoms.items()):
+            name = phantom.member.name or phantom.member.id
+            names.add(name)
+            internal = self.functions_by_name.get(name)
+            if internal is not None:
+                warn_phantom_shadows_internal(element, phantom, internal)
+        return sorted(names)
+
+    # --- 行の作成 ---
+
+    def _html_url(self, element: Element) -> str:
+        if element.compound is not None:
+            return build_file_html_url(element.compound_id)
+        return build_html_url(element.compound_id, element.id)
+
+    def element_rows(self) -> List[Dict[str, object]]:
+        callers = reverse_edges(self.calls)
+        cycle_functions = call_cycle_members(self.calls)
+        relay_macros = {
+            macro_id
+            for (source_id, target_id), macro_ids in self.relays.paths.items()
+            if self._is_function(source_id) and self._is_function(target_id)
+            for macro_id in macro_ids
+        }
+        rows: List[Dict[str, object]] = []
+        for element in sorted(
+            self.elements.values(),
+            key=lambda element: (element.level, element.file, element.name, element.line or 0, element.id),
+        ):
+            group = self.model.groups.get(self.group_of.get(element.id, ""))
+            transitive_users = self.transitive_users[element.id]
+            row: Dict[str, object] = {
+                "kind": element.kind,
+                "typeKind": element.type_kind,
+                "name": element.name,
+                "qualifiedName": without_anonymous_scopes(element.qualified_name) or element.name,
+                "otherNames": element.other_names,
+                "scope": element.scope,
+                "level": element.level,
+                "depth": element.depth,
+                "cycleId": element.cycle_id or None,
+                "cycleSize": element.cycle_size or None,
+                "isStatic": element.is_static,
+                "isMacroRelay": element.id in relay_macros,
+                "area": path_area(element.file),
+                "file": element.file,
+                "line": element.line,
+                "declaredIn": sorted(element.headers),
+                "groupId": group.id if group is not None else "",
+                "groupTitle": group.title if group is not None else "",
+                "dependencyCount": len(self.edges[element.id]),
+                "userCount": len(self.users[element.id]),
+                "transitiveUserCount": len(transitive_users),
+                "affectedFileCount": len({self.elements[user_id].file for user_id in transitive_users}),
+                "callClass": "",
+                "callKind": "",
+                "calleeCount": None,
+                "callerCount": None,
+                "crossFileCalleeCount": None,
+                "id": element.id,
+                "htmlUrl": self._html_url(element),
+                "sourceUrl": build_source_url(self.model.file_ids.get(element.file, ""), element.line),
+                "gitUrl": self.git_urls.url_for(element.file, element.line),
+                "brief": element.brief,
+            }
+            if element.kind == KIND_FUNCTION:
+                callees = [self.elements[callee_id] for callee_id in sorted(self.calls[element.id])]
+                call_class, call_kind = classify_function(element, callees, element.id in cycle_functions)
+                row["callClass"] = call_class
+                row["callKind"] = call_kind
+                row["calleeCount"] = len(callees)
+                row["callerCount"] = len(callers[element.id])
+                row["crossFileCalleeCount"] = sum(1 for callee in callees if callee.file != element.file)
+                row["externalCallees"] = [{"name": name} for name in self._external_callees(element)]
+                for callee in callees:
+                    warn_reverse_boundary_call(element, callee)
+            if element.kind == KIND_ENUM:
+                users = self.dependencies.enum_value_users.get(element.id, {})
+                row["enumValues"] = [
+                    {
+                        "name": value.name,
+                        "initializer": value.initializer,
+                        "users": sorted(users.get(value.name, set())),
+                    }
+                    for value in next((member.enum_values for member in element.members if member.enum_values), [])
+                ]
+            if element.owner_type_id:
+                row["ownerType"] = element.owner_type_id
+            if element.body_missing:
+                row["bodyMissing"] = True
+            rows.append(row)
+        return rows
+
+    def _edge_row(self, source_id: str, target_id: str) -> Dict[str, object]:
+        source = self.elements[source_id]
+        target = self.elements[target_id]
+        is_call = source.kind == KIND_FUNCTION and target.kind == KIND_FUNCTION
+        return {
+            "from": source_id,
+            "to": target_id,
+            "relation": relation_kind(source.kind, target.kind),
+            "callKind": classify_call_kind(source, target) if is_call else "",
+        }
+
+    def _edge_sort_key(self, row: Dict[str, object]) -> Tuple[str, str, str]:
+        return self.elements[str(row["from"])].file, str(row["from"]), str(row["to"])
+
+    def edge_rows(self) -> List[Dict[str, object]]:
+        rows = [
+            self._edge_row(source_id, target_id)
+            for source_id, targets in self.edges.items()
+            for target_id in targets
+        ]
+        return sorted(rows, key=self._edge_sort_key)
+
+    def macro_edge_rows(self) -> List[Dict[str, object]]:
+        rows: List[Dict[str, object]] = []
+        for (source_id, target_id), macro_ids in self.relays.paths.items():
+            if source_id == target_id or target_id in self.edges[source_id]:
+                continue
+            row = self._edge_row(source_id, target_id)
+            row["via"] = sorted(macro_ids, key=lambda macro_id: (self.elements[macro_id].name, macro_id))
+            rows.append(row)
+        return sorted(rows, key=self._edge_sort_key)
+
+    def file_rows(self, elements: List[Dict[str, object]]) -> List[Dict[str, object]]:
+        by_file: Dict[str, List[Dict[str, object]]] = defaultdict(list)
+        for row in elements:
+            by_file[str(row["file"])].append(row)
+        rows: List[Dict[str, object]] = []
+        for path, file_elements in sorted(by_file.items()):
+            compound_id = self.model.file_ids.get(path, "")
+            rows.append(
+                {
+                    "path": path,
+                    "area": path_area(path),
+                    "elementCount": len(file_elements),
+                    "kinds": count_values(file_elements, "kind"),
+                    "scopes": count_values(file_elements, "scope"),
+                    "staticCount": sum(1 for row in file_elements if row["isStatic"]),
+                    "dependencyCount": sum(int(row["dependencyCount"]) for row in file_elements),
+                    "levels": count_values(file_elements, "level"),
+                    "callClasses": count_values(file_elements, "callClass"),
+                    "brief": self.model.file_briefs.get(path, ""),
+                    "htmlUrl": build_file_html_url(compound_id),
+                    "sourceUrl": build_file_source_url(compound_id),
+                    "gitUrl": self.git_urls.url_for(path),
+                }
+            )
+        return rows
+
+    def group_rows(self, elements: List[Dict[str, object]]) -> List[Dict[str, object]]:
+        by_group: Dict[str, List[Dict[str, object]]] = defaultdict(list)
+        for row in elements:
+            if row["groupId"]:
+                by_group[str(row["groupId"])].append(row)
+        parents: Dict[str, List[str]] = defaultdict(list)
+        for group in self.model.groups.values():
+            for child_id in group.child_ids:
+                if child_id in self.model.groups:
+                    parents[child_id].append(group.id)
+        rows: List[Dict[str, object]] = []
+        for group in sorted(self.model.groups.values(), key=lambda group: (group.title, group.id)):
+            group_elements = by_group.get(group.id, [])
+            parent_ids = sorted(parents.get(group.id, []))
+            rows.append(
+                {
+                    "name": group.name,
+                    "title": group.title,
+                    "parents": parent_ids,
+                    "elementCount": len(group_elements),
+                    "kinds": count_values(group_elements, "kind"),
+                    "scopes": count_values(group_elements, "scope"),
+                    "fileCount": len({row["file"] for row in group_elements}),
+                    "id": group.id,
+                    "htmlUrl": build_file_html_url(group.id),
+                    "brief": group.brief,
+                }
+            )
+        return rows
+
+
+def count_values(rows: Iterable[Dict[str, object]], key: str) -> Dict[str, int]:
+    counts: Dict[str, int] = defaultdict(int)
+    for row in rows:
+        value = row[key]
+        if value != "":
+            counts[str(value)] += 1
+    return dict(sorted(counts.items()))
 
 
 def build_report_data(
@@ -1128,201 +2233,35 @@ def build_report_data(
     category_id: str,
     source_dir: Optional[Path] = None,
 ) -> Dict[str, object]:
-    all_functions = collect_functions(xml_dir)
-
-    external_ids: Set[str] = {fid for fid, info in all_functions.items() if is_external_function(info)}
-    functions: Dict[str, FunctionInfo] = {fid: info for fid, info in all_functions.items() if fid not in external_ids}
-
-    name_to_internal: Dict[str, FunctionInfo] = {
-        info.name: info for _, info in functions.items() if info.body_file
-    }
-
-    owned_to_external_callees: Dict[str, List[Dict[str, str]]] = {}
-    for fid, info in functions.items():
-        ext_names: List[str] = sorted(
-            {all_functions[cid].name for cid in info.callees if cid in external_ids}
-        )
-        owned_to_external_callees[fid] = [{"name": n} for n in ext_names]
-        for cid in info.callees:
-            if cid in external_ids:
-                phantom = all_functions[cid]
-                internal = name_to_internal.get(phantom.name)
-                if internal is not None:
-                    warn_phantom_shadows_internal(info, phantom, internal)
-        info.callees = {cid for cid in info.callees if cid not in external_ids}
-
-    for info in functions.values():
-        info.callers = set()
-    for caller_id, info in functions.items():
-        for callee_id in info.callees:
-            if callee_id in functions:
-                functions[callee_id].callers.add(caller_id)
-
-    cycle_map, sccs = detect_cycle_groups(functions)
-    cycle_group_sizes = {str(scc["id"]): int(scc["size"]) for scc in sccs}
-    depths = compute_dependency_depths(functions, cycle_map)
-    file_briefs = collect_file_briefs(xml_dir)
-    file_compound_ids = collect_file_compound_ids(xml_dir)
-    git_url_resolver = GitUrlResolver(source_dir)
-
-    function_rows: List[Dict[str, object]] = []
-    edges: List[Dict[str, object]] = []
-    file_groups: Dict[str, List[Dict[str, object]]] = defaultdict(list)
-
-    for func_id, info in functions.items():
-        dependency_class = classify_function(info, functions, cycle_map)
-        dependency_rank = DEPENDENCY_RANKS[dependency_class]
-        dependency_depth = depths[func_id]
-        scc_id = cycle_map.get(func_id)
-        cycle_group_size = cycle_group_sizes.get(scc_id) if scc_id is not None else None
-        dependency_level = compute_dependency_level(info, dependency_class, dependency_depth, cycle_group_size)
-        source_area = path_area(info.file)
-        callee_areas = sorted({path_area(functions[callee_id].file) for callee_id in info.callees})
-        max_callee_area = ""
-        if callee_areas:
-            max_callee_area = max(
-                callee_areas,
-                key=lambda area: max(
-                    AREA_ORDER[classify_call_kind(info, functions[callee_id])]
-                    for callee_id in info.callees
-                    if path_area(functions[callee_id].file) == area
-                ),
-            )
-        same_file_callees = sum(1 for callee_id in info.callees if functions[callee_id].file == info.file)
-        cross_file_callees = len(info.callees) - same_file_callees
-        row = {
-            "id": info.id,
-            "name": info.name,
-            "file": info.file,
-            "line": info.line,
-            "isStatic": info.is_static,
-            "isExported": info.is_exported,
-            "dependencyLevel": dependency_level,
-            "dependencyRank": dependency_rank,
-            "dependencyDepth": dependency_depth,
-            "dependencyClass": dependency_class,
-            "sourceArea": source_area,
-            "maxCalleeArea": max_callee_area,
-            "dominantCallKind": dominant_call_kind(info, functions),
-            "inScopeCalleeCount": len(info.callees),
-            "inScopeCallerCount": len(info.callers),
-            "sameFileCalleeCount": same_file_callees,
-            "crossFileCalleeCount": cross_file_callees,
-            "sccId": scc_id,
-            "cycleGroupSize": cycle_group_size,
-            "htmlUrl": info.html_url,
-            "sourceUrl": info.source_url,
-            "gitUrl": git_url_resolver.url_for(info.file, info.line),
-            "brief": info.brief,
-            "externalCallees": owned_to_external_callees.get(func_id, []),
-            "externalCalleeCount": len(owned_to_external_callees.get(func_id, [])),
-        }
-        function_rows.append(row)
-        file_groups[info.file].append(row)
-
-        for callee_id in sorted(info.callees):
-            callee = functions[callee_id]
-            warn_reverse_boundary_call(info, callee)
-            edges.append(
-                {
-                    "caller": func_id,
-                    "callee": callee_id,
-                    "sameFile": callee.file == info.file,
-                    "callKind": classify_call_kind(info, callee),
-                    "callerArea": source_area,
-                    "calleeArea": path_area(callee.file),
-                    "callerFile": info.file,
-                    "calleeFile": callee.file,
-                }
-            )
-
-    function_rows.sort(
-        key=lambda row: (
-            row["dependencyLevel"] is None,
-            row["dependencyLevel"] if row["dependencyLevel"] is not None else 999999,
-            row["dependencyClass"],
-            row["file"],
-            row["name"],
-        )
-    )
-    edges.sort(key=lambda row: (row["callerFile"], row["caller"], row["callee"]))
-
-    file_edge_map: Dict[Tuple[str, str], Dict[str, object]] = {}
-    for edge in edges:
-        if edge["callerFile"] == edge["calleeFile"]:
-            continue
-        key = (str(edge["callerFile"]), str(edge["calleeFile"]))
-        current = file_edge_map.get(key)
-        if current is None:
-            current = {
-                "id": f"{key[0]}\n{key[1]}",
-                "source": key[0],
-                "target": key[1],
-                "fromFile": key[0],
-                "toFile": key[1],
-                "weight": 0,
-                "label": "",
-            }
-            file_edge_map[key] = current
-        current["weight"] = int(current["weight"]) + 1
-        current["label"] = str(current["weight"])
-    file_edges = [file_edge_map[key] for key in sorted(file_edge_map)]
-
-    file_rows = []
-    for file_path, rows in sorted(file_groups.items()):
-        level_counts: Dict[str, int] = defaultdict(int)
-        class_counts: Dict[str, int] = defaultdict(int)
-        area_counts: Dict[str, int] = defaultdict(int)
-        dominant_area = ""
-        for row in rows:
-            level_key = "cycle" if row["dependencyLevel"] is None else str(row["dependencyLevel"])
-            level_counts[level_key] += 1
-            class_counts[str(row["dependencyClass"])] += 1
-            area_counts[str(row["sourceArea"])] += 1
-        if area_counts:
-            dominant_area = max(sorted(area_counts), key=lambda key: (area_counts[key], key))
-        file_rows.append(
-            {
-                "path": file_path,
-                "functionCount": len(rows),
-                "exportCount": sum(1 for row in rows if row["isExported"]),
-                "staticCount": sum(1 for row in rows if row["isStatic"]),
-                "edgeCount": sum(int(row["inScopeCalleeCount"]) for row in rows),
-                "dominantArea": dominant_area,
-                "levels": dict(sorted(level_counts.items())),
-                "classes": dict(sorted(class_counts.items())),
-                "areas": dict(sorted(area_counts.items())),
-                "brief": file_briefs.get(file_path, ""),
-                "htmlUrl": build_file_html_url(file_compound_ids.get(file_path, "")),
-                "sourceUrl": build_file_source_url(file_compound_ids.get(file_path, "")),
-                "gitUrl": git_url_resolver.url_for(file_path),
-            }
-        )
-
-    summary = {
-        "functionCount": len(function_rows),
-        "edgeCount": len(edges),
-        "fileCount": len(file_rows),
-        "cycleGroupCount": len(sccs),
-        "exportCount": sum(1 for row in function_rows if row["isExported"]),
-        "staticCount": sum(1 for row in function_rows if row["isStatic"]),
-        "leafCount": sum(1 for row in function_rows if row["inScopeCalleeCount"] == 0),
-    }
-
+    builder = ReportBuilder(load_xml_model(xml_dir), source_dir)
+    elements = builder.element_rows()
+    edges = builder.edge_rows()
+    files = builder.file_rows(elements)
+    groups = builder.group_rows(elements)
     return {
         "meta": {
+            "formatVersion": DATA_FORMAT_VERSION,
             "categoryId": category_id,
             "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "xmlDir": normalize_path(str(xml_dir)),
             "outputDir": normalize_path(str(output_dir)),
             "source": "doxygen-xml",
         },
-        "summary": summary,
-        "functions": function_rows,
+        "summary": {
+            "elementCount": len(elements),
+            "edgeCount": len(edges),
+            "fileCount": len(files),
+            "groupCount": len(groups),
+            "cycleCount": len(builder.cycles),
+            "kinds": count_values(elements, "kind"),
+            "scopes": count_values(elements, "scope"),
+        },
+        "elements": elements,
         "edges": edges,
-        "fileEdges": file_edges,
-        "files": file_rows,
-        "sccs": sccs,
+        "macroEdges": builder.macro_edge_rows(),
+        "files": files,
+        "groups": groups,
+        "cycles": builder.cycles,
     }
 
 
@@ -1339,78 +2278,157 @@ def write_data_json(output_dir: Path, data: Dict[str, object]) -> None:
     (output_dir / "dependency-data.json").write_text(text + "\n", encoding="utf-8")
 
 
-def write_csv(output_dir: Path, data: Dict[str, object]) -> None:
-    def write_dict_csv(file_name: str, encoding: str, fieldnames: List[str], rows: Iterable[Dict[str, object]]) -> None:
-        with (output_dir / file_name).open("w", encoding=encoding, newline="") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            for row in rows:
-                writer.writerow({field: row.get(field, "") for field in fieldnames})
+ELEMENT_CSV_FIELDS = [
+    "kind",
+    "typeKind",
+    "name",
+    "qualifiedName",
+    "otherNames",
+    "scope",
+    "level",
+    "depth",
+    "cycleId",
+    "cycleSize",
+    "isStatic",
+    "isMacroRelay",
+    "area",
+    "file",
+    "line",
+    "declaredIn",
+    "groupId",
+    "groupTitle",
+    "dependencyCount",
+    "userCount",
+    "transitiveUserCount",
+    "affectedFileCount",
+    "callClass",
+    "callKind",
+    "calleeCount",
+    "callerCount",
+    "crossFileCalleeCount",
+    "id",
+    "htmlUrl",
+    "sourceUrl",
+    "gitUrl",
+    "brief",
+]
 
-    function_fields = [
-        "dependencyLevel",
-        "dependencyRank",
-        "dependencyDepth",
-        "dependencyClass",
-        "sourceArea",
-        "maxCalleeArea",
-        "dominantCallKind",
-        "isExported",
-        "isStatic",
-        "name",
-        "file",
-        "line",
-        "inScopeCalleeCount",
-        "inScopeCallerCount",
-        "sameFileCalleeCount",
-        "crossFileCalleeCount",
-        "sccId",
-        "cycleGroupSize",
-        "id",
-        "htmlUrl",
-        "sourceUrl",
-        "gitUrl",
-        "brief",
-    ]
-    write_dict_csv("dependency-functions.csv", "utf-8", function_fields, data["functions"])
-    write_dict_csv("dependency-functions-utf8-bom.csv", "utf-8-sig", function_fields, data["functions"])
+EDGE_CSV_FIELDS = [
+    "fromKind",
+    "fromName",
+    "fromFile",
+    "toKind",
+    "toName",
+    "toFile",
+    "relation",
+    "viaMacro",
+    "callKind",
+    "fromId",
+    "toId",
+]
 
-    file_fields = [
-        "path",
-        "functionCount",
-        "exportCount",
-        "staticCount",
-        "edgeCount",
-        "dominantArea",
-        "levels",
-        "classes",
-        "areas",
-        "brief",
-        "htmlUrl",
-        "sourceUrl",
-        "gitUrl",
-    ]
-    file_rows = []
-    for row in data["files"]:
-        file_rows.append(
+GROUP_CSV_FIELDS = [
+    "name",
+    "title",
+    "parentId",
+    "parentTitle",
+    "elementCount",
+    "kinds",
+    "scopes",
+    "fileCount",
+    "id",
+    "htmlUrl",
+    "brief",
+]
+
+FILE_CSV_FIELDS = [
+    "path",
+    "area",
+    "elementCount",
+    "kinds",
+    "scopes",
+    "staticCount",
+    "dependencyCount",
+    "levels",
+    "callClasses",
+    "brief",
+    "htmlUrl",
+    "sourceUrl",
+    "gitUrl",
+]
+
+# 要素の一覧に置き換えた、以前の関数の一覧。同じ出力先に残っている場合は削除する。
+OBSOLETE_FILES = ("dependency-functions.csv", "dependency-functions-utf8-bom.csv")
+
+
+def csv_value(value: object) -> object:
+    """CSV に書く値にする。画面から保存する CSV (JavaScript の csvValue) と同じ規則とする。"""
+    if value is None:
+        return ""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, list):
+        return ";".join(str(item) for item in value)
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return value
+
+
+def edge_csv_rows(data: Dict[str, object]) -> List[Dict[str, object]]:
+    elements = {str(row["id"]): row for row in data["elements"]}
+    rows: List[Dict[str, object]] = []
+    for edge in [*data["edges"], *data["macroEdges"]]:
+        source = elements[edge["from"]]
+        target = elements[edge["to"]]
+        rows.append(
             {
-                "path": row["path"],
-                "functionCount": row["functionCount"],
-                "exportCount": row["exportCount"],
-                "staticCount": row["staticCount"],
-                "edgeCount": row["edgeCount"],
-                "dominantArea": row["dominantArea"],
-                "levels": json.dumps(row["levels"], ensure_ascii=False, sort_keys=True),
-                "classes": json.dumps(row["classes"], ensure_ascii=False, sort_keys=True),
-                "areas": json.dumps(row["areas"], ensure_ascii=False, sort_keys=True),
-                "brief": row.get("brief", ""),
-                "htmlUrl": row.get("htmlUrl", ""),
-                "sourceUrl": row.get("sourceUrl", ""),
-                "gitUrl": row.get("gitUrl", ""),
+                "fromKind": source["kind"],
+                "fromName": source["name"],
+                "fromFile": source["file"],
+                "toKind": target["kind"],
+                "toName": target["name"],
+                "toFile": target["file"],
+                "relation": edge["relation"],
+                "viaMacro": [elements[macro_id]["name"] for macro_id in edge.get("via", [])],
+                "callKind": edge["callKind"],
+                "fromId": edge["from"],
+                "toId": edge["to"],
             }
         )
-    write_dict_csv("dependency-files.csv", "utf-8", file_fields, file_rows)
-    write_dict_csv("dependency-files-utf8-bom.csv", "utf-8-sig", file_fields, file_rows)
+    rows.sort(key=lambda row: (row["fromFile"], row["fromId"], row["toId"]))
+    return rows
+
+
+def group_csv_rows(data: Dict[str, object]) -> List[Dict[str, object]]:
+    titles = {row["id"]: row["title"] for row in data["groups"]}
+    return [
+        {
+            **row,
+            "parentId": row["parents"],
+            "parentTitle": [titles[parent_id] for parent_id in row["parents"]],
+        }
+        for row in data["groups"]
+    ]
+
+
+def write_csv(output_dir: Path, data: Dict[str, object]) -> None:
+    tables = (
+        ("dependency-elements", ELEMENT_CSV_FIELDS, data["elements"]),
+        ("dependency-edges", EDGE_CSV_FIELDS, edge_csv_rows(data)),
+        ("dependency-groups", GROUP_CSV_FIELDS, group_csv_rows(data)),
+        ("dependency-files", FILE_CSV_FIELDS, data["files"]),
+    )
+    for base_name, fieldnames, rows in tables:
+        for suffix, encoding in (("", "utf-8"), ("-utf8-bom", "utf-8-sig")):
+            with (output_dir / (base_name + suffix + ".csv")).open("w", encoding=encoding, newline="") as f:
+                writer = csv.DictWriter(f, fieldnames=fieldnames)
+                writer.writeheader()
+                for row in rows:
+                    writer.writerow({name: csv_value(row.get(name)) for name in fieldnames})
+    for name in OBSOLETE_FILES:
+        obsolete = output_dir / name
+        if obsolete.is_file():
+            obsolete.unlink()
 
 
 def collect_git_info(source_dir: Optional[Path]) -> str:
@@ -7329,9 +8347,9 @@ def main(argv: List[str]) -> int:
 
     data = generate_report(xml_dir, output_dir, category_id, source_dir, page_template, page_langs)
     print(
-        "Generated dependency report: {} (functions={}, edges={})".format(
+        "Generated dependency report: {} (elements={}, edges={})".format(
             output_dir,
-            data["summary"]["functionCount"],
+            data["summary"]["elementCount"],
             data["summary"]["edgeCount"],
         )
     )

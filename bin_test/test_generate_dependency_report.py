@@ -3,6 +3,7 @@
 
 import csv
 import contextlib
+import html
 import io
 import importlib.util
 import json
@@ -13,6 +14,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import defaultdict
 from pathlib import Path
 
 
@@ -31,6 +33,16 @@ NORMALIZER_SPEC.loader.exec_module(normalize_function_references)
 
 def write_xml(directory, name, content):
     (directory / name).write_text(content, encoding="utf-8")
+
+
+def call_pairs(data):
+    """マクロを隠したときの、関数の間の呼び出しの組を返す。"""
+    kinds = {row["id"]: row["kind"] for row in data["elements"]}
+    return {
+        (edge["from"], edge["to"])
+        for edge in [*data["edges"], *data["macroEdges"]]
+        if kinds[edge["from"]] == kinds[edge["to"]] == "function"
+    }
 
 
 class GenerateDependencyReportTest(unittest.TestCase):
@@ -215,100 +227,76 @@ class GenerateDependencyReportTest(unittest.TestCase):
             )
 
             data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            by_id = {row["id"]: row for row in data["functions"]}
+            by_id = {row["id"]: row for row in data["elements"]}
 
-            self.assertEqual(by_id["a_leaf"]["dependencyLevel"], 1)
-            self.assertEqual(by_id["a_leaf"]["dependencyClass"], "leaf-static")
-            self.assertEqual(by_id["b_leaf"]["dependencyLevel"], 1001)
-            self.assertEqual(by_id["b_leaf"]["dependencyRank"], 1)
-            self.assertEqual(by_id["b_leaf"]["dependencyClass"], "leaf-global")
-            self.assertEqual(by_id["api_static_leaf"]["dependencyLevel"], 1000)
-            self.assertEqual(by_id["api_static_leaf"]["dependencyRank"], 1)
-            self.assertEqual(by_id["api_static_leaf"]["dependencyClass"], "include-static-leaf")
-            self.assertEqual(by_id["api_static_leaf"]["sourceArea"], "include")
-            self.assertEqual(by_id["internal_static_leaf"]["dependencyLevel"], 1001)
-            self.assertEqual(by_id["internal_static_leaf"]["dependencyRank"], 1)
-            self.assertEqual(by_id["internal_static_leaf"]["dependencyClass"], "include-internal-static-leaf")
-            self.assertEqual(by_id["internal_static_leaf"]["sourceArea"], "include_internal")
-            self.assertEqual(by_id["c_leaf"]["dependencyLevel"], 1003)
-            self.assertEqual(by_id["a_local"]["dependencyLevel"], 2001)
-            self.assertEqual(by_id["a_local"]["dependencyRank"], 2)
-            self.assertEqual(by_id["a_local"]["dependencyDepth"], 1)
-            self.assertEqual(by_id["a_local"]["dependencyClass"], "file-local")
-            self.assertEqual(by_id["c_user"]["dependencyLevel"], 3001)
-            self.assertEqual(by_id["c_user"]["dependencyClass"], "libsrc-file-caller")
-            self.assertEqual(by_id["c_to_internal"]["dependencyLevel"], 3001)
-            self.assertEqual(by_id["c_to_internal"]["dependencyRank"], 3)
-            self.assertEqual(by_id["c_to_internal"]["dependencyClass"], "libsrc-file-caller")
-            self.assertEqual(by_id["c_to_internal"]["sourceArea"], "libsrc")
-            self.assertEqual(by_id["c_to_internal"]["maxCalleeArea"], "include_internal")
-            self.assertEqual(by_id["c_to_internal"]["dominantCallKind"], "libsrc-file-caller")
-            self.assertEqual(by_id["a_to_include"]["dependencyLevel"], 3001)
-            self.assertEqual(by_id["a_to_include"]["dependencyRank"], 3)
-            self.assertEqual(by_id["a_to_include"]["dependencyClass"], "libsrc-file-caller")
-            self.assertEqual(by_id["a_to_include"]["sourceArea"], "src")
-            self.assertEqual(by_id["a_to_include"]["maxCalleeArea"], "include")
-            self.assertEqual(by_id["a_to_include"]["dominantCallKind"], "libsrc-file-caller")
-            self.assertEqual(by_id["a_cross"]["dependencyLevel"], 4001)
-            self.assertEqual(by_id["a_cross"]["dependencyClass"], "src-file-caller")
-            self.assertEqual(by_id["a_to_lib"]["dependencyLevel"], 5001)
-            self.assertEqual(by_id["a_to_lib"]["dependencyClass"], "other-to-libsrc-caller")
-            self.assertEqual(by_id["a_to_lib"]["sourceArea"], "src")
-            self.assertEqual(by_id["a_to_lib"]["maxCalleeArea"], "libsrc")
-            self.assertEqual(by_id["a_to_lib"]["dominantCallKind"], "other-to-libsrc-caller")
-            self.assertEqual(by_id["api_to_lib"]["dependencyLevel"], 3001)
-            self.assertEqual(by_id["api_to_lib"]["dependencyRank"], 3)
-            self.assertEqual(by_id["api_to_lib"]["dependencyClass"], "libsrc-file-caller")
-            self.assertEqual(by_id["api_to_lib"]["sourceArea"], "include")
-            self.assertEqual(by_id["api_to_lib"]["dominantCallKind"], "libsrc-file-caller")
-            self.assertTrue(by_id["api_to_lib"]["isExported"])
-            self.assertEqual(by_id["internal_to_lib"]["dependencyLevel"], 3001)
-            self.assertEqual(by_id["internal_to_lib"]["dependencyRank"], 3)
-            self.assertEqual(by_id["internal_to_lib"]["dependencyClass"], "libsrc-file-caller")
-            self.assertEqual(by_id["internal_to_lib"]["sourceArea"], "include_internal")
-            self.assertEqual(by_id["internal_to_lib"]["dominantCallKind"], "libsrc-file-caller")
-            self.assertFalse(by_id["internal_to_lib"]["isExported"])
-            self.assertEqual(by_id["internal_to_include"]["dependencyLevel"], 3001)
-            self.assertEqual(by_id["internal_to_include"]["dependencyRank"], 3)
-            self.assertEqual(by_id["internal_to_include"]["dependencyClass"], "libsrc-file-caller")
-            self.assertEqual(by_id["internal_to_include"]["sourceArea"], "include_internal")
-            self.assertEqual(by_id["internal_to_include"]["maxCalleeArea"], "include")
-            self.assertEqual(by_id["internal_to_include"]["dominantCallKind"], "libsrc-file-caller")
-            self.assertEqual(by_id["internal_to_peer_internal"]["dependencyLevel"], 3001)
-            self.assertEqual(by_id["internal_to_peer_internal"]["dependencyRank"], 3)
-            self.assertEqual(by_id["internal_to_peer_internal"]["dependencyClass"], "libsrc-file-caller")
-            self.assertEqual(by_id["internal_to_peer_internal"]["sourceArea"], "include_internal")
-            self.assertEqual(by_id["internal_to_peer_internal"]["maxCalleeArea"], "include_internal")
-            self.assertEqual(by_id["internal_to_peer_internal"]["dominantCallKind"], "libsrc-file-caller")
+            expected = {
+                # id: (範囲, 深さ, level, 呼び出しの分類, 呼び出し種別)
+                "a_leaf": ("file", 0, 0, "leaf-static", "none"),
+                "a_local": ("file", 1, 1, "file-local", "same-file"),
+                "a_cross": ("app", 1, 2001, "src-file-caller", "src-file-caller"),
+                "a_to_lib": ("app", 1, 2001, "other-to-libsrc-caller", "other-to-libsrc-caller"),
+                "a_to_include": ("app", 1, 2001, "libsrc-file-caller", "libsrc-file-caller"),
+                "b_leaf": ("app", 0, 2000, "leaf-global", "none"),
+                "c_leaf": ("app", 0, 2000, "leaf-global", "none"),
+                "c_user": ("app", 1, 2001, "libsrc-file-caller", "libsrc-file-caller"),
+                "c_to_internal": ("app", 1, 2001, "libsrc-file-caller", "libsrc-file-caller"),
+                "d_leaf": ("app", 0, 2000, "leaf-global", "none"),
+                "api_export": ("public", 0, 3000, "leaf-global", "none"),
+                "api_static_leaf": ("public", 0, 3000, "include-static-leaf", "none"),
+                "api_to_lib": ("public", 1, 3001, "libsrc-file-caller", "libsrc-file-caller"),
+                "internal_static_leaf": ("app", 0, 2000, "include-internal-static-leaf", "none"),
+                "internal_to_lib": ("app", 1, 2001, "libsrc-file-caller", "libsrc-file-caller"),
+                "internal_to_include": ("app", 1, 2001, "libsrc-file-caller", "libsrc-file-caller"),
+                "internal_to_peer_internal": ("app", 1, 2001, "libsrc-file-caller", "libsrc-file-caller"),
+                "peer_internal_leaf": ("app", 0, 2000, "include-internal-static-leaf", "none"),
+            }
+            self.assertEqual(set(by_id), set(expected))
+            for element_id, values in expected.items():
+                row = by_id[element_id]
+                self.assertEqual(
+                    (row["scope"], row["depth"], row["level"], row["callClass"], row["callKind"]),
+                    values,
+                    msg=element_id,
+                )
+                self.assertEqual(row["kind"], "function")
+            self.assertEqual(by_id["c_to_internal"]["area"], "libsrc")
+            self.assertEqual(by_id["a_to_include"]["area"], "src")
+            self.assertEqual(by_id["internal_to_lib"]["area"], "include_internal")
+            self.assertEqual(by_id["api_to_lib"]["area"], "include")
             self.assertEqual(by_id["a_cross"]["crossFileCalleeCount"], 1)
-            self.assertFalse(any(row["dependencyClass"] == "include-callee" for row in data["functions"]))
-            self.assertFalse(any(edge["callKind"] == "include-callee" for edge in data["edges"]))
-            self.assertTrue(by_id["api_export"]["isExported"])
-            self.assertFalse(by_id["d_leaf"]["isExported"])
-            self.assertEqual(data["summary"]["exportCount"], 3)
-            self.assertIn("fileEdges", data)
-            self.assertTrue(data["fileEdges"])
-            self.assertTrue(all(edge["fromFile"] != edge["toFile"] for edge in data["fileEdges"]))
-            self.assertTrue(all(edge["label"] == str(edge["weight"]) for edge in data["fileEdges"]))
+            self.assertEqual(by_id["a_local"]["crossFileCalleeCount"], 0)
+            self.assertEqual(by_id["c_leaf"]["callerCount"], 3)
+            self.assertEqual(data["summary"]["elementCount"], 18)
+            self.assertEqual(data["summary"]["kinds"], {"function": 18})
+            self.assertEqual(data["summary"]["scopes"], {"app": 13, "file": 2, "public": 3})
             file_by_path = {row["path"]: row for row in data["files"]}
-            self.assertEqual(file_by_path["include/api.h"]["exportCount"], 3)
-            self.assertEqual(file_by_path["include_internal/internal.h"]["exportCount"], 0)
+            self.assertEqual(file_by_path["include/api.h"]["scopes"], {"public": 3})
+            self.assertEqual(file_by_path["include_internal/internal.h"]["scopes"], {"app": 4})
+            self.assertEqual(file_by_path["include_internal/internal.h"]["area"], "include_internal")
+            self.assertEqual(
+                file_by_path["src/file_a.c"]["callClasses"],
+                {
+                    "file-local": 1,
+                    "leaf-static": 1,
+                    "libsrc-file-caller": 1,
+                    "other-to-libsrc-caller": 1,
+                    "src-file-caller": 1,
+                },
+            )
             self.assertTrue((output_dir / "index.html").is_file())
             self.assertTrue((output_dir / "dependency-data.js").is_file())
-            self.assertTrue((output_dir / "dependency-functions.csv").is_file())
-            self.assertTrue((output_dir / "dependency-functions-utf8-bom.csv").is_file())
-            self.assertTrue((output_dir / "dependency-files.csv").is_file())
-            self.assertTrue((output_dir / "dependency-files-utf8-bom.csv").is_file())
+            for base_name in ("elements", "edges", "groups", "files"):
+                csv_path = output_dir / "dependency-{}.csv".format(base_name)
+                bom_path = output_dir / "dependency-{}-utf8-bom.csv".format(base_name)
+                self.assertTrue(csv_path.is_file(), msg=base_name)
+                self.assertFalse(csv_path.read_bytes().startswith(b"\xef\xbb\xbf"), msg=base_name)
+                self.assertEqual(bom_path.read_bytes(), b"\xef\xbb\xbf" + csv_path.read_bytes(), msg=base_name)
             self.assertTrue((output_dir / "cytoscape.min.js").is_file())
             self.assertTrue((output_dir / "cytoscape.LICENSE.txt").is_file())
             self.assertTrue((output_dir / "webcola.min.js").is_file())
             self.assertTrue((output_dir / "webcola.LICENSE.txt").is_file())
             self.assertTrue((output_dir / "cytoscape-cola.js").is_file())
             self.assertTrue((output_dir / "cytoscape-cola.LICENSE.txt").is_file())
-            self.assertFalse((output_dir / "dependency-functions.csv").read_bytes().startswith(b"\xef\xbb\xbf"))
-            self.assertFalse((output_dir / "dependency-files.csv").read_bytes().startswith(b"\xef\xbb\xbf"))
-            self.assertTrue((output_dir / "dependency-functions-utf8-bom.csv").read_bytes().startswith(b"\xef\xbb\xbf"))
-            self.assertTrue((output_dir / "dependency-files-utf8-bom.csv").read_bytes().startswith(b"\xef\xbb\xbf"))
             cola_js = (output_dir / "cytoscape-cola.js").read_text(encoding="utf-8")
             self.assertIn("options.animate || options.deferPositions", cola_js)
             self.assertIn("deferPositions: false", cola_js)
@@ -316,27 +304,17 @@ class GenerateDependencyReportTest(unittest.TestCase):
             # これが無いと計算中のファイル押下保持で cola が早期終了する。
             self.assertIn("ignoreCompoundDrags: false", cola_js)
             self.assertIn("options.ignoreCompoundDrags", cola_js)
-            for file_row in data["files"]:
-                self.assertNotIn("dominantClass", file_row)
-                self.assertIn("classes", file_row)
-            with (output_dir / "dependency-files.csv").open(encoding="utf-8", newline="") as f:
-                fieldnames = csv.DictReader(f).fieldnames
-            self.assertNotIn("dominantClass", fieldnames)
-            self.assertIn("classes", fieldnames)
-            self.assertIn("exportCount", fieldnames)
-            self.assertIn("gitUrl", fieldnames)
-            with (output_dir / "dependency-functions.csv").open(encoding="utf-8", newline="") as f:
-                fieldnames = csv.DictReader(f).fieldnames
-            self.assertIn("isExported", fieldnames)
-            self.assertIn("cycleGroupSize", fieldnames)
-            self.assertIn("gitUrl", fieldnames)
 
             data_js = (output_dir / "dependency-data.js").read_text(encoding="utf-8")
             self.assertTrue(data_js.startswith("window.DoxyfwDependencyData = "))
             payload = data_js.removeprefix("window.DoxyfwDependencyData = ").rstrip(";\n")
             payload_data = json.loads(payload)
-            self.assertEqual(payload_data["summary"]["functionCount"], 18)
-            self.assertIn("fileEdges", payload_data)
+            self.assertEqual(payload_data["meta"]["formatVersion"], 2)
+            self.assertEqual(payload_data["summary"]["elementCount"], 18)
+            for key in ("elements", "edges", "macroEdges", "files", "groups", "cycles"):
+                self.assertIn(key, payload_data)
+            for key in ("functions", "fileEdges", "sccs"):
+                self.assertNotIn(key, payload_data)
 
             index_html = (output_dir / "index.html").read_text(encoding="utf-8")
             self.assertIn('<span class="dep-meta">対象: sample</span></h1>', index_html)
@@ -911,20 +889,19 @@ class GenerateDependencyReportTest(unittest.TestCase):
             )
 
             data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            by_id = {row["id"]: row for row in data["functions"]}
+            by_id = {row["id"]: row for row in data["elements"]}
 
-            self.assertEqual(data["summary"]["cycleGroupCount"], 2)
-            self.assertEqual(by_id["cycle_a"]["dependencyLevel"], 9002)
-            self.assertEqual(by_id["cycle_a"]["cycleGroupSize"], 2)
-            self.assertEqual(by_id["cycle_a"]["dependencyClass"], "cycle")
-            self.assertEqual(by_id["cycle_b"]["dependencyLevel"], 9002)
-            self.assertEqual(by_id["cycle_b"]["cycleGroupSize"], 2)
-            self.assertEqual(by_id["cycle_b"]["dependencyClass"], "cycle")
-            self.assertEqual(by_id["cycle_c"]["dependencyLevel"], 9003)
-            self.assertEqual(by_id["cycle_c"]["cycleGroupSize"], 3)
-            self.assertLess(by_id["cycle_a"]["dependencyLevel"], by_id["cycle_c"]["dependencyLevel"])
-            scc_sizes = sorted(scc["size"] for scc in data["sccs"])
-            self.assertEqual(scc_sizes, [2, 3])
+            self.assertEqual(data["summary"]["cycleCount"], 2)
+            for element_id, size in (("cycle_a", 2), ("cycle_b", 2), ("cycle_c", 3)):
+                row = by_id[element_id]
+                self.assertEqual(row["level"], 9000 + size)
+                self.assertEqual(row["cycleSize"], size)
+                self.assertEqual(row["callClass"], "cycle")
+            self.assertEqual(by_id["cycle_a"]["cycleId"], by_id["cycle_b"]["cycleId"])
+            self.assertNotEqual(by_id["cycle_a"]["cycleId"], by_id["cycle_c"]["cycleId"])
+            self.assertEqual(sorted(cycle["size"] for cycle in data["cycles"]), [2, 3])
+            cycle_by_id = {cycle["id"]: cycle for cycle in data["cycles"]}
+            self.assertEqual(sorted(cycle_by_id[by_id["cycle_a"]["cycleId"]]["elements"]), ["cycle_a", "cycle_b"])
 
     def test_self_calls_do_not_create_cycle_groups(self):
         with tempfile.TemporaryDirectory() as temp_dir_text:
@@ -962,21 +939,21 @@ class GenerateDependencyReportTest(unittest.TestCase):
             )
 
             data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            by_id = {row["id"]: row for row in data["functions"]}
+            by_id = {row["id"]: row for row in data["elements"]}
 
-            self.assertEqual(data["summary"]["cycleGroupCount"], 0)
-            self.assertEqual(data["sccs"], [])
-            self.assertEqual(data["summary"]["edgeCount"], 3)
-            self.assertIn({"caller": "self_only", "callee": "self_only", "sameFile": True,
-                           "callKind": "same-file", "callerArea": "src", "calleeArea": "src",
-                           "callerFile": "src/self.c", "calleeFile": "src/self.c"}, data["edges"])
-            for func_id, expected_depth in (("self_only", 0), ("self_with_leaf", 1)):
+            self.assertEqual(data["summary"]["cycleCount"], 0)
+            self.assertEqual(data["cycles"], [])
+            # 自分自身への呼び出しは依存に含めず、呼び出しの分類と、呼び出し先と呼び出し元の数だけに使う。
+            self.assertEqual(call_pairs(data), {("self_with_leaf", "leaf")})
+            for func_id, expected_depth, callee_count in (("self_only", 0, 1), ("self_with_leaf", 1, 2)):
                 row = by_id[func_id]
-                self.assertIsNone(row["sccId"])
-                self.assertIsNone(row["cycleGroupSize"])
-                self.assertEqual(row["dependencyClass"], "file-local")
-                self.assertEqual(row["dependencyDepth"], expected_depth)
-                self.assertEqual(row["dependencyLevel"], 2000 + expected_depth)
+                self.assertIsNone(row["cycleId"])
+                self.assertIsNone(row["cycleSize"])
+                self.assertEqual(row["callClass"], "file-local")
+                self.assertEqual(row["depth"], expected_depth)
+                self.assertEqual(row["level"], expected_depth)
+                self.assertEqual(row["calleeCount"], callee_count)
+                self.assertEqual(row["callerCount"], 1)
 
     def test_include_definition_prefers_libsrc_and_ignores_src_call(self):
         with tempfile.TemporaryDirectory() as temp_dir_text:
@@ -1057,13 +1034,12 @@ class GenerateDependencyReportTest(unittest.TestCase):
             stderr = io.StringIO()
             with contextlib.redirect_stderr(stderr):
                 data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            by_id = {row["id"]: row for row in data["functions"]}
-            edges = {(row["caller"], row["callee"]): row for row in data["edges"]}
+            by_id = {row["id"]: row for row in data["elements"]}
 
             self.assertEqual(by_id["api_decl"]["file"], "libsrc/api_linux.c")
             self.assertEqual(by_id["api_decl"]["line"], 80)
-            self.assertTrue(by_id["api_decl"]["isExported"])
-            self.assertEqual(edges[("tool_user", "api_decl")]["calleeFile"], "libsrc/api_linux.c")
+            self.assertEqual(by_id["api_decl"]["scope"], "public")
+            self.assertIn(("tool_user", "api_decl"), call_pairs(data))
             self.assertNotIn("include function definition fallback to src", stderr.getvalue())
 
     def test_include_definition_src_fallback_warns(self):
@@ -1108,7 +1084,7 @@ class GenerateDependencyReportTest(unittest.TestCase):
             stderr = io.StringIO()
             with contextlib.redirect_stderr(stderr):
                 data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            by_id = {row["id"]: row for row in data["functions"]}
+            by_id = {row["id"]: row for row in data["elements"]}
 
             self.assertEqual(by_id["tool_api"]["file"], "src/tool.c")
             self.assertEqual(by_id["tool_api"]["line"], 30)
@@ -1175,14 +1151,13 @@ class GenerateDependencyReportTest(unittest.TestCase):
             stderr = io.StringIO()
             with contextlib.redirect_stderr(stderr):
                 data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            by_id = {row["id"]: row for row in data["functions"]}
-            edges = {(row["caller"], row["callee"]): row for row in data["edges"]}
+            by_id = {row["id"]: row for row in data["elements"]}
 
             self.assertEqual(by_id["svc_api"]["file"], "src/svc.c")
             self.assertEqual(by_id["svc_api"]["line"], 30)
-            self.assertEqual(by_id["tool_user"]["dependencyClass"], "src-file-caller")
-            self.assertEqual(by_id["tool_user"]["dominantCallKind"], "src-file-caller")
-            self.assertEqual(edges[("tool_user", "svc_api")]["calleeFile"], "src/svc.c")
+            self.assertEqual(by_id["tool_user"]["callClass"], "src-file-caller")
+            self.assertEqual(by_id["tool_user"]["callKind"], "src-file-caller")
+            self.assertIn(("tool_user", "svc_api"), call_pairs(data))
             self.assertNotIn("include function definition fallback to src", stderr.getvalue())
 
     def test_reverse_boundary_call_warns_and_uses_cross_area(self):
@@ -1230,10 +1205,10 @@ class GenerateDependencyReportTest(unittest.TestCase):
             stderr = io.StringIO()
             with contextlib.redirect_stderr(stderr):
                 data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            by_id = {row["id"]: row for row in data["functions"]}
+            by_id = {row["id"]: row for row in data["elements"]}
 
-            self.assertEqual(by_id["lib_to_src"]["dependencyClass"], "cross-area-caller")
-            self.assertEqual(by_id["lib_to_src"]["dominantCallKind"], "cross-area-caller")
+            self.assertEqual(by_id["lib_to_src"]["callClass"], "cross-area-caller")
+            self.assertEqual(by_id["lib_to_src"]["callKind"], "cross-area-caller")
             self.assertIn("Warning: reverse-boundary-caller detected", stderr.getvalue())
             self.assertIn("lib_to_src", stderr.getvalue())
             self.assertIn("src_leaf", stderr.getvalue())
@@ -1272,12 +1247,12 @@ class GenerateDependencyReportTest(unittest.TestCase):
             )
 
             data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            edge_pairs = {(row["caller"], row["callee"]) for row in data["edges"]}
-            by_id = {row["id"]: row for row in data["functions"]}
+            edge_pairs = call_pairs(data)
+            by_id = {row["id"]: row for row in data["elements"]}
 
             self.assertIn(("caller", "real_write"), edge_pairs)
-            self.assertEqual(by_id["caller"]["inScopeCalleeCount"], 1)
-            self.assertEqual(by_id["real_write"]["inScopeCallerCount"], 1)
+            self.assertEqual(by_id["caller"]["calleeCount"], 1)
+            self.assertEqual(by_id["real_write"]["callerCount"], 1)
 
     def test_nested_macro_reference_adds_function_edge(self):
         with tempfile.TemporaryDirectory() as temp_dir_text:
@@ -1317,7 +1292,7 @@ class GenerateDependencyReportTest(unittest.TestCase):
             )
 
             data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            edge_pairs = {(row["caller"], row["callee"]) for row in data["edges"]}
+            edge_pairs = call_pairs(data)
 
             self.assertIn(("caller", "real_write"), edge_pairs)
 
@@ -1363,12 +1338,12 @@ class GenerateDependencyReportTest(unittest.TestCase):
             )
 
             data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            edge_pairs = {(row["caller"], row["callee"]) for row in data["edges"]}
-            by_id = {row["id"]: row for row in data["functions"]}
+            edge_pairs = call_pairs(data)
+            by_id = {row["id"]: row for row in data["elements"]}
 
             self.assertIn(("caller", "trace_get"), edge_pairs)
             self.assertIn(("caller", "real_writef"), edge_pairs)
-            self.assertEqual(by_id["caller"]["inScopeCalleeCount"], 2)
+            self.assertEqual(by_id["caller"]["calleeCount"], 2)
 
     def test_macro_reference_cycle_warns_and_does_not_loop(self):
         with tempfile.TemporaryDirectory() as temp_dir_text:
@@ -1406,10 +1381,10 @@ class GenerateDependencyReportTest(unittest.TestCase):
             stderr = io.StringIO()
             with contextlib.redirect_stderr(stderr):
                 data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            by_id = {row["id"]: row for row in data["functions"]}
+            by_id = {row["id"]: row for row in data["elements"]}
 
             self.assertIn("Warning: macro-reference-cycle detected", stderr.getvalue())
-            self.assertEqual(by_id["caller"]["inScopeCalleeCount"], 0)
+            self.assertEqual(by_id["caller"]["calleeCount"], 0)
 
     def test_cross_file_reference_is_remapped_for_static_target(self):
         with tempfile.TemporaryDirectory() as temp_dir_text:
@@ -1462,13 +1437,13 @@ class GenerateDependencyReportTest(unittest.TestCase):
                 normalize_function_references.normalize_xml_dir(str(xml_dir))
             data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
 
-            by_id = {row["id"]: row for row in data["functions"]}
-            edge_pairs = {(row["caller"], row["callee"]) for row in data["edges"]}
+            by_id = {row["id"]: row for row in data["elements"]}
+            edge_pairs = call_pairs(data)
 
             self.assertIn(("caller_main", "caller_usage"), edge_pairs)
             self.assertNotIn(("caller_main", "ctrl_usage"), edge_pairs)
-            self.assertEqual(by_id["caller_usage"]["inScopeCallerCount"], 1)
-            self.assertEqual(by_id["ctrl_usage"]["inScopeCallerCount"], 0)
+            self.assertEqual(by_id["caller_usage"]["callerCount"], 1)
+            self.assertEqual(by_id["ctrl_usage"]["callerCount"], 0)
             self.assertIn("Info: static-cross-file-reference remapped", normalize_stderr.getvalue())
 
     def test_cross_file_referencedby_is_remapped_for_static_target(self):
@@ -1767,7 +1742,7 @@ class GenerateDependencyReportTest(unittest.TestCase):
             stderr = io.StringIO()
             with contextlib.redirect_stderr(stderr):
                 data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            by_id = {row["id"]: row for row in data["functions"]}
+            by_id = {row["id"]: row for row in data["elements"]}
 
             # C キーワードは function_rows に含まれない
             self.assertNotIn("cmamng_if", by_id)
@@ -1777,10 +1752,10 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn("cmamng_main", by_id)
 
             # if/for は inScopeCalleeCount にカウントされない
-            self.assertEqual(by_id["cmamng_main"]["inScopeCalleeCount"], 0)
+            self.assertEqual(by_id["cmamng_main"]["calleeCount"], 0)
 
             # edges にキーワードへのエッジが生成されない
-            edge_callees = {e["callee"] for e in data["edges"]}
+            edge_callees = {callee for _, callee in call_pairs(data)}
             self.assertNotIn("cmamng_if", edge_callees)
             self.assertNotIn("cmamng_for", edge_callees)
 
@@ -1848,7 +1823,7 @@ class GenerateDependencyReportTest(unittest.TestCase):
             stderr = io.StringIO()
             with contextlib.redirect_stderr(stderr):
                 data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            by_id = {row["id"]: row for row in data["functions"]}
+            by_id = {row["id"]: row for row in data["elements"]}
 
             # 外部関数は function_rows に含まれない
             self.assertNotIn("ext_memcpy", by_id)
@@ -1862,15 +1837,14 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertEqual(external_names, ["memcpy", "memset"])
 
             # externalCalleeCount が正しい
-            self.assertEqual(by_id["lib_caller"]["externalCalleeCount"], 2)
 
             # 外部関数への edges は生成されない
-            edge_callees = {e["callee"] for e in data["edges"]}
+            edge_callees = {callee for _, callee in call_pairs(data)}
             self.assertNotIn("ext_memcpy", edge_callees)
             self.assertNotIn("ext_memset", edge_callees)
 
             # inScopeCalleeCount は外部関数を含まない
-            self.assertEqual(by_id["lib_caller"]["inScopeCalleeCount"], 0)
+            self.assertEqual(by_id["lib_caller"]["calleeCount"], 0)
 
             # reverse-boundary-caller 警告は出力されない
             self.assertNotIn("Warning: reverse-boundary-caller detected", stderr.getvalue())
@@ -1929,7 +1903,7 @@ class GenerateDependencyReportTest(unittest.TestCase):
             stderr = io.StringIO()
             with contextlib.redirect_stderr(stderr):
                 data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample")
-            by_id = {row["id"]: row for row in data["functions"]}
+            by_id = {row["id"]: row for row in data["elements"]}
 
             self.assertIn("Warning: phantom-shadows-internal:", stderr.getvalue())
             self.assertIn("csTtagSet", stderr.getvalue())
@@ -2101,7 +2075,7 @@ class GenerateDependencyReportTest(unittest.TestCase):
             commit_hash = run_git(repo, "log", "-1", "--format=%H", "--", "prod/src/a.c")
 
             data = generate_dependency_report.generate_report(xml_dir, output_dir, "sample", source_dir)
-            by_id = {row["id"]: row for row in data["functions"]}
+            by_id = {row["id"]: row for row in data["elements"]}
             by_file = {row["path"]: row for row in data["files"]}
 
             expected_file_url = "https://github.com/example/project/blob/{}/prod/src/a.c".format(commit_hash)
@@ -2118,7 +2092,7 @@ class GenerateDependencyReportTest(unittest.TestCase):
             plain_source_dir = temp_dir / "plain-source"
             plain_source_dir.mkdir()
             plain_data = generate_dependency_report.generate_report(xml_dir, plain_out, "sample", plain_source_dir)
-            plain_by_id = {row["id"]: row for row in plain_data["functions"]}
+            plain_by_id = {row["id"]: row for row in plain_data["elements"]}
             self.assertEqual(plain_by_id["fn_a"]["gitUrl"], "")
             self.assertEqual(plain_by_id["fn_a"]["sourceUrl"], "../src_2a_8c_source.html#l00010")
 
@@ -2146,6 +2120,887 @@ class GenerateDependencyReportTest(unittest.TestCase):
             mapped_by_file = {row["path"]: row for row in mapped_data["files"]}
             expected_mapped_url = "https://web.internal/example/project/-/blob/{}/prod/src/a.c".format(mapped_hash)
             self.assertEqual(mapped_by_file["src/a.c"]["gitUrl"], expected_mapped_url)
+
+
+def line_xml(number, *parts):
+    """programlisting の 1 行。parts は文字列、または (参照の id, 名前)。"""
+    text = ""
+    for part in parts:
+        if isinstance(part, tuple):
+            text += '<ref refid="{}" kindref="member">{}</ref>'.format(part[0], html.escape(part[1]))
+        else:
+            text += html.escape(part).replace(" ", "<sp/>")
+    return '<codeline lineno="{}"><highlight class="normal">{}</highlight></codeline>'.format(number, text)
+
+
+def member_xml(kind, member_id, name, place, body=None, decl=None, inner="", **attributes):
+    """memberdef。place、body、decl は (ファイル, 行) または (ファイル, 開始行, 終了行)。"""
+    attrs = "".join(' {}="{}"'.format(key, value) for key, value in {"prot": "public", "static": "no", **attributes}.items())
+    location = 'file="{}" line="{}"'.format(*place[:2])
+    if body is not None:
+        location += ' bodyfile="{}" bodystart="{}" bodyend="{}"'.format(body[0], body[1], body[2] if len(body) > 2 else -1)
+    if decl is not None:
+        location += ' declfile="{}" declline="{}"'.format(*decl[:2])
+    return '<memberdef kind="{}" id="{}"{}><name>{}</name>{}<location {}/></memberdef>'.format(
+        kind, member_id, attrs, name, inner, location
+    )
+
+
+def references_xml(*targets):
+    return "".join('<references refid="{}">{}</references>'.format(*target) for target in targets)
+
+
+def ref_xml(refid, name):
+    return '<ref refid="{}" kindref="member">{}</ref>'.format(refid, name)
+
+
+def compound_xml(kind, compound_id, name, inner="", place=None, body=None, **attributes):
+    attrs = "".join(' {}="{}"'.format(key, value) for key, value in attributes.items())
+    location = ""
+    if place is not None:
+        location = '<location file="{}" line="{}"'.format(*(place if isinstance(place, tuple) else (place, 1)))
+        if body is not None:
+            location += ' bodyfile="{}" bodystart="{}" bodyend="{}"'.format(*body)
+        location += "/>"
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?><doxygen><compounddef id="{}" kind="{}"{}>'
+        "<compoundname>{}</compoundname>{}{}</compounddef></doxygen>"
+    ).format(compound_id, kind, attrs, name, inner, location)
+
+
+def file_xml(path, *members, lines=(), includes=()):
+    compound_id = path.replace("_", "__").replace("/", "_2").replace(".", "_8")
+    inner = "".join('<includes refid="{}" local="no">x</includes>'.format(target) for target in includes)
+    inner += "<sectiondef>{}</sectiondef>".format("".join(members))
+    inner += "<programlisting>{}</programlisting>".format("".join(lines))
+    return compound_id + ".xml", compound_xml("file", compound_id, path, inner, path)
+
+
+class DependencyElementsTest(unittest.TestCase):
+    """関数以外の要素、範囲、関係、計算、出力のテスト。"""
+
+    def generate(self, *documents):
+        temp_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(temp_dir.cleanup)
+        xml_dir = Path(temp_dir.name) / "xml"
+        self.output_dir = Path(temp_dir.name) / "out"
+        xml_dir.mkdir()
+        for name, content in documents:
+            write_xml(xml_dir, name, content)
+        stderr = io.StringIO()
+        with contextlib.redirect_stderr(stderr):
+            self.data = generate_dependency_report.generate_report(xml_dir, self.output_dir, "sample")
+        self.stderr = stderr.getvalue()
+        self.by_id = {row["id"]: row for row in self.data["elements"]}
+        self.edges = {(edge["from"], edge["to"]): edge["relation"] for edge in self.data["edges"]}
+        self.macro_edges = {(edge["from"], edge["to"]): edge for edge in self.data["macroEdges"]}
+        return self.data
+
+    def column(self, name):
+        return {element_id: row[name] for element_id, row in self.by_id.items()}
+
+    # --- 種類 ---
+
+    def test_element_kinds(self):
+        source = "libsrc/a.c"
+
+        def variable(member_id, name, type_text, **attributes):
+            return member_xml(
+                "variable", member_id, name, (source, 1), body=None if attributes.get("extern") else (source, 1),
+                inner="<type>{}</type>".format(type_text), static="yes" if "extern" not in attributes else "no",
+                **attributes
+            )
+
+        self.generate(
+            file_xml(
+                source,
+                member_xml("function", "f", "f", (source, 10), (source, 10, 12)),
+                member_xml("define", "m", "M", (source, 2), (source, 2)),
+                member_xml("enum", "e", "e", (source, 3), (source, 3, 4), inner='<enumvalue id="v"><name>V</name></enumvalue>'),
+                variable("table", "table", "const int"),
+                variable("text", "text", "const char *const"),
+                variable("message", "message", "const char *"),
+                variable("handlers", "handlers", "int(*const"),
+                variable("limit", "limit", "int", constexpr="yes"),
+                variable("environ", "environ", "char **", extern="yes"),
+                member_xml("typedef", "callback", "callback", (source, 9), (source, 9),
+                           inner="<type>void(*</type><argsstring>)(void)</argsstring>"),
+            ),
+            (
+                "structs.xml",
+                compound_xml(
+                    "struct", "structs", "s",
+                    "<sectiondef>{}</sectiondef>".format(member_xml("variable", "s_m", "m", (source, 21), (source, 21))),
+                    (source, 20), (source, 20, 22),
+                ),
+            ),
+        )
+        self.assertEqual(
+            self.column("kind"),
+            {
+                "f": "function",
+                "m": "macro",
+                "e": "enum",
+                "table": "constant",
+                "text": "constant",
+                "message": "variable",
+                "handlers": "constant",
+                "limit": "constant",
+                "callback": "alias",
+                "structs": "type",
+            },
+        )
+        self.assertEqual(self.by_id["structs"]["typeKind"], "struct")
+        self.assertEqual(self.by_id["structs"]["htmlUrl"], "../structs.html")
+
+    def test_typedef_forms(self):
+        header = "include/a.h"
+
+        def typedef(member_id, name, type_xml, args=""):
+            return member_xml("typedef", member_id, name, (header, 1),
+                              inner="<type>{}</type><argsstring>{}</argsstring>".format(type_xml, args))
+
+        self.generate(
+            file_xml(
+                header,
+                # typedef struct foo { ... } foo;
+                typedef("t_foo", "foo", "struct foo"),
+                # typedef struct bar_tag { ... } bar;
+                typedef("t_bar", "bar", "struct " + ref_xml("structbar__tag", "bar_tag")),
+                # typedef enum color { ... } color;
+                member_xml("enum", "e_color", "color", (header, 5), (header, 5, 6)),
+                typedef("t_color", "color", "enum " + ref_xml("e_color", "color")),
+                # 名前のない struct と enum の typedef は、Doxygen が typedef の名前を付けて出力する。
+                member_xml("enum", "e_mode", "mode", (header, 7), (header, 7, 8)),
+                # 本体が別のファイルにある
+                typedef("t_handle", "handle", "struct handle"),
+                # 本体が XML にない
+                typedef("t_opaque", "opaque", "struct opaque"),
+                typedef("t_stat", "file_stat", "struct stat"),
+                # 関数ポインター、整数型、ポインター、配列
+                typedef("t_fn", "fn", "void(*", ")(int value)"),
+                typedef("t_id", "id", "uint64_t"),
+                typedef("t_ptr", "foo_ptr", "struct foo *"),
+                typedef("t_array", "foo_array", "struct foo", "[4]"),
+            ),
+            ("structfoo.xml", compound_xml("struct", "structfoo", "foo", "", (header, 2), (header, 2, 3))),
+            ("structbar__tag.xml", compound_xml("struct", "structbar__tag", "bar_tag", "", (header, 4), (header, 4, 4))),
+            ("structanon.xml", compound_xml("struct", "structanon", "anon", "", (header, 9), (header, 9, 10))),
+            ("structhandle.xml", compound_xml("struct", "structhandle", "handle", "", ("libsrc/a.c", 5), ("libsrc/a.c", 5, 8))),
+        )
+        self.assertEqual(
+            {element_id: (row["kind"], row["name"]) for element_id, row in self.by_id.items()},
+            {
+                "structfoo": ("type", "foo"),
+                "structbar__tag": ("type", "bar_tag"),
+                "e_color": ("enum", "color"),
+                "e_mode": ("enum", "mode"),
+                "structanon": ("type", "anon"),
+                "structhandle": ("type", "handle"),
+                "t_opaque": ("type", "opaque"),
+                "t_stat": ("alias", "file_stat"),
+                "t_fn": ("alias", "fn"),
+                "t_id": ("alias", "id"),
+                "t_ptr": ("alias", "foo_ptr"),
+                "t_array": ("alias", "foo_array"),
+            },
+        )
+        self.assertEqual(self.by_id["structbar__tag"]["otherNames"], ["bar"])
+        self.assertEqual(self.by_id["structfoo"]["otherNames"], [])
+        self.assertTrue(self.by_id["t_opaque"]["bodyMissing"])
+        self.assertEqual(self.by_id["t_opaque"]["typeKind"], "struct")
+        self.assertNotIn("bodyMissing", self.by_id["structhandle"])
+        # 本体が .c にあっても、typedef が include にあれば公開とする。
+        self.assertEqual(self.by_id["structhandle"]["file"], "libsrc/a.c")
+        self.assertEqual(self.by_id["structhandle"]["scope"], "public")
+        self.assertEqual(self.by_id["structhandle"]["declaredIn"], [header])
+
+    def test_enum_values(self):
+        header, source = "include/a.h", "libsrc/a.c"
+        enum_hash, value_hash = "a" + "1" * 32, "a" + "2" * 32
+        self.generate(
+            (
+                "group__G.xml",
+                compound_xml(
+                    "group", "group__G", "G",
+                    "<title>グループ</title><sectiondef>{}</sectiondef>".format(
+                        member_xml(
+                            "enum", "group__G_1g" + enum_hash, "mode", (header, 2), (header, 2, 5),
+                            inner='<enumvalue id="group__G_1gg{}{}"><name>MODE_A</name><initializer>= 1</initializer></enumvalue>'
+                                  '<enumvalue id="group__G_1gg{}{}"><name>MODE_B</name></enumvalue>'.format(
+                                      enum_hash, value_hash, enum_hash, "a" + "3" * 32),
+                        )
+                    ),
+                ),
+            ),
+            file_xml(header, member_xml("enum", "anon", "@123", (header, 9), (header, 9, 9),
+                                        inner='<enumvalue id="anon_v"><name>LIMIT</name></enumvalue>')),
+            file_xml(
+                source,
+                # 参照の id は、グループではなくファイルのページ名で書かれる。
+                member_xml("function", "f", "f", (source, 1), (source, 1, 3),
+                           inner=references_xml(("a_8h_1ga" + "1" * 32 + value_hash, "MODE_A"))),
+            ),
+        )
+        enum_id = "group__G_1g" + enum_hash
+        self.assertEqual(self.edges, {("f", enum_id): "use"})
+        self.assertEqual(
+            self.by_id[enum_id]["enumValues"],
+            [
+                {"name": "MODE_A", "initializer": "1", "users": ["f"]},
+                {"name": "MODE_B", "initializer": "", "users": []},
+            ],
+        )
+        self.assertEqual(self.by_id["anon"]["name"], "(名前なし: LIMIT …)")
+
+    # --- OS ごとの定義 ---
+
+    def test_definitions_split_by_platform(self):
+        header, internal = "include/net.h", "include_internal/net_internal.h"
+        linux, windows, common = "libsrc/net_linux.c", "libsrc/net_windows.c", "libsrc/common.c"
+        mixed = references_xml(("linux_api", "linux_api"), ("windows_api", "windows_api"), ("m_linux", "RETRY"))
+
+        def public(member_id, path, line, inner=""):
+            return member_xml("function", member_id, "net_open", (path, line), (path, line, line + 2), inner=inner)
+
+        self.generate(
+            file_xml(header, member_xml("function", "decl", "net_open", (header, 5), (linux, 10, 12), (header, 5), mixed)),
+            file_xml(internal,
+                     member_xml("function", "linux_api", "linux_api", (internal, 1), (internal, 1, 1)),
+                     member_xml("function", "windows_api", "windows_api", (internal, 2), (internal, 2, 2))),
+            file_xml(
+                linux,
+                public("def_linux", linux, 10, mixed),
+                member_xml("define", "m_linux", "RETRY", (linux, 2), (linux, 2)),
+                member_xml("function", "near_linux", "near_linux", (linux, 20), (linux, 20, 22), static="yes",
+                           inner=references_xml(("decl", "net_open"))),
+                lines=[line_xml(11, "  ", ("linux_api", "linux_api"), "(", ("m_linux", "RETRY"), ");")],
+            ),
+            file_xml(
+                windows,
+                public("def_windows", windows, 30, mixed),
+                member_xml("define", "m_windows", "RETRY", (windows, 2), (windows, 2)),
+                lines=[line_xml(31, "  ", ("windows_api", "windows_api"), "(", ("m_linux", "RETRY"), ");")],
+            ),
+            file_xml(
+                "libsrc/other_windows.c",
+                member_xml("function", "peer_windows", "peer_windows", ("libsrc/other_windows.c", 1),
+                           ("libsrc/other_windows.c", 1, 3), inner=references_xml(("decl", "net_open"))),
+            ),
+            # OS の名前のないファイルに分かれた定義
+            file_xml("src/boot.h", member_xml("function", "boot_decl", "boot", ("src/boot.h", 1), ("src/y/boot.c", 1, 2), ("src/boot.h", 1))),
+            file_xml("src/x/boot.c",
+                     member_xml("function", "boot_x", "boot", ("src/x/boot.c", 1), ("src/x/boot.c", 1, 2)),
+                     member_xml("function", "near_boot", "near_boot", ("src/x/boot.c", 5), ("src/x/boot.c", 5, 6), static="yes",
+                                inner=references_xml(("boot_y", "boot")))),
+            file_xml("src/y/boot.c", member_xml("function", "boot_y", "boot", ("src/y/boot.c", 1), ("src/y/boot.c", 1, 2))),
+            file_xml(common, member_xml("function", "caller", "caller", (common, 1), (common, 1, 3),
+                                        inner=references_xml(("decl", "net_open")))),
+        )
+        linux_id = "def_linux" if "def_linux" in self.by_id else "decl"
+        self.assertEqual(
+            sorted(row["file"] for row in self.by_id.values() if row["name"] == "net_open"), [linux, windows]
+        )
+        self.assertEqual(self.by_id[linux_id]["scope"], "public")
+        self.assertEqual(self.by_id["def_windows"]["scope"], "public")
+        # 使用元は両方の定義に付ける。同じファイル、同じ OS の名前のファイルの定義があれば、それだけにする。
+        self.assertEqual(self.edges[("caller", linux_id)], "call")
+        self.assertEqual(self.edges[("caller", "def_windows")], "call")
+        self.assertIn(("near_linux", linux_id), self.edges)
+        self.assertNotIn(("near_linux", "def_windows"), self.edges)
+        self.assertIn(("peer_windows", "def_windows"), self.edges)
+        self.assertNotIn(("peer_windows", linux_id), self.edges)
+        self.assertIn(("near_boot", "boot_x"), self.edges)
+        self.assertNotIn(("near_boot", "boot_y"), self.edges)
+        # references に混ざった、もう片方の本体の参照は、使用先にしない。
+        targets = lambda source_id: {target for source, target in self.edges if source == source_id}
+        self.assertEqual(targets(linux_id), {"linux_api", "m_linux"})
+        self.assertEqual(targets("def_windows"), {"windows_api", "m_windows"})
+
+    def test_split_definitions_share_declaration(self):
+        """宣言が属するグループ、宣言に付いたマクロ、引数の型は、すべての定義に付ける。"""
+        header, linux, windows = "include/net.h", "libsrc/net_linux.c", "libsrc/net_windows.c"
+        signature = "<type>{} int</type><param><type>{} *</type></param>".format(
+            ref_xml("export", "NET_EXPORT"), ref_xml("structnet", "net"))
+        declaration = member_xml("function", "group__NET_1decl", "net_open", (header, 5), (linux, 10, 12), (header, 5),
+                                 signature + references_xml(("low", "low")))
+        self.generate(
+            ("group__NET.xml", compound_xml("group", "group__NET", "NET", "<title>通信</title><sectiondef>{}</sectiondef>".format(declaration))),
+            ("structnet.xml", compound_xml("struct", "structnet", "net", "", (header, 2), (header, 2, 3))),
+            file_xml(header, member_xml("define", "export", "NET_EXPORT", (header, 1), (header, 1))),
+            file_xml(
+                linux,
+                member_xml("function", "def_linux", "net_open", (linux, 10), (linux, 10, 12), inner=references_xml(("low", "low"))),
+                member_xml("function", "low", "low", (linux, 1), (linux, 1, 2), static="yes"),
+                lines=[line_xml(11, "  ", ("low", "low"), "();")],
+            ),
+            file_xml(windows, member_xml("function", "def_windows", "net_open", (windows, 20), (windows, 20, 22),
+                                         inner=references_xml(("low", "low"))),
+                     lines=[line_xml(21, "  ", ("export", "UNUSED"), ";")]),
+        )
+        opens = {row["file"]: row for row in self.by_id.values() if row["name"] == "net_open"}
+        self.assertEqual(sorted(opens), [linux, windows])
+        self.assertEqual([row["groupTitle"] for row in opens.values()], ["通信", "通信"])
+        targets = {
+            path: {target for source, target in self.edges if source == row["id"]} for path, row in opens.items()
+        }
+        self.assertEqual(targets, {linux: {"export", "structnet", "low"}, windows: {"export", "structnet"}})
+        self.assertEqual(self.by_id["export"]["userCount"], 2)
+        # static の関数など、宣言を共有しない要素には付けない。
+        self.assertEqual(self.by_id["low"]["groupId"], "")
+
+    def test_definitions_in_same_file_are_merged(self):
+        header, source, tool = "include/con.h", "libsrc/con.c", "src/cmd/tool.h"
+        self.generate(
+            file_xml(header, member_xml("function", "decl", "con_write", (header, 3), (source, 80, 85), (header, 3),
+                                        inner=references_xml(("low", "low")))),
+            file_xml(
+                source,
+                member_xml("function", "def", "con_write", (source, 10), (source, 10, 20),
+                           inner=references_xml(("high", "high"))),
+                member_xml("function", "high", "high", (source, 30), (source, 30, 31), static="yes"),
+                member_xml("function", "low", "low", (source, 40), (source, 40, 41), static="yes"),
+            ),
+            file_xml(
+                tool,
+                member_xml("define", "pid_linux", "GET_PID", (tool, 5), (tool, 5), inner="<initializer>{}</initializer>".format(ref_xml("low2", "low2"))),
+                member_xml("define", "pid_windows", "GET_PID", (tool, 9), (tool, 9), inner="<initializer>{}</initializer>".format(ref_xml("high2", "high2"))),
+                member_xml("define", "low2", "low2", (tool, 1), (tool, 1)),
+                member_xml("define", "high2", "high2", (tool, 2), (tool, 2)),
+            ),
+        )
+        writes = [row for row in self.by_id.values() if row["name"] == "con_write"]
+        self.assertEqual([(row["file"], row["line"], row["scope"]) for row in writes], [(source, 10, "public")])
+        self.assertEqual({target for source_id, target in self.edges if source_id == writes[0]["id"]}, {"high", "low"})
+        macros = [row for row in self.by_id.values() if row["name"] == "GET_PID"]
+        self.assertEqual([row["line"] for row in macros], [5])
+        self.assertEqual({target for source_id, target in self.edges if source_id == macros[0]["id"]}, {"high2", "low2"})
+
+    def test_struct_split_by_platform_keeps_dependencies(self):
+        linux, windows = "libsrc/map_linux.c", "libsrc/map_windows.c"
+        self.generate(
+            ("structmap.xml", compound_xml("struct", "structmap", "map", "<sectiondef>{}</sectiondef>".format(
+                member_xml("variable", "map_fd", "fd", (linux, 6), (linux, 6))), (linux, 5), (linux, 5, 7))),
+            file_xml(linux),
+            file_xml(
+                windows,
+                member_xml("function", "f", "f", (windows, 20), (windows, 20, 22)),
+                lines=[
+                    line_xml(5, "struct ", ("structmap", "map")),
+                    line_xml(6, "{"),
+                    line_xml(21, "  item->", ("map_fd", "fd"), " = 0;"),
+                ],
+            ),
+        )
+        self.assertEqual(self.edges, {("f", "structmap"): "use"})
+        self.assertNotIn("cross-file-reference", self.stderr)
+
+    # --- 範囲 ---
+
+    def test_scopes(self):
+        def function(member_id, path, line=1, header=None, **attributes):
+            decl = (header, 3) if header else None
+            return member_xml("function", member_id, member_id, (path, line), (path, line, line + 1), decl, **attributes)
+
+        def declaration(member_id, name, header, path, line=1):
+            return member_xml("function", member_id, name, (header, 3), (path, line, line + 1), (header, 3))
+
+        self.generate(
+            file_xml("include/api.h",
+                     declaration("d_public", "f_public", "include/api.h", "libsrc/a.c", 1),
+                     declaration("d_both", "f_both", "include/api.h", "libsrc/a.c", 11),
+                     declaration("d_platform", "f_platform", "include/api.h", "libsrc/p_linux.c", 1),
+                     member_xml("typedef", "t_handle", "handle", ("include/api.h", 9), inner="<type>struct handle</type><argsstring></argsstring>"),
+                     member_xml("function", "f_inline", "f_inline", ("include/api.h", 20), ("include/api.h", 20, 21), static="yes")),
+            file_xml("include_internal/int.h",
+                     declaration("d_both2", "f_both", "include_internal/int.h", "libsrc/a.c", 11),
+                     lines=[line_xml(8, "  struct ", ("structbody", "body"), " *next;")]),
+            file_xml("src/cmd/tool.h", declaration("d_module", "f_module", "src/cmd/tool.h", "src/cmd/tool.c", 5)),
+            file_xml("libsrc/local.h", member_xml("define", "m_module", "M_MODULE", ("libsrc/local.h", 1), ("libsrc/local.h", 1))),
+            file_xml("common/other.h", member_xml("define", "m_other", "M_OTHER", ("common/other.h", 1), ("common/other.h", 1))),
+            file_xml("libsrc/a.c",
+                     function("x1", "libsrc/a.c", 1).replace("<name>x1<", "<name>f_public<"),
+                     function("x2", "libsrc/a.c", 11).replace("<name>x2<", "<name>f_both<"),
+                     function("f_static", "libsrc/a.c", 21, static="yes"),
+                     function("f_nowhere", "libsrc/a.c", 31),
+                     member_xml("define", "m_file", "M_FILE", ("libsrc/a.c", 40), ("libsrc/a.c", 40)),
+                     member_xml("variable", "v_global", "v_global", ("libsrc/a.c", 41), ("libsrc/a.c", 41), inner="<type>int</type>"),
+                     member_xml("variable", "v_static", "v_static", ("libsrc/a.c", 42), ("libsrc/a.c", 42), inner="<type>int</type>", static="yes")),
+            file_xml("libsrc/p_linux.c", function("p1", "libsrc/p_linux.c").replace("<name>p1<", "<name>f_platform<")),
+            file_xml("libsrc/p_windows.c", function("p2", "libsrc/p_windows.c").replace("<name>p2<", "<name>f_platform<")),
+            file_xml("src/cmd/tool.c",
+                     function("x3", "src/cmd/tool.c", 5).replace("<name>x3<", "<name>f_module<"),
+                     function("main_id", "src/cmd/tool.c", 9).replace("<name>main_id<", "<name>main<")),
+            ("structhandle.xml", compound_xml("struct", "structhandle", "handle", "", ("libsrc/a.c", 50), ("libsrc/a.c", 50, 52))),
+            ("structbody.xml", compound_xml("struct", "structbody", "body", "", ("libsrc/a.c", 60), ("libsrc/a.c", 60, 62))),
+        )
+        scopes = defaultdict(set)
+        for row in self.by_id.values():
+            scopes[row["name"]].add(row["scope"])
+        self.assertEqual(
+            dict(scopes),
+            {
+                "f_public": {"public"},
+                "f_both": {"public"},
+                "f_platform": {"public"},
+                "f_inline": {"public"},
+                "handle": {"public"},
+                "body": {"app"},
+                "f_module": {"module"},
+                "M_MODULE": {"module"},
+                "M_OTHER": {"app"},
+                "f_static": {"file"},
+                "f_nowhere": {"app"},
+                "main": {"app"},
+                "M_FILE": {"file"},
+                "v_global": {"app"},
+                "v_static": {"file"},
+            },
+        )
+
+    def test_csharp_scopes_and_elements(self):
+        lib, tool = "libsrc/Lib/Lib.cs", "src/cmd/App/Program.cs"
+
+        def class_xml(compound_id, name, prot, path, *members):
+            return compound_id + ".xml", compound_xml(
+                "class", compound_id, name, "<sectiondef>{}</sectiondef>".format("".join(members)),
+                (path, 1), (path, 1, 50), prot=prot)
+
+        def method(member_id, name, prot, path, line):
+            return member_xml("function", member_id, name.rsplit(".", 1)[1], (path, line), (path, line, line + 2),
+                              inner="<qualifiedname>{}</qualifiedname>".format(name), prot=prot, static="yes")
+
+        self.generate(
+            class_xml(
+                "classLib_1_1Api", "Lib::Api", "public", lib,
+                method("run", "Lib.Api.Run", "public", lib, 10),
+                method("hide", "Lib.Api.Hide", "private", lib, 20),
+                member_xml("variable", "ok", "OK", (lib, 3), (lib, 3), prot="public", static="yes",
+                           inner="<type>const int</type><qualifiedname>Lib.Api.OK</qualifiedname>"),
+                member_xml("variable", "field", "field", (lib, 4), (lib, 4), prot="private", inner="<type>int</type>"),
+                member_xml("property", "value", "Value", (lib, 5), (lib, 5, 5)),
+            ),
+            class_xml("classLib_1_1Native", "Lib::Native", "package", lib.replace("Lib.cs", "Native.cs"),
+                      method("native", "Lib.Native.Call", "public", lib.replace("Lib.cs", "Native.cs"), 10)),
+            class_xml("classApp_1_1Program", "App::Program", "public", tool, method("main", "App.Program.Main", "public", tool, 10)),
+            file_xml(
+                lib,
+                lines=[
+                    line_xml(2, "// ", ("classLib_1_1Api", "Api")),
+                    line_xml(10, "public static ", ("classLib_1_1Native", "Native"), " ", ("run", "Run"), "()"),
+                    line_xml(11, "  return ", ("value", "Value"), ";"),
+                    # 型の行にある、その型のメソッドへの参照は、依存にしない。
+                    line_xml(40, "// ", ("run", "Run")),
+                ],
+            ),
+        )
+        self.assertEqual(
+            {row["name"]: (row["kind"], row["scope"]) for row in self.by_id.values()},
+            {
+                "Api": ("type", "public"),
+                "Run": ("function", "public"),
+                "Hide": ("function", "file"),
+                "OK": ("constant", "public"),
+                "Native": ("type", "app"),
+                "Call": ("function", "app"),
+                "Program": ("type", "app"),
+                "Main": ("function", "app"),
+            },
+        )
+        self.assertEqual(self.by_id["run"]["qualifiedName"], "Lib.Api.Run")
+        self.assertEqual(self.by_id["run"]["ownerType"], "classLib_1_1Api")
+        # メソッドの行は、クラスではなくメソッドのものとする。メンバーは、直前の記号を問わず型への依存とする。
+        self.assertEqual(self.edges, {("run", "classLib_1_1Native"): "use", ("run", "classLib_1_1Api"): "use"})
+
+    def test_anonymous_namespace_is_omitted_from_qualified_name(self):
+        path = "src/cmd/bench/bench.cc"
+        self.generate(file_xml(
+            path,
+            member_xml("function", "run", "run", (path, 5), (path, 5, 6), inner="<qualifiedname>@0123::run</qualifiedname>"),
+            member_xml("function", "stop", "stop", (path, 9), (path, 9, 10), inner="<qualifiedname>bench::@0123::stop</qualifiedname>"),
+        ))
+        self.assertEqual(self.column("qualifiedName"), {"run": "run", "stop": "bench::stop"})
+        # 名前のない名前空間の関数は、static がなくてもファイルの外から使えない。
+        self.assertEqual(self.column("scope"), {"run": "file", "stop": "file"})
+
+    # --- 関係 ---
+
+    def test_relations(self):
+        source = "libsrc/a.c"
+
+        def initializer(*targets):
+            return "<initializer>{}</initializer>".format("".join(ref_xml(target, target) for target in targets))
+
+        everything = ("f2", "m2", "c2", "v2", "e2", "t2", "a2")
+        self.generate(
+            file_xml(
+                source,
+                member_xml("function", "f1", "f1", (source, 10), (source, 10, 12),
+                           inner=references_xml(*[(target, target) for target in everything if target != "t2"])
+                           + "<param><type>{}</type></param>".format(ref_xml("t2", "t2"))),
+                member_xml("function", "f2", "f2", (source, 20), (source, 20, 21), static="yes"),
+                member_xml("define", "m1", "m1", (source, 1), (source, 1), inner=initializer(*everything)),
+                member_xml("define", "m2", "m2", (source, 2), (source, 2)),
+                member_xml("variable", "c1", "c1", (source, 3), (source, 3), static="yes",
+                           inner="<type>const int</type>" + initializer(*everything)),
+                member_xml("variable", "c2", "c2", (source, 4), (source, 4), static="yes", inner="<type>const int</type>"),
+                member_xml("variable", "v2", "v2", (source, 5), (source, 5), static="yes", inner="<type>int</type>"),
+                member_xml("enum", "e1", "e1", (source, 30), (source, 30, 31)),
+                member_xml("enum", "e2", "e2", (source, 6), (source, 6, 6)),
+                member_xml("typedef", "a1", "a1", (source, 7), (source, 7),
+                           inner="<type>{}(*</type><argsstring>)(void)</argsstring>".format(ref_xml("t2", "t2"))),
+                member_xml("typedef", "a2", "a2", (source, 8), (source, 8), inner="<type>int</type><argsstring></argsstring>"),
+                lines=[
+                    line_xml(31, "E1_VALUE = ", ("m2", "m2")),
+                    line_xml(41, "  int values[", ("m2", "m2"), "];"),
+                ],
+            ),
+            ("structt1.xml", compound_xml("struct", "t1", "t1", "<sectiondef>{}</sectiondef>".format(
+                "".join(member_xml("variable", "t1_" + target, target, (source, 42), (source, 42),
+                                   inner="<type>{}</type>".format(ref_xml(target, target))) for target in ("t2", "e2", "a2"))),
+                (source, 40), (source, 40, 43))),
+            ("structt2.xml", compound_xml("struct", "t2", "t2", "", (source, 50), (source, 50, 51))),
+        )
+        relations = {}
+        for (source_id, target_id), relation in self.edges.items():
+            relations.setdefault(source_id, {})[target_id] = relation
+        uses = {"m2": "use", "c2": "use", "v2": "use", "e2": "use", "t2": "use", "a2": "use"}
+        self.assertEqual(relations["f1"], {"f2": "call", **uses})
+        self.assertEqual(relations["m1"], {"f2": "call", **{target: "define" for target in uses}})
+        self.assertEqual(
+            relations["c1"],
+            {"f2": "define", "m2": "define", "c2": "define", "v2": "define", "e2": "use", "t2": "use", "a2": "use"},
+        )
+        self.assertEqual(relations["e1"], {"m2": "define"})
+        self.assertEqual(relations["t1"], {"m2": "define", "t2": "contain", "e2": "contain", "a2": "contain"})
+        self.assertEqual(relations["a1"], {"t2": "define"})
+
+    # --- 行からの依存 ---
+
+    def test_dependencies_from_source_lines(self):
+        source = "libsrc/a.c"
+        self.generate(
+            file_xml(
+                source,
+                member_xml("function", "f", "f", (source, 30), (source, 30, 40)),
+                member_xml("typedef", "callback", "callback", (source, 1), (source, 1),
+                           inner="<type>void(*</type><argsstring>)(const event *e)</argsstring>"),
+                member_xml("variable", "table", "table", (source, 5), (source, 5, 9), static="yes", inner="<type>const int</type>"),
+                member_xml("variable", "single", "single", (source, 10), (source, 10), static="yes", inner="<type>int</type>"),
+                member_xml("define", "size", "SIZE", (source, 20), (source, 20)),
+                member_xml("define", "limit", "LIMIT", (source, 21), (source, 21)),
+                lines=[
+                    line_xml(1, "typedef void (*", ("callback", "callback"), ")(int value,"),
+                    line_xml(2, "    const ", ("structevent", "event"), " *e);"),
+                    line_xml(7, "  ", ("size", "SIZE"), ","),
+                    line_xml(10, "static int ", ("single", "single")),
+                    line_xml(11, "    = ", ("limit", "LIMIT"), ";"),
+                    line_xml(12, "", ("size", "SIZE"), ";"),
+                    line_xml(31, "  ", ("structlocal", "local"), " item;"),
+                    line_xml(32, "  int ", ("ctx_key", "key"), " = 0;"),
+                    line_xml(33, "  ctx->", ("ctx_state", "state"), " = 0;"),
+                    line_xml(34, "  other.", ("other_x", "x"), " = 0;"),
+                    line_xml(35, "  use(", ("bad_size", "size"), ");"),
+                ],
+            ),
+            *[
+                ("struct{}.xml".format(name), compound_xml(
+                    "struct", "struct" + name, name,
+                    "<sectiondef>{}</sectiondef>".format("".join(
+                        member_xml("variable", member_id, member_id.split("_")[1], (source, line), (source, line)) for member_id in members)),
+                    (source, line), (source, line, line)))
+                for name, line, members in (
+                    ("event", 50, ()), ("local", 51, ()), ("ctx", 52, ("ctx_key", "ctx_state")),
+                    ("other", 53, ("other_x",)), ("bad", 54, ("bad_size",)))
+            ]
+        )
+        self.assertEqual(
+            set(self.edges),
+            {
+                ("callback", "structevent"),
+                ("table", "size"),
+                ("single", "limit"),
+                ("f", "structlocal"),
+                ("f", "structctx"),
+                ("f", "structother"),
+            },
+        )
+
+    # --- 補正 ---
+
+    def test_misdirected_references_are_corrected(self):
+        one, two, three = "libsrc/one.c", "libsrc/two.c", "libsrc/three.c"
+        self.generate(
+            file_xml(one,
+                     member_xml("define", "ns_one", "NS", (one, 1), (one, 1)),
+                     member_xml("function", "f_one", "f_one", (one, 5), (one, 5, 6), inner=references_xml(("ns_one", "NS")))),
+            file_xml(two,
+                     member_xml("define", "ns_two", "NS", (two, 1), (two, 1)),
+                     member_xml("function", "f_two", "f_two", (two, 5), (two, 5, 6), inner=references_xml(("ns_one", "NS")))),
+            file_xml(three,
+                     member_xml("function", "f_three", "f_three", (three, 5), (three, 5, 9), inner=references_xml(("ns_one", "NS"))),
+                     member_xml("function", "f_tag", "f_tag", (three, 15), (three, 15, 16)),
+                     lines=[line_xml(6, "  int ", ("structtoken", "token"), ";"),
+                            line_xml(15, "void f_tag(struct ", ("structnode", "node"), " *n)")]),
+            file_xml("libsrc/user.c",
+                     member_xml("function", "f_include", "f_include", ("libsrc/user.c", 5), ("libsrc/user.c", 5, 6),
+                                inner=references_xml(("ns_one", "NS"))),
+                     includes=["libsrc_2one_8c"]),
+            ("structtoken.xml", compound_xml("struct", "structtoken", "token", "", (one, 20), (one, 20, 21))),
+            ("structnode.xml", compound_xml("struct", "structnode", "node", "", (one, 30), (one, 30, 31))),
+        )
+        self.assertEqual(
+            set(self.edges),
+            {("f_one", "ns_one"), ("f_two", "ns_two"), ("f_tag", "structnode"), ("f_include", "ns_one")},
+        )
+        self.assertEqual(self.by_id["ns_one"]["userCount"], 2)
+        self.assertEqual(self.by_id["ns_two"]["userCount"], 1)
+        self.assertIn("Info: cross-file-reference remapped: macro NS (libsrc/one.c:1), 1 references", self.stderr)
+        self.assertIn("Info: cross-file-reference removed: macro NS (libsrc/one.c:1), 1 references", self.stderr)
+        self.assertIn("Info: cross-file-reference removed: type token (libsrc/one.c:20), 1 references", self.stderr)
+        self.assertNotIn("Warning:", self.stderr)
+
+    # --- マクロの補い ---
+
+    def test_macro_edges(self):
+        source = "libsrc/a.c"
+
+        def macro(member_id, line, *targets):
+            return member_xml("define", member_id, member_id.upper(), (source, line), (source, line),
+                              inner="<initializer>{}</initializer>".format("".join(ref_xml(t, t) for t in targets)))
+
+        self.generate(
+            file_xml(
+                source,
+                macro("outer", 1, "inner", "mode"),
+                macro("inner", 2, "target"),
+                macro("size", 3),
+                member_xml("enum", "mode", "mode", (source, 4), (source, 4, 5)),
+                member_xml("function", "target", "target", (source, 10), (source, 10, 11), static="yes"),
+                member_xml("function", "relayed", "relayed", (source, 20), (source, 20, 21), inner=references_xml(("outer", "OUTER"), ("size", "SIZE"))),
+                member_xml("function", "both", "both", (source, 30), (source, 30, 31), inner=references_xml(("inner", "INNER"), ("target", "target"))),
+            )
+        )
+        self.assertEqual(
+            self.edges,
+            {
+                ("outer", "inner"): "define",
+                ("outer", "mode"): "define",
+                ("inner", "target"): "call",
+                ("relayed", "outer"): "use",
+                ("relayed", "size"): "use",
+                ("both", "inner"): "use",
+                ("both", "target"): "call",
+            },
+        )
+        self.assertEqual(
+            {pair: (edge["relation"], edge["via"], edge["callKind"]) for pair, edge in self.macro_edges.items()},
+            {
+                ("relayed", "target"): ("call", ["inner", "outer"], "same-file"),
+                ("relayed", "mode"): ("use", ["outer"], ""),
+            },
+        )
+        self.assertEqual({element_id for element_id, row in self.by_id.items() if row["isMacroRelay"]}, {"outer", "inner"})
+        self.assertEqual(self.by_id["relayed"]["callClass"], "file-local")
+        self.assertEqual(self.by_id["target"]["callerCount"], 2)
+        with (self.output_dir / "dependency-edges.csv").open(encoding="utf-8", newline="") as f:
+            rows = {(row["fromId"], row["toId"]): row for row in csv.DictReader(f)}
+        self.assertEqual(len(rows), 9)
+        self.assertEqual(rows[("relayed", "target")]["viaMacro"], "INNER;OUTER")
+        self.assertEqual(rows[("relayed", "target")]["relation"], "call")
+        self.assertEqual(rows[("both", "target")]["viaMacro"], "")
+
+    # --- 計算 ---
+
+    def test_levels_and_impact_counts(self):
+        """設計書の「計算の例」と同じソースを、Doxygen が出力する XML の形にしたもの。"""
+        api, internal, source = "include/demo/api.h", "include_internal/demo/internal.h", "libsrc/demo/open.c"
+
+        def handle_param():
+            return "<param><type>{} *</type></param>".format(ref_xml("structdemo__handle", "demo_handle"))
+
+        reset_refs = references_xml(("clamp", "clamp"), ("values", "values"))
+        open_refs = references_xml(("reset_decl", "demo_internal_reset"))
+        self.generate(
+            file_xml(api,
+                     member_xml("define", "max", "DEMO_MAX", (api, 2), (api, 2), inner="<initializer>10</initializer>"),
+                     member_xml("typedef", "handle_typedef", "demo_handle", (api, 3), (api, 3),
+                                inner="<type>struct demo_handle</type><argsstring></argsstring>"),
+                     member_xml("function", "open_decl", "demo_open", (api, 5), (source, 15, 18), (api, 5), handle_param() + open_refs)),
+            file_xml(internal,
+                     member_xml("function", "reset_decl", "demo_internal_reset", (internal, 9), (source, 9, 13), (internal, 9),
+                                handle_param() + reset_refs),
+                     lines=[line_xml(4, "struct ", ("structdemo__handle", "demo_handle")),
+                            line_xml(6, "    int values[", ("max", "DEMO_MAX"), "];")]),
+            file_xml(source,
+                     member_xml("function", "clamp", "clamp", (source, 4), (source, 4, 7), static="yes", inner=references_xml(("max", "DEMO_MAX"))),
+                     member_xml("function", "reset_def", "demo_internal_reset", (source, 9), (source, 9, 13), inner=handle_param() + reset_refs),
+                     member_xml("function", "open_def", "demo_open", (source, 15), (source, 15, 18), inner=handle_param() + open_refs),
+                     member_xml("function", "unused", "unused_helper", (source, 20), (source, 20, 23), static="yes")),
+            ("structdemo__handle.xml", compound_xml("struct", "structdemo__handle", "demo_handle", "<sectiondef>{}</sectiondef>".format(
+                member_xml("variable", "values", "values", (internal, 6), (internal, 6), inner="<type>int</type><argsstring>[DEMO_MAX]</argsstring>")),
+                (internal, 4), (internal, 5, 7))),
+        )
+        self.assertEqual(
+            {
+                row["name"]: (row["scope"], row["dependencyCount"], row["depth"], row["level"], row["userCount"],
+                              row["transitiveUserCount"], row["affectedFileCount"])
+                for row in self.by_id.values()
+            },
+            {
+                "unused_helper": ("file", 0, 0, 0, 0, 0, 0),
+                "clamp": ("file", 1, 1, 1, 1, 2, 1),
+                "demo_internal_reset": ("app", 2, 2, 2002, 1, 1, 1),
+                "DEMO_MAX": ("public", 0, 0, 3000, 2, 4, 2),
+                "demo_handle": ("public", 1, 1, 3001, 2, 2, 1),
+                "demo_open": ("public", 2, 3, 3003, 0, 0, 0),
+            },
+        )
+
+    def test_type_cycle_and_depth_beyond_cycle(self):
+        header, source = "include_internal/a.h", "libsrc/a.c"
+
+        def struct(name, line, *targets):
+            members = "".join(
+                member_xml("variable", "{}_{}".format(name, target), target, (header, line), (header, line),
+                           inner="<type>struct {} *</type>".format(ref_xml("struct" + target, target))) for target in targets)
+            return "struct{}.xml".format(name), compound_xml(
+                "struct", "struct" + name, name, "<sectiondef>{}</sectiondef>".format(members), (header, line), (header, line, line))
+
+        self.generate(
+            struct("leaf", 1), struct("a", 2, "b", "leaf"), struct("b", 3, "c"), struct("c", 4, "a", "c"),
+            file_xml(header),
+            file_xml(source, member_xml("function", "f", "f", (source, 1), (source, 1, 2),
+                                        inner="<param><type>{} *</type></param>".format(ref_xml("structa", "a")))),
+        )
+        for name in ("structa", "structb", "structc"):
+            self.assertEqual((self.by_id[name]["level"], self.by_id[name]["depth"], self.by_id[name]["cycleSize"]), (9003, 1, 3))
+        # 循環を使う要素の深さは、循環の組の深さに 1 を加えた値になる。
+        self.assertEqual((self.by_id["f"]["depth"], self.by_id["f"]["level"]), (2, 2002))
+        self.assertEqual(self.data["cycles"], [{"id": "cycle-1", "size": 3, "elements": ["structa", "structb", "structc"]}])
+        self.assertEqual(self.by_id["structleaf"]["transitiveUserCount"], 4)
+        self.assertEqual(self.by_id["structa"]["transitiveUserCount"], 3)
+        self.assertEqual(self.by_id["f"]["callClass"], "leaf-global")
+
+    # --- グループ ---
+
+    def test_groups(self):
+        header, source = "include/a.h", "libsrc/a.c"
+
+        def group(group_id, name, title, members="", children=(), types=()):
+            inner = "<title>{}</title>".format(title)
+            inner += "".join('<innerclass refid="{}">x</innerclass>'.format(target) for target in types)
+            inner += "".join('<innergroup refid="{}">x</innergroup>'.format(target) for target in children)
+            inner += "<sectiondef>{}</sectiondef>".format(members)
+            inner += "<briefdescription><para>{}の説明</para></briefdescription>".format(title)
+            return group_id + ".xml", compound_xml("group", group_id, name, inner)
+
+        self.generate(
+            group("group__TOP", "TOP", "最上位", children=["group__SUB", "group__EMPTY"]),
+            group("group__SUB", "SUB", "子", member_xml("function", "group__SUB_1f", "f", (header, 1), (source, 1, 2), (header, 1))
+                  + member_xml("define", "shared", "SHARED", (header, 2), (header, 2)), types=["structs"]),
+            group("group__EMPTY", "EMPTY", "空"),
+            group("group__OTHER", "OTHER", "別", member_xml("define", "shared", "SHARED", (header, 2), (header, 2))),
+            file_xml(header),
+            file_xml(source, member_xml("function", "f_def", "f", (source, 1), (source, 1, 2)),
+                     member_xml("function", "plain", "plain", (source, 5), (source, 5, 6), static="yes")),
+            ("structs.xml", compound_xml("struct", "structs", "s", "", (header, 5), (header, 5, 6))),
+        )
+        self.assertEqual(
+            {row["name"]: (row["groupId"], row["groupTitle"]) for row in self.by_id.values()},
+            {
+                "f": ("group__SUB", "子"),
+                "s": ("group__SUB", "子"),
+                "SHARED": ("group__OTHER", "別"),
+                "plain": ("", ""),
+            },
+        )
+        self.assertIn("Warning: element-in-multiple-groups: macro SHARED (include/a.h:2) belongs to OTHER, SUB. Using OTHER.", self.stderr)
+        groups = {row["id"]: row for row in self.data["groups"]}
+        self.assertEqual({key: row["parents"] for key, row in groups.items()},
+                         {"group__TOP": [], "group__SUB": ["group__TOP"], "group__EMPTY": ["group__TOP"], "group__OTHER": []})
+        self.assertEqual(groups["group__SUB"]["kinds"], {"function": 1, "type": 1})
+        self.assertEqual(groups["group__SUB"]["fileCount"], 2)
+        self.assertEqual(groups["group__TOP"]["elementCount"], 0)
+        self.assertEqual(groups["group__SUB"]["brief"], "子の説明")
+        with (self.output_dir / "dependency-groups.csv").open(encoding="utf-8", newline="") as f:
+            rows = {row["id"]: row for row in csv.DictReader(f)}
+        self.assertEqual((rows["group__SUB"]["parentId"], rows["group__SUB"]["parentTitle"]), ("group__TOP", "最上位"))
+        self.assertEqual(rows["group__SUB"]["kinds"], '{"function":1,"type":1}')
+
+    # --- 出力 ---
+
+    def test_csv_columns_and_obsolete_files(self):
+        source = "libsrc/a.c"
+        document = file_xml(
+            source,
+            member_xml("function", "f", "f", (source, 10), (source, 10, 12), inner=references_xml(("m", "M"), ("g", "g"))
+                       + "<briefdescription><para>要約, \"引用\"</para></briefdescription>"),
+            member_xml("function", "g", "g", (source, 20), (source, 20, 21), static="yes"),
+            member_xml("define", "m", "M", (source, 1), (source, 1)),
+        )
+        self.generate(document)
+        for name in ("dependency-functions.csv", "dependency-functions-utf8-bom.csv"):
+            (self.output_dir / name).write_text("old", encoding="utf-8")
+        xml_dir = self.output_dir.parent / "xml"
+        generate_dependency_report.generate_report(xml_dir, self.output_dir, "sample")
+        self.assertEqual([path.name for path in self.output_dir.glob("dependency-functions*")], [])
+
+        def read(name):
+            with (self.output_dir / name).open(encoding="utf-8", newline="") as f:
+                reader = csv.DictReader(f)
+                return reader.fieldnames, list(reader)
+
+        fields, rows = read("dependency-elements.csv")
+        self.assertEqual(
+            ",".join(fields),
+            "kind,typeKind,name,qualifiedName,otherNames,scope,level,depth,cycleId,cycleSize,isStatic,isMacroRelay,"
+            "area,file,line,declaredIn,groupId,groupTitle,dependencyCount,userCount,transitiveUserCount,"
+            "affectedFileCount,callClass,callKind,calleeCount,callerCount,crossFileCalleeCount,id,htmlUrl,"
+            "sourceUrl,gitUrl,brief",
+        )
+        # level、ファイル、名前の順に並べる。
+        self.assertEqual([row["name"] for row in rows], ["M", "g", "f"])
+        by_name = {row["name"]: row for row in rows}
+        self.assertEqual((by_name["g"]["isStatic"], by_name["f"]["isStatic"], by_name["M"]["isMacroRelay"]), ("true", "false", "false"))
+        self.assertEqual((by_name["f"]["calleeCount"], by_name["M"]["calleeCount"], by_name["M"]["callClass"]), ("1", "", ""))
+        self.assertEqual(by_name["f"]["brief"], '要約, "引用"')
+        fields, rows = read("dependency-edges.csv")
+        self.assertEqual(",".join(fields), "fromKind,fromName,fromFile,toKind,toName,toFile,relation,viaMacro,callKind,fromId,toId")
+        self.assertEqual([(row["fromName"], row["toName"], row["relation"], row["callKind"]) for row in rows],
+                         [("f", "g", "call", "same-file"), ("f", "M", "use", "")])
+        fields, _ = read("dependency-groups.csv")
+        self.assertEqual(",".join(fields), "name,title,parentId,parentTitle,elementCount,kinds,scopes,fileCount,id,htmlUrl,brief")
+        fields, rows = read("dependency-files.csv")
+        self.assertEqual(
+            ",".join(fields),
+            "path,area,elementCount,kinds,scopes,staticCount,dependencyCount,levels,callClasses,brief,htmlUrl,sourceUrl,gitUrl",
+        )
+        self.assertEqual(
+            (rows[0]["path"], rows[0]["elementCount"], rows[0]["kinds"], rows[0]["scopes"], rows[0]["staticCount"], rows[0]["dependencyCount"]),
+            (source, "3", '{"function":2,"macro":1}', '{"app":1,"file":2}', "1", "2"),
+        )
+
+    def test_output_does_not_depend_on_hash_seed(self):
+        """集合の順序に左右されず、同じ XML から同じデータを作る。"""
+        source = "libsrc/a.c"
+        names = ["f{:02d}".format(index) for index in range(12)]
+        documents = [file_xml(source, *[
+            member_xml("function", name, name, (source, 10 * index + 1), (source, 10 * index + 1, 10 * index + 5),
+                       inner=references_xml(*[(target, target) for target in names if target != name][:5]))
+            for index, name in enumerate(names)
+        ])]
+        self.generate(*documents)
+        xml_dir = self.output_dir.parent / "xml"
+        outputs = set()
+        for seed in ("0", "1", "2"):
+            out = self.output_dir.parent / ("out" + seed)
+            subprocess.run([sys.executable, str(SCRIPT_PATH), str(xml_dir), str(out), "sample"], check=True,
+                           capture_output=True, env={**os.environ, "PYTHONHASHSEED": seed})
+            data = json.loads((out / "dependency-data.json").read_text(encoding="utf-8"))
+            del data["meta"]
+            outputs.add(json.dumps(data))
+        self.assertEqual(len(outputs), 1)
 
 
 class IsDefinitionReferenceLineTest(unittest.TestCase):
