@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-25 08:45:41 JST
+最終更新日時: 2026-12-25 09:57:44 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261224-dependency-report-elements-overview.md`、`261224-dependency-report-elements-discussion.md`、`261224-dependency-report-elements-lightadr.md` (削除あり)
@@ -765,6 +765,7 @@ Table: 要素の形と色
 | 型 | 樽形 | `#ede9fe`、`#6d28d9` | `#2e1065`、`#c4b5fd` |
 | 型の別名 | 平行四辺形 | `#ede9fe`、`#6d28d9` | `#2e1065`、`#c4b5fd` |
 
+関数の大きさは、変更前と同じく呼び出しの分類で変えます。ほかの種類は、すべて同じ大きさにします。  
 循環に含まれる要素は、種類によらず、変更前の循環の関数と同じ赤系の色にします。  
 グループの箱は角の丸い四角形とし、色はライト モードで `#fef9c3` と `#a16207`、ダーク モードで `#422006` と `#eab308` とします。
 
