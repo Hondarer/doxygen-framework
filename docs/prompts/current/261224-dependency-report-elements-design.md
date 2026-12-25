@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-25 15:17:09 JST
+最終更新日時: 2026-12-25 17:21:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261224-dependency-report-elements-overview.md`、`261224-dependency-report-elements-discussion.md`、`261224-dependency-report-elements-lightadr.md` (削除あり)
@@ -1229,6 +1229,20 @@ Table: 依存関係レポートで変えるファイル
 | framework/doxyfw | `docs/dependency-report.md` | 仕様の正本 |
 | 親リポジトリ、app/cplat、app/porter | `app/<name>/docs/dependency/README.md` (calc、calc.net、cplat、override-sample、porter、service-sample) | 「各関数の依存関係」を「関数、マクロ、型などの依存関係」に変更 |
 
+## 確認中に見つかった問題の修正
+
+以前からある次の 5 つの問題も、あわせて直します。
+
+Table: 以前からある問題の修正
+
+| 問題 | リポジトリとファイル | 直した後の動作 |
+| --- | --- | --- |
+| 名前が `index` で始まるソースの要素が、レポートから抜ける | framework/doxyfw の `templates/generate-dependency-report.py`、`templates/normalize-function-references.py` | 読み飛ばす XML を、目次の `index.xml` と `indexpage.xml` だけにする。`index.c` などの要素と依存を、ほかのソースと同じく扱う |
+| 全体マップの要素が動いている間に、要素を押すか「レイアウト再実行」を押すと、配置が完了しない | framework/doxyfw の `templates/generate-dependency-report.py` | 動きを中断したときも配置を最後まで終えるか、やり直す。その後にほかのタブから戻っても、マップが表示される |
+| 使われていない JavaScript の関数がある | framework/doxyfw の `templates/generate-dependency-report.py` | `seedOverviewInitialPositions` と `overviewStateClasses` を削除する |
+| `"\\"` のように、引用符の直前がバックスラッシュのコード スパンが崩れ、`</tt>` がそのまま表示される | app/cplat の `prod/include/cplat/crt/path.h`、framework/doxyfw の `bin/check-doxygen-code-span-backslash.py` とテスト | 説明の書き方を直し、意味は変えない。崩れる書き方を検査で検出する。正しく表示される書き方は検出しない |
+| `DOT_GRAPH_MAX_NODES` が 200 と 50 の 2 回設定され、50 が有効になっている | app/porter の `prod/Doxyfile.part.public`、`prod/Doxyfile.part.internal` | 50 の設定と、その説明を削除し、200 を有効にする |
+
 ## 変えないこと
 
 - **ソースの条件**: `#if` の書き方と、`platform.h` の内容は変えない。
@@ -1329,7 +1343,19 @@ Table: 依存関係レポートの受入条件
 | 15 | cplat の分け方をグループにすると、要素のあるグループと、その親が箱になり、親子の線が XML の `innergroup` と一致する | cplat のデータと画面で確かめる |
 | 16 | calc.net で、class、enum、定数、メソッドの要素と依存を表示する | calc.net のレポートを開いて確かめる |
 | 17 | 速さの目標を満たす | `report_speed_probe.js` で測り、変更前の値と並べて記録する |
-| 18 | ライト モードとダーク モードの両方で、文字と地の色のコントラスト比が 4.5 以上、枠線と背景の比が 3 以上になる | 色の値から計算する |
+| 18 | ライト モードとダーク モードの両方で、文字と地の色のコントラスト比が 4.5 以上、枠線と背景の比が 3 以上になる。選択と関係がないために薄く表示した箱と線は対象外とする | 色の値から計算する |
+
+### 確認中に見つかった問題
+
+Table: 確認中に見つかった問題の受入条件
+
+| 番号 | 条件 | 確かめ方 |
+| --- | --- | --- |
+| 19 | struct-meta のレポートに、`index.c` の要素と依存が出る。ほかの 17 の生成単位では、要素と依存が変わらない | 変更の前後のデータを比べる |
+| 20 | 要素が動いている間に、要素を押した場合と「レイアウト再実行」を押した場合のどちらも、配置が完了し、ほかのタブから戻ってもマップが表示される | 画面を動かすテスト |
+| 21 | 使われていない関数がなく、画面のテストがすべて成功する | 生成した HTML の検索と、`bin_test` の実行 |
+| 22 | cplat の文書に、そのまま表示された `</tt>` がない。検査が、直す前の書き方を検出し、直した後の cplat と porter で問題を検出しない | 生成した HTML の検索と、検査コマンドの実行 |
+| 23 | porter で有効な `DOT_GRAPH_MAX_NODES` が 200 になり、文書の生成の警告が増えない | 設定の読み取りと、CI の警告のまとめ |
 
 ## 文書への反映
 

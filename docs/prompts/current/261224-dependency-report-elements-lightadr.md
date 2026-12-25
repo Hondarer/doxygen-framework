@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-25 15:17:09 JST
+最終更新日時: 2026-12-25 17:21:00 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261224-dependency-report-elements-overview.md`、`261224-dependency-report-elements-discussion.md` (削除あり)
@@ -22,6 +22,8 @@
 | [LADR-006](#ladr-006-影響しうる範囲と-level) | 影響しうる範囲と level | 2026-12-24 | [Q-016](261224-dependency-report-elements-discussion.md#q-016-level-と分類の対象)、[Q-018](261224-dependency-report-elements-discussion.md#q-018-影響しうる範囲の区分)、[Q-019](261224-dependency-report-elements-discussion.md#q-019-level-の規則の一本化)、[Q-020](261224-dependency-report-elements-discussion.md#q-020-影響しうる範囲の表示の方法)、[Q-021](261224-dependency-report-elements-discussion.md#q-021-実際の影響の数の表示)、[Q-022](261224-dependency-report-elements-discussion.md#q-022-依存の深さに数える依存)、[Q-025](261224-dependency-report-elements-discussion.md#q-025-main-の影響しうる範囲)、[Q-026](261224-dependency-report-elements-discussion.md#q-026-c-の要素の影響しうる範囲) |
 | [LADR-007](#ladr-007-os-を横断した文書の生成) | OS を横断した文書の生成 | 2026-12-25 | [Q-032](261224-dependency-report-elements-discussion.md#q-032-読み飛ばされるソースの扱い)、[Q-033](261224-dependency-report-elements-discussion.md#q-033-doxygen-の定義を-os-の条件に効かせる方法)、[Q-034](261224-dependency-report-elements-discussion.md#q-034-1-つのファイルの中の-os-ごとの分岐)、[Q-035](261224-dependency-report-elements-discussion.md#q-035-文書の生成の設定を変える案件) |
 | [LADR-008](#ladr-008-多くの要素の並べ方) | 多くの要素の並べ方 | 2026-12-25 | [Q-037](261224-dependency-report-elements-discussion.md#q-037-多くの要素を表示するときの並べ方)、[Q-038](261224-dependency-report-elements-discussion.md#q-038-多くの要素を選んだときの箱の重なり)、[Q-039](261224-dependency-report-elements-discussion.md#q-039-並べ直した箱の名前の見せ方)、[Q-040](261224-dependency-report-elements-discussion.md#q-040-並べ直したときのマップの拡大率) |
+| [LADR-009](#ladr-009-コントラスト比の基準の対象) | コントラスト比の基準の対象 | 2026-12-25 | [Q-041](261224-dependency-report-elements-discussion.md#q-041-薄く表示した箱とコントラスト比の基準) |
+| [LADR-010](#ladr-010-以前からある問題の修正の範囲) | 以前からある問題の修正の範囲 | 2026-12-25 | [Q-042](261224-dependency-report-elements-discussion.md#q-042-確認中に見つかった以前からの問題のうちこの案件で直すもの) |
 
 ## LADR-001 ファイルとグループの見せ方
 
@@ -287,3 +289,51 @@ OS ごとの条件で囲まれたソースを Doxygen が読み飛ばすため�
 | 2026-12-25 14:01 | [Q-038](261224-dependency-report-elements-discussion.md#q-038-多くの要素を選んだときの箱の重なり) | C | なし | 箱の並べ直しと、元の位置へ戻す動作を追加 |
 | 2026-12-25 15:17 | [Q-039](261224-dependency-report-elements-discussion.md#q-039-並べ直した箱の名前の見せ方) | A | なし | 箱の名前の見せ方を追加 |
 | 2026-12-25 15:17 | [Q-040](261224-dependency-report-elements-discussion.md#q-040-並べ直したときのマップの拡大率) | A | なし | 拡大率と表示位置を変えないことを追加 |
+
+## LADR-009 コントラスト比の基準の対象
+
+決定者: Tetsuo Honda  
+最終更新日: 2026-12-25
+
+### 背景と課題
+
+受入条件 18 のコントラスト比の基準を、薄く表示した箱と線にも当てはめるかどうかが決まっていませんでした。
+
+### 得られた事実
+
+- 選択と関係がないために薄くした箱の名前の比は約 2、枠線の比は 1.2 から 1.4、箱の間の線と件数の比は 1.0 から 1.1 です。以前からの表示です。 ([Q-041](261224-dependency-report-elements-discussion.md#q-041-薄く表示した箱とコントラスト比の基準) の Context)
+
+### 決定
+
+- 選択と関係がないために薄く表示した箱と線は、基準の対象から外し、いまの薄さのままとします。
+
+### 経緯
+
+| 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
+| --- | --- | --- | --- | --- |
+| 2026-12-25 17:21 | [Q-041](261224-dependency-report-elements-discussion.md#q-041-薄く表示した箱とコントラスト比の基準) | A | なし | 新規に決定 |
+
+## LADR-010 以前からある問題の修正の範囲
+
+決定者: Tetsuo Honda  
+最終更新日: 2026-12-25
+
+### 背景と課題
+
+受入条件の確認中に、この案件の変更とは関係のない、以前からある問題が 5 つ見つかりました。
+
+### 得られた事実
+
+- 名前が `index` で始まるソースの要素がレポートから抜けます。struct-meta で、14 個の要素と 50 件の依存が抜けています。 ([Q-042](261224-dependency-report-elements-discussion.md#q-042-確認中に見つかった以前からの問題のうちこの案件で直すもの) の Context)
+- 全体マップの要素が動いている間に操作すると、配置が完了せず、ほかのタブから戻るとマップが空白のままになります。 ([Q-042](261224-dependency-report-elements-discussion.md#q-042-確認中に見つかった以前からの問題のうちこの案件で直すもの) の Context)
+- 使われていない関数が 2 つ、cplat の説明の表記の崩れが文書の 5 ページ、porter の `DOT_GRAPH_MAX_NODES` の重複した設定があります。 ([Q-042](261224-dependency-report-elements-discussion.md#q-042-確認中に見つかった以前からの問題のうちこの案件で直すもの) の Context)
+
+### 決定
+
+- 5 つとも、この案件で直します。
+
+### 経緯
+
+| 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
+| --- | --- | --- | --- | --- |
+| 2026-12-25 17:21 | [Q-042](261224-dependency-report-elements-discussion.md#q-042-確認中に見つかった以前からの問題のうちこの案件で直すもの) | A、B、C、D、E | なし | 新規に決定 |
