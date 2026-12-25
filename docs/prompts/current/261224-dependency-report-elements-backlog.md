@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 残課題一覧 (backlog)
-最終更新日時: 2026-12-25 20:19:24 JST
+最終更新日時: 2026-12-26 00:14:40 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261224-dependency-report-elements-overview.md`、`261224-dependency-report-elements-design.md`、`261224-dependency-report-elements-discussion.md`、`261224-dependency-report-elements-lightadr.md` (削除あり)
@@ -41,7 +41,7 @@
 ### 影響範囲とリスク
 
 - **影響対象**: `.github/workflows/ci.yml` の文書の発行、全 app の Doxygen の設定、公開している文書
-- **放置した場合のリスク**: 文書がさらに増えると、公開が時間切れで失敗します。公式には、1 GB を超えたサイトの公開は保証されていません。
+- **放置した場合のリスク**: 文書がさらに増えると、公開が時間切れで失敗します。公式には、1 GB を超えたサイトの公開は保証されていません。 porter の図の上限を 200 にしたことで、さらに増えます。
 
 ### 推奨される対応策
 

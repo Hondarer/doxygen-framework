@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-25 17:21:00 JST
+最終更新日時: 2026-12-26 00:14:40 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261224-dependency-report-elements-overview.md`、`261224-dependency-report-elements-discussion.md` (削除あり)
@@ -23,7 +23,7 @@
 | [LADR-007](#ladr-007-os-を横断した文書の生成) | OS を横断した文書の生成 | 2026-12-25 | [Q-032](261224-dependency-report-elements-discussion.md#q-032-読み飛ばされるソースの扱い)、[Q-033](261224-dependency-report-elements-discussion.md#q-033-doxygen-の定義を-os-の条件に効かせる方法)、[Q-034](261224-dependency-report-elements-discussion.md#q-034-1-つのファイルの中の-os-ごとの分岐)、[Q-035](261224-dependency-report-elements-discussion.md#q-035-文書の生成の設定を変える案件) |
 | [LADR-008](#ladr-008-多くの要素の並べ方) | 多くの要素の並べ方 | 2026-12-25 | [Q-037](261224-dependency-report-elements-discussion.md#q-037-多くの要素を表示するときの並べ方)、[Q-038](261224-dependency-report-elements-discussion.md#q-038-多くの要素を選んだときの箱の重なり)、[Q-039](261224-dependency-report-elements-discussion.md#q-039-並べ直した箱の名前の見せ方)、[Q-040](261224-dependency-report-elements-discussion.md#q-040-並べ直したときのマップの拡大率) |
 | [LADR-009](#ladr-009-コントラスト比の基準の対象) | コントラスト比の基準の対象 | 2026-12-25 | [Q-041](261224-dependency-report-elements-discussion.md#q-041-薄く表示した箱とコントラスト比の基準) |
-| [LADR-010](#ladr-010-以前からある問題の修正の範囲) | 以前からある問題の修正の範囲 | 2026-12-25 | [Q-042](261224-dependency-report-elements-discussion.md#q-042-確認中に見つかった以前からの問題のうちこの案件で直すもの) |
+| [LADR-010](#ladr-010-以前からある問題の修正の範囲) | 以前からある問題の修正の範囲 | 2026-12-26 | [Q-042](261224-dependency-report-elements-discussion.md#q-042-確認中に見つかった以前からの問題のうちこの案件で直すもの)、[Q-043](261224-dependency-report-elements-discussion.md#q-043-porter-の図に載せる要素の上限) |
 
 ## LADR-001 ファイルとグループの見せ方
 
@@ -316,7 +316,7 @@ OS ごとの条件で囲まれたソースを Doxygen が読み飛ばすため�
 ## LADR-010 以前からある問題の修正の範囲
 
 決定者: Tetsuo Honda  
-最終更新日: 2026-12-25
+最終更新日: 2026-12-26
 
 ### 背景と課題
 
@@ -331,9 +331,11 @@ OS ごとの条件で囲まれたソースを Doxygen が読み飛ばすため�
 ### 決定
 
 - 5 つとも、この案件で直します。
+- porter の図に載せる要素の上限は、200 とします。文書の大きさと生成の時間が増えることを受け入れます。
 
 ### 経緯
 
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
 | 2026-12-25 17:21 | [Q-042](261224-dependency-report-elements-discussion.md#q-042-確認中に見つかった以前からの問題のうちこの案件で直すもの) | A、B、C、D、E | なし | 新規に決定 |
+| 2026-12-26 00:14 | [Q-043](261224-dependency-report-elements-discussion.md#q-043-porter-の図に載せる要素の上限) | A | なし | 200 にすることを、影響を確かめたうえで決定 |
