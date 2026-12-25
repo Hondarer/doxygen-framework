@@ -2562,6 +2562,18 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       --dep-graph-source-border: #9333ea;
       --dep-graph-muted-source-bg: #fbf5ff;
       --dep-graph-muted-source-border: #eadcff;
+      --dep-graph-group-bg: #fef9c3;
+      --dep-graph-group-border: #a16207;
+      --dep-graph-muted-group-bg: #fffce1;
+      --dep-graph-muted-group-border: #e8d8c1;
+      --dep-graph-macro-bg: #ccfbf1;
+      --dep-graph-macro-border: #0f766e;
+      --dep-graph-value-bg: #e2e8f0;
+      --dep-graph-value-border: #475569;
+      --dep-graph-enum-bg: #fce7f3;
+      --dep-graph-enum-border: #be185d;
+      --dep-graph-type-bg: #ede9fe;
+      --dep-graph-type-border: #6d28d9;
     }}
     :root[data-theme="dark"] {{
       color-scheme: dark;
@@ -2626,6 +2638,18 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       --dep-graph-source-border: #c586c0;
       --dep-graph-muted-source-bg: #211f22;
       --dep-graph-muted-source-border: #2e282e;
+      --dep-graph-group-bg: #422006;
+      --dep-graph-group-border: #eab308;
+      --dep-graph-muted-group-bg: #221e1c;
+      --dep-graph-muted-group-border: #322d1c;
+      --dep-graph-macro-bg: #134e4a;
+      --dep-graph-macro-border: #5eead4;
+      --dep-graph-value-bg: #334155;
+      --dep-graph-value-border: #94a3b8;
+      --dep-graph-enum-bg: #500724;
+      --dep-graph-enum-border: #f9a8d4;
+      --dep-graph-type-bg: #2e1065;
+      --dep-graph-type-border: #c4b5fd;
     }}
     body {{
       margin: 0;
@@ -2707,14 +2731,63 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     .dep-metric strong {{
       font-size: 1.35rem;
     }}
+    .dep-view-filters {{
+      display: grid;
+      gap: 6px;
+      margin-bottom: 12px;
+    }}
+    .dep-toggle-row {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }}
+    .dep-toggle-label {{
+      color: var(--dep-muted);
+      font-size: 0.9rem;
+    }}
+    .dep-toggle {{
+      min-height: 30px;
+      border: 1px solid var(--dep-input-border);
+      border-radius: 4px;
+      padding: 3px 10px;
+      background: var(--dep-input-bg);
+      color: var(--dep-input-text);
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.9rem;
+    }}
+    .dep-toggle-count {{
+      margin-left: 4px;
+      font-variant-numeric: tabular-nums;
+    }}
+    .dep-toggle:hover:not(:disabled) {{
+      border-color: var(--dep-input-focus);
+      color: var(--dep-input-focus);
+    }}
+    .dep-toggle[aria-pressed="true"],
+    .dep-graph-toolbar button.dep-toggle[aria-pressed="true"] {{
+      border-color: var(--dep-accent);
+      background: color-mix(in srgb, var(--dep-accent) 18%, var(--dep-input-bg));
+      box-shadow: inset 0 -2px 0 var(--dep-accent);
+      font-weight: 600;
+    }}
+    .dep-toggle:disabled,
+    .dep-graph-toolbar button.dep-toggle:disabled {{
+      cursor: default;
+      opacity: 0.5;
+    }}
     .dep-controls {{
       display: grid;
-      grid-template-columns: minmax(220px, 1fr) repeat(6, minmax(110px, 170px)) auto;
+      grid-template-columns: minmax(220px, 1fr) repeat(5, minmax(110px, 190px)) auto;
       gap: 8px;
       margin-bottom: 12px;
     }}
     .dep-file-controls {{
-      grid-template-columns: minmax(220px, 1fr) repeat(5, minmax(110px, 170px)) auto;
+      grid-template-columns: minmax(220px, 1fr) repeat(4, minmax(110px, 190px)) auto;
+    }}
+    .dep-group-controls {{
+      grid-template-columns: minmax(220px, 1fr) auto;
     }}
     .dep-downloads {{
       display: flex;
@@ -2959,6 +3032,10 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       font-size: 0.74rem;
       line-height: 1.2;
     }}
+    /* 数千行の表では、行の中の inline-block が配置の時間の 3 分の 1 を占めるため、inline にする。 */
+    td .badge {{
+      display: inline;
+    }}
     .badge.leaf-static,
     .badge.include-static-leaf,
     .badge.include-internal-static-leaf,
@@ -3092,7 +3169,17 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       color: var(--dep-muted);
       overflow-wrap: anywhere;
     }}
+    .dep-hidden-count {{
+      margin: 6px 0 0;
+      color: var(--dep-muted);
+      font-size: 0.9rem;
+    }}
     .dep-empty {{
+      color: var(--dep-muted);
+    }}
+    .dep-table-empty td {{
+      padding: 14px;
+      cursor: default;
       color: var(--dep-muted);
     }}
     .dep-tabs {{
@@ -3134,11 +3221,19 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       position: relative;
       min-width: 0;
     }}
-    .dep-graph-toolbar {{
+    /* ボタンの列と案内を左上に重ねる。ボタンの列の外側では、クリックをマップへ通す。 */
+    .dep-graph-overlay {{
       position: absolute;
       top: 10px;
       left: 10px;
       z-index: 40;
+      display: grid;
+      gap: 8px;
+      justify-items: start;
+      pointer-events: none;
+    }}
+    .dep-graph-toolbar {{
+      pointer-events: auto;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -3166,6 +3261,117 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       background: color-mix(in srgb, var(--dep-accent) 12%, var(--dep-bg));
       border-color: var(--dep-input-focus);
       color: var(--dep-input-focus);
+    }}
+    .dep-box-mode {{
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      border: 1px solid var(--dep-input-border);
+      border-radius: 4px;
+      padding: 0 0 0 8px;
+      background: var(--dep-input-bg);
+      color: var(--dep-input-text);
+      font-size: 0.9rem;
+    }}
+    .dep-graph-toolbar .dep-box-mode button {{
+      border-width: 0 0 0 1px;
+      border-radius: 0;
+    }}
+    .dep-graph-notices {{
+      display: grid;
+      gap: 6px;
+      justify-items: start;
+    }}
+    .dep-graph-notices p {{
+      margin: 0;
+      border: 1px solid color-mix(in srgb, var(--dep-warning) 45%, var(--dep-border));
+      border-radius: 4px;
+      padding: 4px 10px;
+      background: var(--dep-filter-warning-bg);
+      color: var(--dep-filter-warning-text);
+      font-size: 0.85rem;
+    }}
+    .dep-graph-notices p[hidden] {{
+      display: none;
+    }}
+    .dep-legend {{
+      position: fixed;
+      z-index: 900;
+      width: 330px;
+      max-width: calc(100vw - 16px);
+      max-height: min(640px, calc(100vh - 16px));
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      border: 1px solid var(--dep-border);
+      border-radius: 6px;
+      background: var(--dep-graph-bg);
+      color: var(--dep-text);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.24);
+      font-size: 0.85rem;
+    }}
+    .dep-legend[hidden] {{
+      display: none;
+    }}
+    .dep-legend-header {{
+      flex: 0 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 8px 6px 12px;
+      border-bottom: 1px solid var(--dep-border);
+      background: var(--dep-bg);
+      border-radius: 6px 6px 0 0;
+      cursor: move;
+      touch-action: none;
+      user-select: none;
+      font-weight: 600;
+    }}
+    .dep-legend.collapsed .dep-legend-header {{
+      border-bottom: 0;
+      border-radius: 6px;
+    }}
+    .dep-legend-header button {{
+      border: 1px solid var(--dep-input-border);
+      border-radius: 4px;
+      padding: 2px 8px;
+      background: var(--dep-input-bg);
+      color: var(--dep-input-text);
+      cursor: pointer;
+      font: inherit;
+      font-size: 0.8rem;
+      font-weight: 400;
+    }}
+    .dep-legend-body {{
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+      padding: 4px 12px 12px;
+      scrollbar-color: var(--dep-table-scrollbar-thumb) var(--dep-input-bg);
+    }}
+    .dep-legend.collapsed .dep-legend-body {{
+      display: none;
+    }}
+    .dep-legend-body h3 {{
+      margin: 10px 0 4px;
+      color: var(--dep-muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }}
+    .dep-legend-body ul {{
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }}
+    .dep-legend-body li {{
+      display: grid;
+      grid-template-columns: 64px minmax(0, 1fr);
+      align-items: center;
+      gap: 8px;
+      min-height: 28px;
+    }}
+    .dep-legend-body svg {{
+      display: block;
     }}
     .dep-graph {{
       position: relative;
@@ -3241,11 +3447,11 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       color: var(--dep-muted);
       margin: 0 0 8px;
     }}
-    .dep-graph-detail ul {{
+    .dep-detail ul {{
       margin: 6px 0 0;
       padding-left: 18px;
     }}
-    .dep-graph-detail li {{
+    .dep-detail li {{
       margin: 2px 0;
       overflow-wrap: anywhere;
     }}
@@ -3312,6 +3518,9 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
         overflow: hidden;
       }}
       .dep-summary {{
+        flex: 0 0 auto;
+      }}
+      .dep-view-filters {{
         flex: 0 0 auto;
       }}
       .dep-tabs {{
@@ -3413,17 +3622,31 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       <section class="dep-downloads" role="group" aria-label="ダウンロード">
         <a class="dep-download" href="dependency-data.json" download data-download-name="dependency-data.json" data-download-kind="json" title="JSON 形式の全データをダウンロード">JSON</a>
         <div class="dep-download-menu">
-          <button type="button" class="dep-download-menu-button" aria-expanded="false" title="関数一覧の CSV をダウンロード">関数 CSV</button>
+          <button type="button" class="dep-download-menu-button" aria-expanded="false" title="要素の一覧の CSV をダウンロード">要素 CSV</button>
           <div class="dep-download-menu-items" hidden>
-            <a class="dep-download" href="dependency-functions-utf8-bom.csv" download data-download-name="dependency-functions-utf8-bom.csv" data-download-kind="functions-csv" data-download-bom="true" title="関数一覧の CSV を UTF-8 BOM ありでダウンロード">BOMあり UTF-8</a>
-            <a class="dep-download" href="dependency-functions.csv" download data-download-name="dependency-functions.csv" data-download-kind="functions-csv" title="関数一覧の CSV を UTF-8 BOM なしでダウンロード">BOMなし UTF-8</a>
+            <a class="dep-download" href="dependency-elements-utf8-bom.csv" download data-download-name="dependency-elements-utf8-bom.csv" data-download-kind="elements-csv" data-download-bom="true" title="要素の一覧の CSV を UTF-8 BOM ありでダウンロード">BOMあり UTF-8</a>
+            <a class="dep-download" href="dependency-elements.csv" download data-download-name="dependency-elements.csv" data-download-kind="elements-csv" title="要素の一覧の CSV を UTF-8 BOM なしでダウンロード">BOMなし UTF-8</a>
           </div>
         </div>
         <div class="dep-download-menu">
-          <button type="button" class="dep-download-menu-button" aria-expanded="false" title="ファイル一覧の CSV をダウンロード">ファイル CSV</button>
+          <button type="button" class="dep-download-menu-button" aria-expanded="false" title="依存の一覧の CSV をダウンロード">依存 CSV</button>
           <div class="dep-download-menu-items" hidden>
-            <a class="dep-download" href="dependency-files-utf8-bom.csv" download data-download-name="dependency-files-utf8-bom.csv" data-download-kind="files-csv" data-download-bom="true" title="ファイル一覧の CSV を UTF-8 BOM ありでダウンロード">BOMあり UTF-8</a>
-            <a class="dep-download" href="dependency-files.csv" download data-download-name="dependency-files.csv" data-download-kind="files-csv" title="ファイル一覧の CSV を UTF-8 BOM なしでダウンロード">BOMなし UTF-8</a>
+            <a class="dep-download" href="dependency-edges-utf8-bom.csv" download data-download-name="dependency-edges-utf8-bom.csv" data-download-kind="edges-csv" data-download-bom="true" title="依存の一覧の CSV を UTF-8 BOM ありでダウンロード">BOMあり UTF-8</a>
+            <a class="dep-download" href="dependency-edges.csv" download data-download-name="dependency-edges.csv" data-download-kind="edges-csv" title="依存の一覧の CSV を UTF-8 BOM なしでダウンロード">BOMなし UTF-8</a>
+          </div>
+        </div>
+        <div class="dep-download-menu">
+          <button type="button" class="dep-download-menu-button" aria-expanded="false" title="グループの一覧の CSV をダウンロード">グループ CSV</button>
+          <div class="dep-download-menu-items" hidden>
+            <a class="dep-download" href="dependency-groups-utf8-bom.csv" download data-download-name="dependency-groups-utf8-bom.csv" data-download-kind="groups-csv" data-download-bom="true" title="グループの一覧の CSV を UTF-8 BOM ありでダウンロード">BOMあり UTF-8</a>
+            <a class="dep-download" href="dependency-groups.csv" download data-download-name="dependency-groups.csv" data-download-kind="groups-csv" title="グループの一覧の CSV を UTF-8 BOM なしでダウンロード">BOMなし UTF-8</a>
+          </div>
+        </div>
+        <div class="dep-download-menu">
+          <button type="button" class="dep-download-menu-button" aria-expanded="false" title="ファイルの一覧の CSV をダウンロード">ファイル CSV</button>
+          <div class="dep-download-menu-items" hidden>
+            <a class="dep-download" href="dependency-files-utf8-bom.csv" download data-download-name="dependency-files-utf8-bom.csv" data-download-kind="files-csv" data-download-bom="true" title="ファイルの一覧の CSV を UTF-8 BOM ありでダウンロード">BOMあり UTF-8</a>
+            <a class="dep-download" href="dependency-files.csv" download data-download-name="dependency-files.csv" data-download-kind="files-csv" title="ファイルの一覧の CSV を UTF-8 BOM なしでダウンロード">BOMなし UTF-8</a>
           </div>
         </div>
         <div class="dep-download-menu" id="pageSettingsMenu">
@@ -3445,17 +3668,21 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     </div>
   </div>
   <section class="dep-summary" id="summary"></section>
+  <section class="dep-view-filters" aria-label="表示する要素">
+    <div class="dep-toggle-row" id="kindButtons" role="group" aria-label="種類"><span class="dep-toggle-label">種類:</span></div>
+    <div class="dep-toggle-row" id="scopeButtons" role="group" aria-label="範囲"><span class="dep-toggle-label">範囲:</span></div>
+  </section>
   <nav class="dep-tabs" aria-label="表示切り替え">
-    <button type="button" class="dep-tab active" data-tab-target="functionListPanel">関数一覧</button>
+    <button type="button" class="dep-tab active" data-tab-target="elementListPanel">要素一覧</button>
     <button type="button" class="dep-tab" data-tab-target="fileListPanel">ファイル一覧</button>
+    <button type="button" class="dep-tab" data-tab-target="groupListPanel">グループ一覧</button>
     <button type="button" class="dep-tab" data-tab-target="overviewPanel">全体マップ</button>
   </nav>
-  <section class="dep-panel active" id="functionListPanel">
+  <section class="dep-panel active" id="elementListPanel">
     <section class="dep-controls" aria-label="フィルター">
-      <input id="search" type="search" placeholder="関数名またはファイル名で検索">
+      <input id="search" type="search" placeholder="名前またはファイル名で検索">
       <select id="levelFilter"><option value="">level すべて</option></select>
-      <select id="classFilter"><option value="">分類すべて</option></select>
-      <select id="exportFilter"><option value="">export すべて</option><option value="yes">export yes</option><option value="no">export no</option></select>
+      <select id="classFilter"><option value="">呼び出しの分類すべて</option></select>
       <select id="staticFilter"><option value="">static すべて</option><option value="yes">static yes</option><option value="no">static no</option></select>
       <select id="areaFilter"><option value="">領域すべて</option></select>
       <select id="fileFilter"><option value="">ファイルすべて</option></select>
@@ -3464,32 +3691,34 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     <div class="dep-layout">
     <div class="dep-table-panel">
       <div class="dep-filter-notice" id="filterNotice">
-        <span>現在のフィルターでは選択行は非表示です。</span>
-        <button type="button" id="clearHiddenFunctionFilters" class="dep-filter-clear">クリア</button>
+        <span>現在の表示条件では、選択中の行は非表示です。</span>
+        <button type="button" id="clearHiddenElementFilters" class="dep-filter-clear">クリア</button>
       </div>
       <div class="dep-table-wrap">
         <table>
           <thead>
             <tr>
-              <th class="dep-num"><button type="button" class="dep-sort-button" data-sort-key="level">level <span class="dep-sort-mark"></span></button></th>
-              <th><button type="button" class="dep-sort-button" data-sort-key="class">分類 <span class="dep-sort-mark"></span></button></th>
-              <th><button type="button" class="dep-sort-button" data-sort-key="export">export <span class="dep-sort-mark"></span></button></th>
-              <th><button type="button" class="dep-sort-button" data-sort-key="static">static <span class="dep-sort-mark"></span></button></th>
-              <th><button type="button" class="dep-sort-button" data-sort-key="area">領域 <span class="dep-sort-mark"></span></button></th>
-              <th><button type="button" class="dep-sort-button" data-sort-key="name">関数 <span class="dep-sort-mark"></span></button></th>
+              <th class="dep-num" title="確認する順番の目安。範囲が狭く、使っている要素の少ないものほど小さくなります。"><button type="button" class="dep-sort-button" data-sort-key="level">level <span class="dep-sort-mark"></span></button></th>
+              <th><button type="button" class="dep-sort-button" data-sort-key="kind">種類 <span class="dep-sort-mark"></span></button></th>
+              <th title="要素を変えたときに影響しうる範囲"><button type="button" class="dep-sort-button" data-sort-key="scope">範囲 <span class="dep-sort-mark"></span></button></th>
+              <th><button type="button" class="dep-sort-button" data-sort-key="name">名前 <span class="dep-sort-mark"></span></button></th>
               <th><button type="button" class="dep-sort-button" data-sort-key="file">ファイル <span class="dep-sort-mark"></span></button></th>
-              <th class="dep-num"><button type="button" class="dep-sort-button" data-sort-key="calleeCount">呼び出し先 <span class="dep-sort-mark"></span></button></th>
-              <th class="dep-num"><button type="button" class="dep-sort-button" data-sort-key="callerCount">呼び出し元 <span class="dep-sort-mark"></span></button></th>
-              <th class="dep-num"><button type="button" class="dep-sort-button" data-sort-key="crossFileCount">他ファイル <span class="dep-sort-mark"></span></button></th>
+              <th title="定義のファイルの置き場所"><button type="button" class="dep-sort-button" data-sort-key="area">領域 <span class="dep-sort-mark"></span></button></th>
+              <th><button type="button" class="dep-sort-button" data-sort-key="static">static <span class="dep-sort-mark"></span></button></th>
+              <th title="関数だけに表示します。"><button type="button" class="dep-sort-button" data-sort-key="class">呼び出しの分類 <span class="dep-sort-mark"></span></button></th>
+              <th class="dep-num" title="直接使っている要素の数"><button type="button" class="dep-sort-button" data-sort-key="dependencyCount">使用先 <span class="dep-sort-mark"></span></button></th>
+              <th class="dep-num" title="直接使われている要素の数。ほかの app からの使用は含みません。"><button type="button" class="dep-sort-button" data-sort-key="userCount">使用元 <span class="dep-sort-mark"></span></button></th>
+              <th class="dep-num" title="間接を含む使用元の数。ほかの app からの使用は含みません。"><button type="button" class="dep-sort-button" data-sort-key="transitiveUserCount">間接使用元 <span class="dep-sort-mark"></span></button></th>
+              <th class="dep-num" title="間接を含む使用元があるファイルの数。ほかの app からの使用は含みません。"><button type="button" class="dep-sort-button" data-sort-key="affectedFileCount">影響ファイル <span class="dep-sort-mark"></span></button></th>
             </tr>
           </thead>
-          <tbody id="functionRows"></tbody>
+          <tbody id="elementRows"></tbody>
         </table>
       </div>
     </div>
     <aside class="dep-detail">
       <div class="dep-detail-body" id="detail">
-        <p class="dep-empty">関数を選択してください。</p>
+        <p class="dep-empty">要素を選択してください。</p>
       </div>
       <div class="dep-detail-footer">
         <button type="button" class="dep-detail-copy" data-copy-source="detail" disabled>コピー</button>
@@ -3501,8 +3730,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     <section class="dep-controls dep-file-controls" aria-label="ファイル フィルター">
       <input id="fileSearch" type="search" placeholder="ファイル名または分類で検索">
       <select id="fileLevelFilter"><option value="">level すべて</option></select>
-      <select id="fileClassFilter"><option value="">分類すべて</option></select>
-      <select id="fileExportFilter"><option value="">export すべて</option><option value="yes">export yes</option><option value="no">export no</option></select>
+      <select id="fileClassFilter"><option value="">呼び出しの分類すべて</option></select>
       <select id="fileStaticFilter"><option value="">static すべて</option><option value="yes">static yes</option><option value="no">static no</option></select>
       <select id="fileAreaFilter"><option value="">領域すべて</option></select>
       <button type="button" id="clearFileFilters" class="dep-filter-clear">クリア</button>
@@ -3510,22 +3738,21 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     <div class="dep-layout">
     <div class="dep-table-panel">
       <div class="dep-filter-notice" id="fileFilterNotice">
-        <span>現在のフィルターでは選択行は非表示です。</span>
+        <span>現在の表示条件では、選択中の行は非表示です。</span>
         <button type="button" id="clearHiddenFileFilters" class="dep-filter-clear">クリア</button>
       </div>
       <div class="dep-table-wrap">
         <table>
           <thead>
             <tr>
-              <th><button type="button" class="dep-sort-button" data-file-sort-key="area">領域 <span class="dep-sort-mark"></span></button></th>
+              <th title="ファイルの置き場所"><button type="button" class="dep-sort-button" data-file-sort-key="area">領域 <span class="dep-sort-mark"></span></button></th>
               <th><button type="button" class="dep-sort-button" data-file-sort-key="path">ファイル <span class="dep-sort-mark"></span></button></th>
-              <th class="dep-num"><button type="button" class="dep-sort-button" data-file-sort-key="functionCount">関数 <span class="dep-sort-mark"></span></button></th>
-              <th class="dep-num"><button type="button" class="dep-sort-button" data-file-sort-key="exportCount">export <span class="dep-sort-mark"></span></button></th>
+              <th title="表示中の要素の数"><button type="button" class="dep-sort-button" data-file-sort-key="elementCount">要素 <span class="dep-sort-mark"></span></button></th>
+              <th class="dep-num" title="公開の要素の数"><button type="button" class="dep-sort-button" data-file-sort-key="publicCount">公開 <span class="dep-sort-mark"></span></button></th>
               <th class="dep-num"><button type="button" class="dep-sort-button" data-file-sort-key="staticCount">static <span class="dep-sort-mark"></span></button></th>
-              <th class="dep-num"><button type="button" class="dep-sort-button" data-file-sort-key="edgeCount">呼び出し <span class="dep-sort-mark"></span></button></th>
-              <th><button type="button" class="dep-sort-button" data-file-sort-key="level">level <span class="dep-sort-mark"></span></button></th>
-              <th><button type="button" class="dep-sort-button" data-file-sort-key="class">分類 <span class="dep-sort-mark"></span></button></th>
-              <th><button type="button" class="dep-sort-button" data-file-sort-key="areas">領域内訳 <span class="dep-sort-mark"></span></button></th>
+              <th class="dep-num" title="ファイル内の要素からの依存の数の合計"><button type="button" class="dep-sort-button" data-file-sort-key="dependencyCount">使用先 <span class="dep-sort-mark"></span></button></th>
+              <th title="要素の level の最小と最大"><button type="button" class="dep-sort-button" data-file-sort-key="level">level <span class="dep-sort-mark"></span></button></th>
+              <th><button type="button" class="dep-sort-button" data-file-sort-key="class">呼び出しの分類 <span class="dep-sort-mark"></span></button></th>
             </tr>
           </thead>
           <tbody id="fileRows"></tbody>
@@ -3542,31 +3769,78 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     </aside>
   </div>
   </section>
+  <section class="dep-panel" id="groupListPanel">
+    <section class="dep-controls dep-group-controls" aria-label="グループ フィルター">
+      <input id="groupSearch" type="search" placeholder="題名またはグループ名で検索">
+      <button type="button" id="clearGroupFilters" class="dep-filter-clear">クリア</button>
+    </section>
+    <div class="dep-layout">
+    <div class="dep-table-panel">
+      <div class="dep-filter-notice" id="groupFilterNotice">
+        <span>現在の表示条件では、選択中の行は非表示です。</span>
+        <button type="button" id="clearHiddenGroupFilters" class="dep-filter-clear">クリア</button>
+      </div>
+      <div class="dep-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><button type="button" class="dep-sort-button" data-group-sort-key="title">グループ <span class="dep-sort-mark"></span></button></th>
+              <th><button type="button" class="dep-sort-button" data-group-sort-key="parent">親のグループ <span class="dep-sort-mark"></span></button></th>
+              <th title="表示中の要素の数。子のグループの要素は含みません。"><button type="button" class="dep-sort-button" data-group-sort-key="elementCount">要素 <span class="dep-sort-mark"></span></button></th>
+              <th class="dep-num" title="表示中の要素の定義があるファイルの数"><button type="button" class="dep-sort-button" data-group-sort-key="fileCount">ファイル <span class="dep-sort-mark"></span></button></th>
+              <th title="範囲ごとの要素の数"><button type="button" class="dep-sort-button" data-group-sort-key="scopes">範囲 <span class="dep-sort-mark"></span></button></th>
+            </tr>
+          </thead>
+          <tbody id="groupRows"></tbody>
+        </table>
+      </div>
+    </div>
+    <aside class="dep-detail">
+      <div class="dep-detail-body" id="groupDetail">
+        <p class="dep-empty">グループを選択してください。</p>
+      </div>
+      <div class="dep-detail-footer">
+        <button type="button" class="dep-detail-copy" data-copy-source="groupDetail" disabled>コピー</button>
+      </div>
+    </aside>
+  </div>
+  </section>
   <section class="dep-panel" id="overviewPanel">
     <div class="dep-graph-layout">
       <div class="dep-graph-shell">
-        <div class="dep-graph-toolbar">
-          <button type="button" id="overviewFit">表示範囲にフィット</button>
-          <button type="button" id="overviewRelayout">レイアウト再実行</button>
-          <button type="button" id="overviewReset">初期化</button>
+        <div class="dep-graph-overlay">
+          <div class="dep-graph-toolbar">
+            <button type="button" id="overviewFit">表示範囲にフィット</button>
+            <button type="button" id="overviewRelayout">レイアウト再実行</button>
+            <button type="button" id="overviewReset">初期化</button>
+            <span class="dep-box-mode" role="group" aria-label="分け方">分け方:
+              <button type="button" class="dep-toggle" data-box-mode="file" aria-pressed="true">ファイル</button>
+              <button type="button" class="dep-toggle" data-box-mode="group" aria-pressed="false">グループ</button>
+            </span>
+            <button type="button" id="overviewLegendToggle" class="dep-toggle" aria-pressed="false" aria-controls="overviewLegend">凡例</button>
+          </div>
+          <div class="dep-graph-notices" role="status">
+            <p id="overviewSelectionNotice" hidden>選択中の要素は、表示条件に合いません。</p>
+            <p id="overviewEmptyNotice" hidden>表示する要素がありません。種類と範囲のボタンを確認してください。</p>
+          </div>
         </div>
         <div id="overviewGraph" class="dep-graph">
-          <button type="button" id="overviewHiddenNotice" class="dep-graph-hidden-notice">非表示ファイルの再表示</button>
+          <button type="button" id="overviewHiddenNotice" class="dep-graph-hidden-notice">非表示の箱の再表示</button>
         </div>
         <div id="overviewGraphMenu" class="dep-graph-context-menu" role="menu" aria-label="マップ操作">
-          <button type="button" role="menuitem" data-action="hide-file" data-menu-scope="node">このファイルを非表示</button>
+          <button type="button" role="menuitem" data-action="hide-box" data-menu-scope="node" id="overviewHideBox">このファイルを非表示</button>
           <!-- SVG 保存は要素数が多い場合に不安定なため、拡張用コードだけを残す。
           <button type="button" role="menuitem" data-svg-scope="full">マップ全体を SVG で保存</button>
           <button type="button" role="menuitem" data-svg-scope="viewport">表示範囲を SVG で保存</button>
           -->
-          <div class="dep-graph-context-menu-label" data-menu-scope="background">呼び出し元関数</div>
-          <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-caller-depth="0">非表示</button>
-          <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-caller-depth="1">1 つ先</button>
-          <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-caller-depth="all">すべて</button>
-          <div class="dep-graph-context-menu-label" data-menu-scope="background">呼び出し先関数</div>
-          <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-callee-depth="0">非表示</button>
-          <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-callee-depth="1">1 つ先</button>
-          <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-callee-depth="all">すべて</button>
+          <div class="dep-graph-context-menu-label" data-menu-scope="background">使用元</div>
+          <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-user-depth="0">非表示</button>
+          <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-user-depth="1">1 つ先</button>
+          <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-user-depth="all">すべて</button>
+          <div class="dep-graph-context-menu-label" data-menu-scope="background">使用先</div>
+          <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-dependency-depth="0">非表示</button>
+          <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-dependency-depth="1">1 つ先</button>
+          <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-dependency-depth="all">すべて</button>
           <div class="dep-graph-context-menu-separator" role="separator" aria-hidden="true" data-menu-scope="background"></div>
           <button type="button" role="menuitem" data-menu-scope="background" data-png-scope="full">マップ全体を PNG で保存</button>
           <button type="button" role="menuitem" data-menu-scope="background" data-png-scope="viewport">表示範囲を PNG で保存</button>
@@ -3578,12 +3852,19 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       </div>
       <aside class="dep-detail dep-graph-detail">
         <div class="dep-detail-body" id="overviewDetail">
-          <p class="dep-empty">ファイルまたは関数を選択してください。</p>
+          <p class="dep-empty">箱、要素、線のどれかを選択してください。</p>
         </div>
         <div class="dep-detail-footer">
           <button type="button" class="dep-detail-copy" data-copy-source="overviewDetail" disabled>コピー</button>
         </div>
       </aside>
+    </div>
+    <div id="overviewLegend" class="dep-legend" role="dialog" aria-label="凡例" hidden>
+      <div class="dep-legend-header" id="overviewLegendHeader">
+        <span>凡例</span>
+        <button type="button" id="overviewLegendCollapse" aria-expanded="true" aria-controls="overviewLegendBody">折りたたむ</button>
+      </div>
+      <div class="dep-legend-body" id="overviewLegendBody"></div>
     </div>
   </section>
 </main>
@@ -3591,11 +3872,13 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
 (function () {{
   "use strict";
   // 表示はページ読み込み時の dependency-data.js を断面として固定する。
-  const data = window.DoxyfwDependencyData || {{ summary: {{}}, functions: [], edges: [] }};
-  const functions = data.functions || [];
+  const data = window.DoxyfwDependencyData || {{ summary: {{}}, elements: [], edges: [] }};
+  const reportElements = data.elements || [];
   const edges = data.edges || [];
+  const macroEdges = data.macroEdges || [];
   const files = data.files || [];
-  const sccs = data.sccs || [];
+  const groups = data.groups || [];
+  const cycles = data.cycles || [];
   // make docs 発行のシングルページ md HTML への URL テンプレート ({{variant}} を置換して使う)。
   // 空のときは page リンク機能と設定メニューを無効にする。
   const pageUrlTemplate = data.pageUrlTemplate || "";
@@ -3603,41 +3886,59 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   // 指定時は use_directory_urls に合わせた URL を使い、ページ種別を選択させない。
   const livedocsPageUrlTemplate = data.livedocsPageUrlTemplate || "";
   const pageLanguages = (data.pageLanguages && data.pageLanguages.length > 0) ? data.pageLanguages : ["ja", "en"];
-  const byId = new Map(functions.map((fn) => [fn.id, fn]));
-  const baseOrder = new Map(functions.map((fn, index) => [fn.id, index]));
-  const sccById = new Map(sccs.map((scc) => [scc.id, scc]));
+
+  // 画面の名前と、ボタンや一覧に並べる順。
+  const ELEMENT_KINDS = [
+    {{ value: "function", label: "関数" }},
+    {{ value: "macro", label: "マクロ" }},
+    {{ value: "constant", label: "定数" }},
+    {{ value: "variable", label: "変数" }},
+    {{ value: "enum", label: "enum" }},
+    {{ value: "type", label: "型", buttonLabel: "型 (struct など)" }},
+    {{ value: "alias", label: "型の別名" }}
+  ];
+  const ELEMENT_SCOPES = [
+    {{ value: "public", label: "公開" }},
+    {{ value: "app", label: "app 内" }},
+    {{ value: "module", label: "モジュール内" }},
+    {{ value: "file", label: "ファイル内" }}
+  ];
+  const EDGE_RELATIONS = [
+    {{ value: "call", label: "呼び出し" }},
+    {{ value: "use", label: "使用" }},
+    {{ value: "contain", label: "内包" }},
+    {{ value: "define", label: "定義" }}
+  ];
+  const labelsOf = (items) => new Map(items.map((item) => [item.value, item.label]));
+  const orderOf = (items) => new Map(items.map((item, index) => [item.value, index]));
+  const kindLabels = labelsOf(ELEMENT_KINDS);
+  const scopeLabels = labelsOf(ELEMENT_SCOPES);
+  const relationLabels = labelsOf(EDGE_RELATIONS);
+  const kindOrder = orderOf(ELEMENT_KINDS);
+  const scopeOrder = orderOf(ELEMENT_SCOPES);
+
+  const byId = new Map(reportElements.map((element) => [element.id, element]));
+  const baseOrder = new Map(reportElements.map((element, index) => [element.id, index]));
+  const cycleById = new Map(cycles.map((cycle) => [cycle.id, cycle]));
   const fileByPath = new Map(files.map((file) => [file.path, file]));
-  const functionsByFile = new Map();
-  const callees = new Map();
-  const callers = new Map();
-  for (const fn of functions) {{
-    if (!functionsByFile.has(fn.file)) functionsByFile.set(fn.file, []);
-    functionsByFile.get(fn.file).push(fn);
+  const groupById = new Map(groups.map((group) => [group.id, group]));
+  const childGroupIds = new Map();
+  for (const group of groups) {{
+    for (const parentId of group.parents) pushTo(childGroupIds, parentId, group.id);
   }}
-  // edgesByFunctionId は全体マップの関数選択時に、全エッジの線形走査を避けて
-  // 表示関数の近傍エッジだけを列挙するための隣接リスト (caller 側・callee 側の両方に登録)。
-  const edgesByFunctionId = new Map();
+  // 要素の id から、使用先への線 (outgoing) と使用元からの線 (incoming) を引く表。
+  // 補う線 (マクロを隠したときだけ引く線) は別の表にする。
+  const outgoingEdges = new Map();
+  const incomingEdges = new Map();
+  const outgoingMacroEdges = new Map();
+  const incomingMacroEdges = new Map();
   for (const edge of edges) {{
-    if (!callees.has(edge.caller)) callees.set(edge.caller, []);
-    if (!callers.has(edge.callee)) callers.set(edge.callee, []);
-    callees.get(edge.caller).push(edge.callee);
-    callers.get(edge.callee).push(edge.caller);
-    if (!edgesByFunctionId.has(edge.caller)) edgesByFunctionId.set(edge.caller, []);
-    if (!edgesByFunctionId.has(edge.callee)) edgesByFunctionId.set(edge.callee, []);
-    edgesByFunctionId.get(edge.caller).push(edge);
-    if (edge.callee !== edge.caller) edgesByFunctionId.get(edge.callee).push(edge);
+    pushTo(outgoingEdges, edge.from, edge);
+    pushTo(incomingEdges, edge.to, edge);
   }}
-  const fileEdges = (data.fileEdges && data.fileEdges.length > 0) ? data.fileEdges : buildFileEdges(edges);
-  const fileEdgeByKey = new Map(fileEdges.map((edge) => [edge.id, {{ data: edge }}]));
-  const edgePairsByFileKey = new Map();
-  for (const edge of edges) {{
-    if (edge.callerFile === edge.calleeFile) continue;
-    const key = overviewEdgeKey(edge.callerFile, edge.calleeFile);
-    if (!edgePairsByFileKey.has(key)) edgePairsByFileKey.set(key, []);
-    edgePairsByFileKey.get(key).push(edge);
-  }}
-  for (const pairs of edgePairsByFileKey.values()) {{
-    pairs.sort((a, b) => compareText(a.callerFile, b.callerFile) || compareText(a.caller, b.caller) || compareText(a.callee, b.callee));
+  for (const edge of macroEdges) {{
+    pushTo(outgoingMacroEdges, edge.from, edge);
+    pushTo(incomingMacroEdges, edge.to, edge);
   }}
   const OVERVIEW_SYNC_CHUNK_SIZE = 100;
   // processOverviewChunks の 1 フレームあたりの処理時間予算 (ms)。
@@ -3646,33 +3947,43 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   const OVERVIEW_ANIMATION_MS = 430;
   // 状態クラス (ミュート等) のフェードの時間。
   const OVERVIEW_FADE_MS = 215;
+  // 全体マップに表示する要素がこの数を超えると、要素どうしの配置を計算せず、箱ごとに格子状に並べる。
+  // 配置の計算の時間は要素の数とともに増え、1,000 個前後では計算しても線と名前が重なって読み取れないためである。
+  const OVERVIEW_GRID_ELEMENT_COUNT = 300;
 
   const summary = document.getElementById("summary");
-  const rows = document.getElementById("functionRows");
+  const rows = document.getElementById("elementRows");
   const fileRows = document.getElementById("fileRows");
+  const groupRows = document.getElementById("groupRows");
   const detail = document.getElementById("detail");
   const fileDetail = document.getElementById("fileDetail");
+  const groupDetail = document.getElementById("groupDetail");
+  const kindButtons = document.getElementById("kindButtons");
+  const scopeButtons = document.getElementById("scopeButtons");
   const search = document.getElementById("search");
   const levelFilter = document.getElementById("levelFilter");
   const classFilter = document.getElementById("classFilter");
-  const exportFilter = document.getElementById("exportFilter");
   const staticFilter = document.getElementById("staticFilter");
   const areaFilter = document.getElementById("areaFilter");
   const fileFilter = document.getElementById("fileFilter");
   const filterNotice = document.getElementById("filterNotice");
   const clearFilters = document.getElementById("clearFilters");
-  const clearHiddenFunctionFilters = document.getElementById("clearHiddenFunctionFilters");
+  const clearHiddenElementFilters = document.getElementById("clearHiddenElementFilters");
   const fileSearch = document.getElementById("fileSearch");
   const fileLevelFilter = document.getElementById("fileLevelFilter");
   const fileClassFilter = document.getElementById("fileClassFilter");
-  const fileExportFilter = document.getElementById("fileExportFilter");
   const fileStaticFilter = document.getElementById("fileStaticFilter");
   const fileAreaFilter = document.getElementById("fileAreaFilter");
   const fileFilterNotice = document.getElementById("fileFilterNotice");
   const clearFileFilters = document.getElementById("clearFileFilters");
   const clearHiddenFileFilters = document.getElementById("clearHiddenFileFilters");
+  const groupSearch = document.getElementById("groupSearch");
+  const groupFilterNotice = document.getElementById("groupFilterNotice");
+  const clearGroupFilters = document.getElementById("clearGroupFilters");
+  const clearHiddenGroupFilters = document.getElementById("clearHiddenGroupFilters");
   const sortButtons = Array.from(document.querySelectorAll("[data-sort-key]"));
   const fileSortButtons = Array.from(document.querySelectorAll("[data-file-sort-key]"));
+  const groupSortButtons = Array.from(document.querySelectorAll("[data-group-sort-key]"));
   const tabButtons = Array.from(document.querySelectorAll("[data-tab-target]"));
   const tabPanels = Array.from(document.querySelectorAll(".dep-panel"));
   const overviewGraph = document.getElementById("overviewGraph");
@@ -3683,14 +3994,22 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   const overviewReset = document.getElementById("overviewReset");
   const overviewGraphMenu = document.getElementById("overviewGraphMenu");
   const overviewHiddenNotice = document.getElementById("overviewHiddenNotice");
+  const overviewHideBoxItem = document.getElementById("overviewHideBox");
+  const overviewSelectionNotice = document.getElementById("overviewSelectionNotice");
+  const overviewEmptyNotice = document.getElementById("overviewEmptyNotice");
+  const boxModeButtons = Array.from(document.querySelectorAll("[data-box-mode]"));
   const reportCategory = {js_category};
   const themeStorageKey = "doxyfw-dependency-theme";
+  // 選択中の要素、ファイル、グループ、箱の間の線。要素を選択したときは、要素のファイルとグループも
+  // 選択中とし、ファイル一覧とグループ一覧の行と詳細の欄に反映する。
   let selectedId = "";
   let selectedFilePath = "";
+  let selectedGroupId = "";
   let selectedEdgeKey = "";
   let sortState = {{ key: "level", direction: "asc" }};
   let fileSortState = {{ key: "path", direction: "asc" }};
-  let activeTab = "functionListPanel";
+  let groupSortState = {{ key: "title", direction: "asc" }};
+  let activeTab = "elementListPanel";
   let currentTheme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
   let overviewCy = null;
   let overviewLayoutInitialized = false;
@@ -3714,27 +4033,31 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   // (deferStateClassChanges / clearingSelection) の「直前状態」にはどちらも使えない。
   // Phase A (非遅延時) と Phase C (遅延クラス適用後) で更新する。
   let overviewVisualStateSignature = null;
-  // 全体マップの背景右クリックメニューで切り替える、呼び出し元/先の表示深さ。
+  // 最後に全体の配置を計算したときの表示条件と、マップにある箱の分け方。表示条件が変わっていれば、
+  // 次の反映で全体の配置を計算し直す。分け方が変わっていれば、マップを作り直す。
+  let overviewLaidOutViewSignature = null;
+  let overviewRenderedBoxMode = "";
+  // 全体マップの背景右クリックメニューで切り替える、使用元と使用先の表示深さ。
   // 0 = 非表示、1 = 1 つ先 (既定)、Infinity = すべて。URL・永続化は行わないページ内一時設定。
-  let overviewCallerDepth = 1;
-  let overviewCalleeDepth = 1;
-  // 全体マップで「非表示」にしたファイル。UI 用語は非表示だが実体はノード・エッジを
-  // 削除し描画を軽くする。値は非表示時のファイル ノード位置 (復活時の元位置復元用)。
-  let hiddenOverviewFiles = new Map();
-  // 復活させるファイルへ、次の sync で与える元位置を一時的に保持する。
+  let overviewUserDepth = 1;
+  let overviewDependencyDepth = 1;
+  // 全体マップで「非表示」にした箱。UI 用語は非表示だが実体はノード・エッジを
+  // 削除し描画を軽くする。値は非表示時の箱のノード位置 (復活時の元位置復元用)。
+  let hiddenOverviewBoxes = new Map();
+  // 復活させる箱へ、次の sync で与える元位置を一時的に保持する。
   let overviewRestorePositions = new Map();
-  // 操作割り込みで中止されたレイアウトの移動対象 (seed のままになった関数ノード id) を一時的に
+  // 操作割り込みで中止されたレイアウトの移動対象 (seed のままになった要素のノード id) を一時的に
   // 保持する。中止 (stopOverviewActiveLayout) 時に記録し、次の sync で movingNodeIds へ再投入して
   // Phase B をやり直す。自然完了したレイアウトは記録しないため、grab によるアニメーション中断など
   // 中止を伴わないケースには影響しない。再投入した sync で消費・クリアする。
   let overviewPendingRelayoutNodeIds = new Set();
-  // 右クリック対象のファイル ノード (メニューの「このファイルを非表示」で使う)。
-  let overviewMenuTargetFile = "";
+  // 右クリック対象の箱のノード (メニューの「このファイルを非表示」などで使う)。
+  let overviewMenuTargetBox = "";
   let overviewLayoutWatchdog = null;
   let overviewInteractionStateBeforeLayout = null;
   let overviewDraggingNodeIds = new Set();
   let overviewUserMovedNodePositions = new Map();
-  let overviewFunctionGrabInterruptedLayout = false;
+  let overviewElementGrabInterruptedLayout = false;
   let overviewDeferredPositionAnimation = null;
   let overviewDragRevision = 0;
   let overviewSyncAfterDrag = false;
@@ -3742,11 +4065,321 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   let overviewSuppressBackgroundTapUntil = 0;
   let previousSelectedRowVisible = false;
   let previousSelectedFileRowVisible = false;
-  let pendingFunctionListScroll = false;
+  let pendingElementListScroll = false;
   let pendingFileListScroll = false;
+  let previousSelectedGroupRowVisible = false;
+  let pendingGroupListScroll = false;
+
+  function pushTo(map, key, value) {{
+    const list = map.get(key);
+    if (list) {{
+      list.push(value);
+    }} else {{
+      map.set(key, [value]);
+    }}
+  }}
+
+  // --- 表示条件 (種類、範囲、分け方) ---
+  // すべての依存関係レポートで共通に使うため、キーにレポートの名前を含めない。
+  const VIEW_STORAGE_KEYS = {{
+    kinds: "doxyfw-dependency-kinds",
+    scopes: "doxyfw-dependency-scopes",
+    box: "doxyfw-dependency-box"
+  }};
+  const DEFAULT_KINDS = ["function"];
+  const DEFAULT_SCOPES = ELEMENT_SCOPES.map((scope) => scope.value);
+
+  function storedText(key) {{
+    try {{
+      return window.localStorage ? window.localStorage.getItem(key) || "" : "";
+    }} catch (err) {{
+      return "";
+    }}
+  }}
+
+  function storeText(key, value) {{
+    try {{
+      if (window.localStorage) window.localStorage.setItem(key, value);
+    }} catch (err) {{
+      // 保存できない環境では、このページの中だけの設定として扱う。
+    }}
+  }}
+
+  // カンマで並べた値のうち、知っているものだけを使う。1 つも残らない場合は既定値にする。
+  function parseViewValues(textValue, items, defaults) {{
+    const names = new Set(text(textValue).split(","));
+    const known = items.map((item) => item.value).filter((value) => names.has(value));
+    return new Set(known.length > 0 ? known : defaults);
+  }}
+
+  function parseBoxMode(value) {{
+    return value === "group" ? "group" : "file";
+  }}
+
+  let shownKinds = parseViewValues(storedText(VIEW_STORAGE_KEYS.kinds), ELEMENT_KINDS, DEFAULT_KINDS);
+  let shownScopes = parseViewValues(storedText(VIEW_STORAGE_KEYS.scopes), ELEMENT_SCOPES, DEFAULT_SCOPES);
+  let boxModeSetting = parseBoxMode(storedText(VIEW_STORAGE_KEYS.box));
+  // 表示中の要素、線、ファイルごとの数、グループごとの数。
+  let view = null;
+  // 表示中の要素を入れる箱と、箱の間の線。必要になったときに作る。
+  let overviewBoxModelCache = null;
+
+  function orderedValues(items, selected) {{
+    return items.map((item) => item.value).filter((value) => selected.has(value)).join(",");
+  }}
+
+  function boxMode() {{
+    return groups.length > 0 ? boxModeSetting : "file";
+  }}
+
+  function viewSignature() {{
+    return [boxMode(), orderedValues(ELEMENT_KINDS, shownKinds), orderedValues(ELEMENT_SCOPES, shownScopes)].join("|");
+  }}
+
+  function newElementStats() {{
+    return {{
+      elements: [],
+      kinds: {{}},
+      scopes: {{}},
+      callClasses: {{}},
+      files: new Set(),
+      staticCount: 0,
+      dependencyCount: 0,
+      minLevel: Number.POSITIVE_INFINITY,
+      maxLevel: Number.NEGATIVE_INFINITY
+    }};
+  }}
+
+  const EMPTY_STATS = newElementStats();
+
+  function addElementStats(statsById, id, element) {{
+    let stats = statsById.get(id);
+    if (!stats) {{
+      stats = newElementStats();
+      statsById.set(id, stats);
+    }}
+    stats.elements.push(element);
+    stats.kinds[element.kind] = (stats.kinds[element.kind] || 0) + 1;
+    stats.scopes[element.scope] = (stats.scopes[element.scope] || 0) + 1;
+    if (element.callClass) stats.callClasses[element.callClass] = (stats.callClasses[element.callClass] || 0) + 1;
+    stats.files.add(element.file);
+    if (element.isStatic) stats.staticCount += 1;
+    stats.minLevel = Math.min(stats.minLevel, element.level);
+    stats.maxLevel = Math.max(stats.maxLevel, element.level);
+  }}
+
+  // 補う線は、種類のボタンでマクロを隠した場合だけ引く。範囲のボタンで一部のマクロだけが
+  // 隠れた場合に引くと、表示しているマクロを通る線と重なるためである。
+  function computeView() {{
+    const elements = reportElements.filter((element) => shownKinds.has(element.kind) && shownScopes.has(element.scope));
+    const ids = new Set(elements.map((element) => element.id));
+    const macrosHidden = !shownKinds.has("macro");
+    const isShownEdge = (edge) => ids.has(edge.from) && ids.has(edge.to);
+    const shownEdges = edges.filter(isShownEdge);
+    if (macrosHidden) {{
+      for (const edge of macroEdges) {{
+        if (isShownEdge(edge)) shownEdges.push(edge);
+      }}
+    }}
+    const fileStats = new Map();
+    const groupStats = new Map();
+    for (const element of elements) {{
+      addElementStats(fileStats, element.file, element);
+      if (element.groupId) addElementStats(groupStats, element.groupId, element);
+    }}
+    for (const edge of shownEdges) {{
+      const source = byId.get(edge.from);
+      fileStats.get(source.file).dependencyCount += 1;
+      if (source.groupId) groupStats.get(source.groupId).dependencyCount += 1;
+    }}
+    return {{
+      elements,
+      ids,
+      edges: shownEdges,
+      macrosHidden,
+      fileStats,
+      groupStats,
+      // 表示中の要素が、自分か子孫のグループにあるグループ。
+      groupIds: groupsWithAncestors(groupStats.keys())
+    }};
+  }}
+
+  function groupsWithAncestors(groupIds) {{
+    const result = new Set();
+    const pending = Array.from(groupIds);
+    while (pending.length > 0) {{
+      const id = pending.pop();
+      if (result.has(id) || !groupById.has(id)) continue;
+      result.add(id);
+      pending.push(...groupById.get(id).parents);
+    }}
+    return result;
+  }}
+
+  // 表示中の要素への線を返す。direction は "dependency" (使用先) か "user" (使用元)。
+  // anchorId の要素は、表示条件に合わなくても相手として扱う (全体マップの選択中の要素)。
+  function shownEdgesOf(id, direction, anchorId) {{
+    const isUser = direction === "user";
+    const isShown = (edge) => {{
+      const other = isUser ? edge.from : edge.to;
+      return view.ids.has(other) || other === anchorId;
+    }};
+    const result = ((isUser ? incomingEdges : outgoingEdges).get(id) || []).filter(isShown);
+    if (!view.macrosHidden) return result;
+    return result.concat(((isUser ? incomingMacroEdges : outgoingMacroEdges).get(id) || []).filter(isShown));
+  }}
+
+  function boxIdOf(element) {{
+    return boxMode() === "group" && element.groupId ? element.groupId : element.file;
+  }}
+
+  function isGroupBox(boxId) {{
+    return groupById.has(boxId);
+  }}
+
+  // 表示条件によらず、いまの分け方でマップに現れうる箱かどうか。
+  function isBoxInMode(boxId) {{
+    if (boxMode() === "file") return fileByPath.has(boxId);
+    return isGroupBox(boxId) || reportElements.some((element) => element.file === boxId && !element.groupId);
+  }}
+
+  function overviewEdgeKey(fromBox, toBox) {{
+    return text(fromBox) + "\\n" + text(toBox);
+  }}
+
+  // 表示条件によらず、いまの分け方で 2 つの箱の間に線がありうるかどうか。
+  function isBoxEdgeInMode(edgeKey) {{
+    const connects = (edge) => {{
+      const from = boxIdOf(byId.get(edge.from));
+      const to = boxIdOf(byId.get(edge.to));
+      return from !== to && overviewEdgeKey(from, to) === edgeKey;
+    }};
+    return edges.some(connects) || macroEdges.some(connects);
+  }}
+
+  function overviewBoxModel() {{
+    if (overviewBoxModelCache) return overviewBoxModelCache;
+    const members = new Map();
+    for (const element of view.elements) pushTo(members, boxIdOf(element), element);
+    const boxIds = files.map((file) => file.path).filter((path) => members.has(path));
+    const parentEdges = [];
+    if (boxMode() === "group") {{
+      for (const group of groups) {{
+        if (!view.groupIds.has(group.id)) continue;
+        boxIds.push(group.id);
+        for (const parentId of group.parents) {{
+          parentEdges.push({{ id: "parent\\n" + parentId + "\\n" + group.id, from: parentId, to: group.id }});
+        }}
+      }}
+    }}
+    const edgeByKey = new Map();
+    for (const edge of view.edges) {{
+      const from = boxIdOf(byId.get(edge.from));
+      const to = boxIdOf(byId.get(edge.to));
+      if (from === to) continue;
+      const key = overviewEdgeKey(from, to);
+      const current = edgeByKey.get(key);
+      if (current) {{
+        current.edges.push(edge);
+      }} else {{
+        edgeByKey.set(key, {{ id: key, from, to, edges: [edge] }});
+      }}
+    }}
+    const boxEdges = Array.from(edgeByKey.values()).sort((a, b) => (a.id < b.id ? -1 : 1));
+    // 線のデータは表示条件が同じ間は変わらないため、ここで 1 回だけ作る。
+    for (const edge of boxEdges) {{
+      edge.data = {{
+        id: edge.id,
+        source: edge.from,
+        target: edge.to,
+        kind: "box-edge",
+        label: String(edge.edges.length),
+        weight: edge.edges.length
+      }};
+    }}
+    overviewBoxModelCache = {{ boxIds, boxIdSet: new Set(boxIds), members, edges: boxEdges, edgeByKey, parentEdges }};
+    return overviewBoxModelCache;
+  }}
+
+  function renderViewButtons() {{
+    for (const button of kindButtons.querySelectorAll("[data-kind]")) {{
+      button.setAttribute("aria-pressed", shownKinds.has(button.getAttribute("data-kind")) ? "true" : "false");
+    }}
+    for (const button of scopeButtons.querySelectorAll("[data-scope]")) {{
+      button.setAttribute("aria-pressed", shownScopes.has(button.getAttribute("data-scope")) ? "true" : "false");
+    }}
+    for (const button of boxModeButtons) {{
+      button.setAttribute("aria-pressed", button.getAttribute("data-box-mode") === boxMode() ? "true" : "false");
+      if (button.getAttribute("data-box-mode") === "group") button.disabled = groups.length === 0;
+    }}
+  }}
+
+  function addViewButtons(container, items, attribute, counts, onToggle) {{
+    for (const item of items) {{
+      const count = Number((counts || {{}})[item.value] || 0);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "dep-toggle";
+      button.setAttribute(attribute, item.value);
+      button.disabled = count === 0;
+      button.innerHTML = escapeHtml(item.buttonLabel || item.label) + "<span class=\\"dep-toggle-count\\">" + formatCount(count) + "</span>";
+      button.addEventListener("click", () => onToggle(item.value));
+      container.appendChild(button);
+    }}
+  }}
+
+  function toggledSet(current, value) {{
+    const next = new Set(current);
+    if (!next.delete(value)) next.add(value);
+    return next;
+  }}
+
+  function saveShownKinds() {{
+    storeText(VIEW_STORAGE_KEYS.kinds, orderedValues(ELEMENT_KINDS, shownKinds));
+  }}
+
+  function saveShownScopes() {{
+    storeText(VIEW_STORAGE_KEYS.scopes, orderedValues(ELEMENT_SCOPES, shownScopes));
+  }}
+
+  // 種類と範囲を変え、一覧、詳細の欄、全体マップに反映する。選択は変えない。
+  function setShownFilters(kinds, scopes) {{
+    shownKinds = kinds;
+    shownScopes = scopes;
+    view = computeView();
+    overviewBoxModelCache = null;
+    renderViewButtons();
+    renderSummary();
+    renderLists();
+    refreshDetailPanes();
+    updateOverviewSelectionNotice();
+    if (activeTab === "overviewPanel") renderOverviewGraph();
+    updateUrlHashFromState();
+  }}
+
+  // 分け方を変える。箱と線の選択は、新しい分け方にも同じ箱や線があるときだけ残す。
+  function setBoxMode(mode) {{
+    if (mode === boxMode() || (mode === "group" && groups.length === 0)) return;
+    boxModeSetting = mode;
+    overviewBoxModelCache = null;
+    renderViewButtons();
+    const keepsSelection = selectedEdgeKey ? isBoxEdgeInMode(selectedEdgeKey) : (!selectedBoxId() || isBoxInMode(selectedBoxId()));
+    if (!keepsSelection) {{
+      clearOverviewSelection();
+    }} else {{
+      refreshDetailPanes();
+      updateOverviewSelectionNotice();
+      updateUrlHashFromState();
+    }}
+    if (activeTab === "overviewPanel") renderOverviewGraph();
+  }}
 
   function text(value) {{
     return value === null || value === undefined ? "" : String(value);
+  }}
+
+  function formatCount(value) {{
+    return Number(value || 0).toLocaleString("en-US");
   }}
 
   function escapeHtml(value) {{
@@ -3817,6 +4450,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     if (persist) saveTheme(currentTheme);
     updateThemeMenuChecks();
     refreshOverviewGraphStyle();
+    renderLegend();
   }}
 
   // テーマ設定は「システムの設定 (保存なし、prefers-color-scheme に追従)」「ダーク」「ライト」
@@ -3890,17 +4524,21 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       sourceBackground: cssVar("--dep-graph-source-bg") || "#f3e8ff",
       sourceBorder: cssVar("--dep-graph-source-border") || "#9333ea",
       mutedSourceBackground: cssVar("--dep-graph-muted-source-bg") || "#fbf5ff",
-      mutedSourceBorder: cssVar("--dep-graph-muted-source-border") || "#eadcff"
+      mutedSourceBorder: cssVar("--dep-graph-muted-source-border") || "#eadcff",
+      groupBackground: cssVar("--dep-graph-group-bg") || "#fef9c3",
+      groupBorder: cssVar("--dep-graph-group-border") || "#a16207",
+      groupEdge: flatEdge("--dep-graph-group-border", "#a16207"),
+      mutedGroupBackground: cssVar("--dep-graph-muted-group-bg") || "#fffce1",
+      mutedGroupBorder: cssVar("--dep-graph-muted-group-border") || "#e8d8c1",
+      macroBackground: cssVar("--dep-graph-macro-bg") || "#ccfbf1",
+      macroBorder: cssVar("--dep-graph-macro-border") || "#0f766e",
+      valueBackground: cssVar("--dep-graph-value-bg") || "#e2e8f0",
+      valueBorder: cssVar("--dep-graph-value-border") || "#475569",
+      enumBackground: cssVar("--dep-graph-enum-bg") || "#fce7f3",
+      enumBorder: cssVar("--dep-graph-enum-border") || "#be185d",
+      typeBackground: cssVar("--dep-graph-type-bg") || "#ede9fe",
+      typeBorder: cssVar("--dep-graph-type-border") || "#6d28d9"
     }};
-  }}
-
-  function levelText(fn) {{
-    return fn.dependencyLevel === null || fn.dependencyLevel === undefined ? "cycle" : String(fn.dependencyLevel);
-  }}
-
-  function levelSortValue(fn) {{
-    if (fn.dependencyLevel === null || fn.dependencyLevel === undefined) return Number.POSITIVE_INFINITY;
-    return Number(fn.dependencyLevel);
   }}
 
   function mapKeys(value) {{
@@ -3912,37 +4550,46 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return mapKeys(value).map((key) => key + ": " + value[key]).join(", ");
   }}
 
-  function fileLevelText(file) {{
-    const keys = mapKeys(file.levels);
-    return keys.length === 0 ? "" : keys.join(", ");
+  // 種類か範囲ごとの数を、ボタンと同じ順に並べる。
+  function labeledCounts(counts, items) {{
+    return items
+      .filter((item) => Number(counts[item.value] || 0) > 0)
+      .map((item) => item.label + " " + formatCount(counts[item.value]))
+      .join("、");
   }}
 
-  function fileClassText(file) {{
-    return countMapText(file.classes);
+  function levelRangeText(stats) {{
+    if (stats.elements.length === 0) return "";
+    return stats.minLevel === stats.maxLevel ? String(stats.minLevel) : stats.minLevel + "〜" + stats.maxLevel;
   }}
 
-  function fileAreasText(file) {{
-    return countMapText(file.areas);
+  function kindLabel(element) {{
+    if (element.isMacroRelay) return "マクロ (中継)";
+    return kindLabels.get(element.kind) || element.kind;
   }}
 
-  function fileLevelSortValue(file) {{
-    let best = Number.POSITIVE_INFINITY;
-    for (const key of mapKeys(file.levels)) {{
-      const value = key === "cycle" ? Number.POSITIVE_INFINITY : Number(key);
-      if (Number.isFinite(value)) best = Math.min(best, value);
-    }}
-    return best;
-  }}
-
-  function dominantFileClass(file) {{
-    const classes = file.classes || {{}};
-    const keys = mapKeys(classes);
+  function dominantCallClass(stats) {{
+    const keys = mapKeys(stats.callClasses);
     if (keys.length === 0) return "";
-    return keys.sort((a, b) => Number(classes[b] || 0) - Number(classes[a] || 0) || compareText(a, b))[0];
+    return keys.sort((a, b) => stats.callClasses[b] - stats.callClasses[a] || compareText(a, b))[0];
   }}
+
+  function statsOfFile(path) {{
+    return view.fileStats.get(path) || EMPTY_STATS;
+  }}
+
+  function statsOfGroup(id) {{
+    return view.groupStats.get(id) || EMPTY_STATS;
+  }}
+
+  function parentTitles(group) {{
+    return group.parents.map((id) => (groupById.has(id) ? groupById.get(id).title : id)).join("、");
+  }}
+
+  const textCollator = new Intl.Collator("ja");
 
   function compareText(a, b) {{
-    return text(a).localeCompare(text(b), "ja");
+    return textCollator.compare(text(a), text(b));
   }}
 
   function compareNumbers(a, b) {{
@@ -3950,29 +4597,43 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   }}
 
   function compareByKey(a, b, key) {{
-    if (key === "level") return levelSortValue(a) - levelSortValue(b);
-    if (key === "class") return compareText(a.dependencyClass, b.dependencyClass);
-    if (key === "export") return Number(a.isExported) - Number(b.isExported);
-    if (key === "static") return Number(a.isStatic) - Number(b.isStatic);
-    if (key === "area") return compareText(a.sourceArea, b.sourceArea);
+    if (key === "level") return compareNumbers(a.level, b.level);
+    if (key === "kind") {{
+      return compareNumbers(kindOrder.get(a.kind), kindOrder.get(b.kind)) || Number(a.isMacroRelay) - Number(b.isMacroRelay);
+    }}
+    if (key === "scope") return compareNumbers(scopeOrder.get(a.scope), scopeOrder.get(b.scope));
     if (key === "name") return compareText(a.name, b.name);
     if (key === "file") return compareText(a.file, b.file);
-    if (key === "calleeCount") return compareNumbers(a.inScopeCalleeCount, b.inScopeCalleeCount);
-    if (key === "callerCount") return compareNumbers(a.inScopeCallerCount, b.inScopeCallerCount);
-    if (key === "crossFileCount") return compareNumbers(a.crossFileCalleeCount, b.crossFileCalleeCount);
-    return 0;
+    if (key === "area") return compareText(a.area, b.area);
+    if (key === "static") return Number(a.isStatic) - Number(b.isStatic);
+    if (key === "class") return compareText(a.callClass, b.callClass);
+    return compareNumbers(a[key], b[key]);
   }}
 
   function compareFileByKey(a, b, key) {{
-    if (key === "area") return compareText(a.dominantArea, b.dominantArea);
+    const statsA = statsOfFile(a.path);
+    const statsB = statsOfFile(b.path);
+    if (key === "area") return compareText(a.area, b.area);
     if (key === "path") return compareText(a.path, b.path);
-    if (key === "functionCount") return compareNumbers(a.functionCount, b.functionCount);
-    if (key === "exportCount") return compareNumbers(a.exportCount, b.exportCount);
-    if (key === "staticCount") return compareNumbers(a.staticCount, b.staticCount);
-    if (key === "edgeCount") return compareNumbers(a.edgeCount, b.edgeCount);
-    if (key === "level") return fileLevelSortValue(a) - fileLevelSortValue(b);
-    if (key === "class") return compareText(dominantFileClass(a), dominantFileClass(b));
-    if (key === "areas") return compareText(fileAreasText(a), fileAreasText(b));
+    if (key === "elementCount") return statsA.elements.length - statsB.elements.length;
+    if (key === "publicCount") return compareNumbers(statsA.scopes.public, statsB.scopes.public);
+    if (key === "level") return statsA.minLevel - statsB.minLevel || statsA.maxLevel - statsB.maxLevel;
+    if (key === "class") return compareText(dominantCallClass(statsA), dominantCallClass(statsB));
+    return compareNumbers(statsA[key], statsB[key]);
+  }}
+
+  function compareGroupByKey(a, b, key) {{
+    const statsA = statsOfGroup(a.id);
+    const statsB = statsOfGroup(b.id);
+    if (key === "title") return compareText(a.title, b.title);
+    if (key === "parent") return compareText(parentTitles(a), parentTitles(b));
+    if (key === "elementCount") return statsA.elements.length - statsB.elements.length;
+    if (key === "fileCount") return statsA.files.size - statsB.files.size;
+    if (key === "scopes") {{
+      return ELEMENT_SCOPES.reduce((result, scope) => (
+        result || compareNumbers(statsA.scopes[scope.value], statsB.scopes[scope.value])
+      ), 0);
+    }}
     return 0;
   }}
 
@@ -3980,7 +4641,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return (baseOrder.get(a.id) || 0) - (baseOrder.get(b.id) || 0);
   }}
 
-  function sortedFunctions(items) {{
+  function sortedElements(items) {{
     return items.slice().sort((a, b) => {{
       let result = compareByKey(a, b, sortState.key);
       if (sortState.direction === "desc") result = -result;
@@ -3998,24 +4659,21 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }});
   }}
 
-  function renderSortMarks() {{
-    for (const button of sortButtons) {{
-      const mark = button.querySelector(".dep-sort-mark");
-      if (!mark) continue;
-      if (button.getAttribute("data-sort-key") === sortState.key) {{
-        mark.textContent = sortState.direction === "asc" ? "▲" : "▼";
-      }} else {{
-        mark.textContent = "";
-      }}
-    }}
+  function sortedGroups(items) {{
+    return items.slice().sort((a, b) => {{
+      let result = compareGroupByKey(a, b, groupSortState.key);
+      if (groupSortState.direction === "desc") result = -result;
+      if (result !== 0) return result;
+      return compareText(a.id, b.id);
+    }});
   }}
 
-  function renderFileSortMarks() {{
-    for (const button of fileSortButtons) {{
+  function renderSortMarks(buttons, attribute, state) {{
+    for (const button of buttons) {{
       const mark = button.querySelector(".dep-sort-mark");
       if (!mark) continue;
-      if (button.getAttribute("data-file-sort-key") === fileSortState.key) {{
-        mark.textContent = fileSortState.direction === "asc" ? "▲" : "▼";
+      if (button.getAttribute(attribute) === state.key) {{
+        mark.textContent = state.direction === "asc" ? "▲" : "▼";
       }} else {{
         mark.textContent = "";
       }}
@@ -4032,60 +4690,87 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     for (const panel of tabPanels) {{
       panel.classList.toggle("active", panel.id === activeTab);
     }}
+    renderStaleList();
+    if (activeTab === "overviewPanel") matchBoxModeToSelection(previousTab);
     abortOverviewInitializationOnTabLeave(previousTab, activeTab);
     refreshActiveGraph({{ immediate: immediateOverviewUpdate }});
-    if (activeTab === "functionListPanel" && pendingFunctionListScroll) {{
+    if (activeTab === "elementListPanel" && pendingElementListScroll) {{
       syncSelectedRowScroll(true);
     }}
     if (activeTab === "fileListPanel" && pendingFileListScroll) {{
       syncSelectedFileRowScroll(true);
     }}
+    if (activeTab === "groupListPanel" && pendingGroupListScroll) {{
+      syncSelectedGroupRowScroll(true);
+    }}
     updateUrlHashFromState();
     updateDocumentTitle();
   }}
 
-  function selectedFunctionTitleText(fn) {{
-    if (!fn) return "";
-    return text(fn.file) + "@" + text(fn.name || fn.id);
+  // 一覧で選択したファイルやグループの箱がマップに出るように、分け方を切り替える。
+  // 利用者がボタンで選んだ分け方ではないため、保存しない。
+  function matchBoxModeToSelection(previousTab) {{
+    const boxId = selectedBoxId();
+    if (!boxId) return;
+    const boxKind = isGroupBox(boxId) ? "group" : "file";
+    const fromList = previousTab === (boxKind === "group" ? "groupListPanel" : "fileListPanel");
+    if (!fromList && isBoxInMode(boxId)) return;
+    setBoxMode(boxKind);
+  }}
+
+  // 選択中の箱の id。要素か線を選択しているときは空文字列。
+  function selectedBoxId() {{
+    if (selectedId || selectedEdgeKey) return "";
+    return selectedGroupId || selectedFilePath;
+  }}
+
+  function selectedElementTitleText(element) {{
+    if (!element) return "";
+    return text(element.file) + "@" + text(element.name || element.id);
+  }}
+
+  function boxTitleText(boxId) {{
+    return isGroupBox(boxId) ? groupById.get(boxId).title : boxId;
   }}
 
   function selectedEdgeTitleText(edgeKey) {{
     const parts = text(edgeKey).split("\\n");
-    const fromFile = parts[0] || "";
-    const toFile = parts[1] || "";
-    if (!fromFile || !toFile) return "";
-    return fromFile + " ~ " + toFile;
+    if (!parts[0] || !parts[1]) return "";
+    return boxTitleText(parts[0]) + " ~ " + boxTitleText(parts[1]);
   }}
 
   function updateDocumentTitle() {{
     const tabTitleNames = {{
-      functionListPanel: "関数一覧",
+      elementListPanel: "要素一覧",
       fileListPanel: "ファイル一覧",
+      groupListPanel: "グループ一覧",
       overviewPanel: "全体マップ"
     }};
-    const parts = ["依存関係レポート", tabTitleNames[activeTab] || "関数一覧"];
+    const parts = ["依存関係レポート", tabTitleNames[activeTab] || "要素一覧"];
     let selectionText = "";
     if (selectedEdgeKey) {{
       selectionText = selectedEdgeTitleText(selectedEdgeKey);
     }} else if (selectedId) {{
-      selectionText = selectedFunctionTitleText(byId.get(selectedId));
-    }} else if (selectedFilePath) {{
-      selectionText = selectedFilePath;
+      selectionText = selectedElementTitleText(byId.get(selectedId));
+    }} else if (selectedBoxId()) {{
+      selectionText = boxTitleText(selectedBoxId());
     }}
     if (selectionText) parts.push(selectionText);
     document.title = parts.join(" - ");
   }}
 
-  // タブと選択状態を URL ハッシュ (#tab=...&fn=... / &file=... / &edge=...) で共有できるようにする。
+  // タブ、表示条件、選択状態を URL ハッシュ (#tab=...&box=...&kinds=...&scopes=...&el=...) で共有できるようにする。
   // file:// の固定 URL でも機能するよう、クエリ文字列でなくハッシュ フラグメントを使う。
   const urlHashTabNames = {{
-    functionListPanel: "functions",
+    elementListPanel: "elements",
     fileListPanel: "files",
+    groupListPanel: "groups",
     overviewPanel: "overview"
   }};
   const urlHashPanelIds = {{
-    functions: "functionListPanel",
+    elements: "elementListPanel",
     files: "fileListPanel",
+    groups: "groupListPanel",
     overview: "overviewPanel"
   }};
   let applyingUrlHash = false;
@@ -4101,12 +4786,19 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   }}
 
   function currentUrlHashString() {{
-    const params = ["tab=" + (urlHashTabNames[activeTab] || "functions")];
+    const params = [
+      "tab=" + (urlHashTabNames[activeTab] || "elements"),
+      "box=" + boxMode(),
+      "kinds=" + orderedValues(ELEMENT_KINDS, shownKinds),
+      "scopes=" + orderedValues(ELEMENT_SCOPES, shownScopes)
+    ];
     const edgeValue = selectedEdgeKey ? edgeHashValue(selectedEdgeKey) : "";
     if (edgeValue) {{
       params.push("edge=" + edgeValue);
     }} else if (selectedId) {{
-      params.push("fn=" + encodeURIComponent(selectedId));
+      params.push("el=" + encodeURIComponent(selectedId));
+    }} else if (selectedGroupId) {{
+      params.push("group=" + encodeURIComponent(selectedGroupId));
     }} else if (selectedFilePath) {{
       params.push("file=" + encodeURIComponent(selectedFilePath));
     }}
@@ -4139,13 +4831,23 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     const separator = rawEdge.indexOf("~");
     if (separator <= 0 || separator === rawEdge.length - 1) return "";
     try {{
-      const fromFile = decodeURIComponent(rawEdge.slice(0, separator));
-      const toFile = decodeURIComponent(rawEdge.slice(separator + 1));
-      const edgeKey = overviewEdgeKey(fromFile, toFile);
-      return fileEdgeByKey.has(edgeKey) ? edgeKey : "";
+      const fromBox = decodeURIComponent(rawEdge.slice(0, separator));
+      const toBox = decodeURIComponent(rawEdge.slice(separator + 1));
+      const edgeKey = overviewEdgeKey(fromBox, toBox);
+      return isBoxEdgeInMode(edgeKey) ? edgeKey : "";
     }} catch (err) {{
       return "";
     }}
+  }}
+
+  // URL の表示条件を反映する。URL の条件は、利用者がボタンを押すまで保存しない。
+  function applyViewFromUrlHash(params) {{
+    if (params.has("box")) setBoxMode(parseBoxMode(params.get("box")));
+    const kinds = params.has("kinds") ? parseViewValues(params.get("kinds"), ELEMENT_KINDS, DEFAULT_KINDS) : shownKinds;
+    const scopes = params.has("scopes") ? parseViewValues(params.get("scopes"), ELEMENT_SCOPES, DEFAULT_SCOPES) : shownScopes;
+    if (orderedValues(ELEMENT_KINDS, kinds) === orderedValues(ELEMENT_KINDS, shownKinds) &&
+        orderedValues(ELEMENT_SCOPES, scopes) === orderedValues(ELEMENT_SCOPES, shownScopes)) return;
+    setShownFilters(kinds, scopes);
   }}
 
   function applyStateFromUrlHash() {{
@@ -4162,13 +4864,17 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }}
     applyingUrlHash = true;
     try {{
+      applyViewFromUrlHash(params);
       const edgeKey = edgeKeyFromHash(rawHash);
-      const fnId = params.get("fn") || "";
+      const elementId = params.get("el") || "";
+      const groupId = params.get("group") || "";
       const filePath = params.get("file") || "";
       if (edgeKey) {{
         selectOverviewEdge(edgeKey);
-      }} else if (fnId && byId.has(fnId)) {{
-        selectFunction(fnId);
+      }} else if (elementId && byId.has(elementId)) {{
+        selectElement(elementId);
+      }} else if (groupId && groupById.has(groupId)) {{
+        selectGroup(groupId);
       }} else if (filePath && fileByPath.has(filePath)) {{
         selectFile(filePath);
       }}
@@ -4189,24 +4895,39 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     summary.appendChild(item);
   }}
 
+  function renderSummary() {{
+    const totals = data.summary || {{}};
+    summary.replaceChildren();
+    addMetric("要素", formatCount(view.elements.length) + " / " + formatCount(totals.elementCount));
+    addMetric("依存", formatCount(view.edges.length) + " / " + formatCount(totals.edgeCount));
+    addMetric("ファイル", formatCount(totals.fileCount));
+    addMetric("グループ", formatCount(totals.groupCount));
+    addMetric("循環グループ", formatCount(totals.cycleCount));
+  }}
+
   function shortPath(path) {{
     const parts = text(path).split("/");
     return parts[parts.length - 1] || text(path);
   }}
 
-  function graphClassFor(klass) {{
-    if (klass === "cycle") return "dep-danger-node";
+  // 要素の色を決めるクラス。関数は呼び出しの分類、そのほかは種類で決める。
+  // 循環に含まれる要素は、種類によらず同じ赤系の色にする。
+  function graphColorClassFor(element) {{
+    if (element.cycleId) return "dep-danger-node";
+    if (element.kind !== "function") return "dep-kind-node";
     if (
-      klass === "leaf-static" ||
-      klass === "include-static-leaf" ||
-      klass === "include-internal-static-leaf" ||
-      klass === "leaf-global"
+      element.callClass === "leaf-static" ||
+      element.callClass === "include-static-leaf" ||
+      element.callClass === "include-internal-static-leaf" ||
+      element.callClass === "leaf-global"
     ) return "dep-leaf-node";
-    if (klass === "file-local") return "dep-local-node";
+    if (element.callClass === "file-local") return "dep-local-node";
     return "dep-caller-node";
   }}
 
-  function graphFileClassFor(area) {{
+  function graphBoxClassFor(boxId) {{
+    if (isGroupBox(boxId)) return "dep-group-node";
+    const area = fileByPath.get(boxId).area;
     if (area === "include" || area === "include_internal" || area === "libsrc") return "dep-file-library-node";
     if (area === "src") return "dep-file-source-node";
     return "";
@@ -4225,46 +4946,57 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return "<span class=\\"" + classes.map(escapeHtml).join(" ") + "\\">" + escapeHtml(area) + "</span>";
   }}
 
+  function callClassBadge(callClass) {{
+    if (!callClass) return "";
+    return "<span class=\\"badge " + escapeHtml(callClass) + "\\">" + escapeHtml(callClass) + "</span>";
+  }}
+
   function fileSelectionLink(filePath, label) {{
     return "<a href=\\"#\\" data-file-path=\\"" + escapeHtml(filePath) + "\\">" + escapeHtml(label || filePath) + "</a>";
   }}
 
-  function overviewEdgeKey(fromFile, toFile) {{
-    return text(fromFile) + "\\n" + text(toFile);
+  function groupSelectionLink(groupId) {{
+    const group = groupById.get(groupId);
+    return "<a href=\\"#\\" data-group-id=\\"" + escapeHtml(groupId) + "\\">" + escapeHtml(group ? group.title : groupId) + "</a>";
   }}
 
-  function buildFileEdges(sourceEdges) {{
-    const edgeMap = new Map();
-    for (const edge of sourceEdges) {{
-      if (edge.callerFile === edge.calleeFile) continue;
-      const key = overviewEdgeKey(edge.callerFile, edge.calleeFile);
-      const current = edgeMap.get(key) || {{
-        id: key,
-        source: edge.callerFile,
-        target: edge.calleeFile,
-        fromFile: edge.callerFile,
-        toFile: edge.calleeFile,
-        weight: 0,
-        label: ""
-      }};
-      current.weight += 1;
-      current.label = String(current.weight);
-      edgeMap.set(key, current);
-    }}
-    return Array.from(edgeMap.values()).sort((a, b) => compareText(a.fromFile, b.fromFile) || compareText(a.toFile, b.toFile));
+  function boxSelectionLink(boxId) {{
+    return isGroupBox(boxId) ? groupSelectionLink(boxId) : fileSelectionLink(boxId, boxId);
   }}
 
-  function graphFunctionWeight(fn) {{
-    const rank = Number(fn.dependencyRank);
-    if (!Number.isFinite(rank)) return 10;
-    return Math.max(2, Math.min(10, rank + 1));
+  function elementButton(element) {{
+    return "<button type=\\"button\\" class=\\"dep-neighbor-button\\" data-element-id=\\"" + escapeHtml(element.id) + "\\">" + escapeHtml(element.name) + "</button>";
   }}
+
+  // 関数の大きさは、呼び出しの分類で変える。そのほかの種類は同じ大きさにする。
+  const CALL_CLASS_WEIGHTS = new Map([
+    ["leaf-static", 2],
+    ["include-static-leaf", 2],
+    ["include-internal-static-leaf", 2],
+    ["leaf-global", 2],
+    ["file-local", 3],
+    ["libsrc-file-caller", 4],
+    ["src-file-caller", 5],
+    ["other-to-libsrc-caller", 6],
+    ["cross-area-caller", 7],
+    ["cycle", 10]
+  ]);
+
+  function graphElementWeight(element) {{
+    return CALL_CLASS_WEIGHTS.get(element.callClass) || 3;
+  }}
+
+  // 要素の枠線の太さ [px]。範囲 (影響しうる範囲) が広いほど太くする。
+  const SCOPE_BORDER_WIDTHS = {{ file: 1, module: 2, app: 3, public: 5 }};
+  // グループの親子の線の太さ [px] と、一点鎖線の並び (線、空き、点、空き)。
+  const GROUP_PARENT_EDGE_WIDTH = 4;
+  const GROUP_PARENT_DASH_PATTERN = [14, 5, 3, 5];
 
   function graphStyle(opts) {{
     const colors = graphColors();
     // トランジションは「クラス変更後の計算済みスタイル」に定義がある場合のみ補間される。
     //   - ミュート クラスに定義 -> ミュート化 (非強調側) はフェード、ミュート解除
-    //     (関連関数・親ファイルの強調復帰) は即時反映。
+    //     (関連する要素・親の箱の強調復帰) は即時反映。
     //   - dep-overview-fade は選択解除 (選択中 -> 無選択) の Phase C でのみ一時付与され、
     //     ミュート解除を通常表示へフェードで戻す (フェード完了後にクラスを除去する)。
     //     スタイルシート差し替え (fromJson) はトランジションを伴わず適用されるため、
@@ -4273,6 +5005,20 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     //     色を即時確定するために使う。
     const fadeMode = (opts && opts.fadeMode) || "muted";
     const transitionMs = fadeMode === "none" ? "0ms" : OVERVIEW_FADE_MS + "ms";
+    const edgeColor = (color) => ({{
+      "line-color": color,
+      "target-arrow-color": color,
+      "source-arrow-color": color,
+      "color": color
+    }});
+    const nodeColor = (background, border) => ({{ "background-color": background, "border-color": border }});
+    // 選択は枠の外側の輪郭線で示す。枠線の太さは範囲 (影響しうる範囲) を示すために使う。
+    const selectionStyle = {{
+      "outline-width": 3,
+      "outline-offset": 3,
+      "outline-color": colors.emphasisEdge,
+      "outline-opacity": 1
+    }};
     const baseNodeStyle = {{
       "label": "data(label)",
       "font-size": 11,
@@ -4294,10 +5040,10 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       "curve-style": "bezier",
       "target-arrow-shape": "triangle",
       "target-arrow-color": colors.edge,
+      "source-arrow-color": colors.edge,
       "line-color": colors.edge,
       "opacity": 1,
-      "width": "mapData(weight, 1, 8, 1, 5)",
-      "label": "data(label)",
+      "width": 1,
       "font-size": 10,
       "color": colors.edge,
       "text-background-color": colors.labelBackground,
@@ -4317,6 +5063,14 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
         style: baseEdgeStyle
       }},
       {{
+        // 件数と太さは、箱の間の線だけが持つ。
+        selector: "edge[label]",
+        style: {{
+          "label": "data(label)",
+          "width": "mapData(weight, 1, 8, 1, 5)"
+        }}
+      }},
+      {{
         selector: "node.dep-overview-fade",
         style: {{
           "transition-property": "background-color, border-color, color",
@@ -4326,26 +5080,33 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       {{
         selector: "edge.dep-overview-fade",
         style: {{
-          "transition-property": "line-color, target-arrow-color, color",
+          "transition-property": "line-color, target-arrow-color, source-arrow-color, color",
           "transition-duration": transitionMs
         }}
       }},
       {{
-        selector: ".dep-leaf-node, .dep-local-node, .dep-caller-node, .dep-danger-node",
+        selector: ".dep-element-node",
         style: {{
           "z-index": 4,
           "z-compound-depth": "top"
         }}
       }},
-      {{ selector: ".dep-leaf-node", style: {{ "background-color": colors.leafBackground, "border-color": colors.leafBorder }} }},
-      {{ selector: ".dep-local-node", style: {{ "background-color": colors.localBackground, "border-color": colors.localBorder }} }},
-      {{ selector: ".dep-caller-node", style: {{ "background-color": colors.callerBackground, "border-color": colors.callerBorder }} }},
-      {{ selector: ".dep-danger-node", style: {{ "background-color": colors.dangerBackground, "border-color": colors.dangerBorder }} }},
-      {{ selector: ".dep-file-node", style: {{ "background-color": colors.fileBackground, "border-color": colors.fileBorder, "z-index": 1 }} }},
-      {{ selector: ".dep-center-node", style: {{ "border-width": 2 }} }},
-      {{ selector: ".dep-upstream-node", style: {{ "shape": "round-rectangle" }} }},
-      {{ selector: ".dep-downstream-node", style: {{ "shape": "ellipse" }} }},
-      {{ selector: ".dep-both-node", style: {{ "shape": "diamond" }} }},
+      {{ selector: ".dep-kind-macro", style: Object.assign({{ "shape": "hexagon" }}, nodeColor(colors.macroBackground, colors.macroBorder)) }},
+      {{ selector: ".dep-kind-constant", style: Object.assign({{ "shape": "rectangle" }}, nodeColor(colors.valueBackground, colors.valueBorder)) }},
+      {{ selector: ".dep-kind-variable", style: Object.assign({{ "shape": "round-rectangle" }}, nodeColor(colors.valueBackground, colors.valueBorder)) }},
+      {{ selector: ".dep-kind-enum", style: Object.assign({{ "shape": "octagon" }}, nodeColor(colors.enumBackground, colors.enumBorder)) }},
+      {{ selector: ".dep-kind-type", style: Object.assign({{ "shape": "barrel" }}, nodeColor(colors.typeBackground, colors.typeBorder)) }},
+      {{ selector: ".dep-kind-alias", style: Object.assign({{ "shape": "rhomboid" }}, nodeColor(colors.typeBackground, colors.typeBorder)) }},
+      {{ selector: ".dep-leaf-node", style: nodeColor(colors.leafBackground, colors.leafBorder) }},
+      {{ selector: ".dep-local-node", style: nodeColor(colors.localBackground, colors.localBorder) }},
+      {{ selector: ".dep-caller-node", style: nodeColor(colors.callerBackground, colors.callerBorder) }},
+      {{ selector: ".dep-danger-node", style: nodeColor(colors.dangerBackground, colors.dangerBorder) }},
+      {{ selector: ".dep-scope-file", style: {{ "border-width": SCOPE_BORDER_WIDTHS.file }} }},
+      {{ selector: ".dep-scope-module", style: {{ "border-width": SCOPE_BORDER_WIDTHS.module }} }},
+      {{ selector: ".dep-scope-app", style: {{ "border-width": SCOPE_BORDER_WIDTHS.app }} }},
+      {{ selector: ".dep-scope-public", style: {{ "border-width": SCOPE_BORDER_WIDTHS.public }} }},
+      {{ selector: ".dep-box-node", style: {{ "background-color": colors.fileBackground, "border-color": colors.fileBorder, "z-index": 1 }} }},
+      {{ selector: ".dep-group-node", style: {{ "shape": "round-rectangle" }} }},
       {{
         selector: "$node > node",
         style: {{
@@ -4367,8 +5128,9 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       }},
       {{ selector: ".dep-file-library-node", style: {{ "background-color": colors.libraryBackground, "border-color": colors.libraryBorder }} }},
       {{ selector: ".dep-file-source-node", style: {{ "background-color": colors.sourceBackground, "border-color": colors.sourceBorder }} }},
+      {{ selector: ".dep-group-node", style: {{ "background-color": colors.groupBackground, "border-color": colors.groupBorder }} }},
       {{
-        selector: ".dep-file-node-muted",
+        selector: ".dep-box-node-muted",
         style: {{
           "background-color": colors.mutedFileBackground,
           "border-color": colors.mutedFileBorder,
@@ -4379,57 +5141,63 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
         }}
       }},
       {{
-        selector: ".dep-file-node-muted.dep-file-library-node",
+        selector: ".dep-box-node-muted.dep-file-library-node",
         style: {{
           "background-color": colors.mutedLibraryBackground,
           "border-color": colors.mutedLibraryBorder
         }}
       }},
       {{
-        selector: ".dep-file-node-muted.dep-file-source-node",
+        selector: ".dep-box-node-muted.dep-file-source-node",
         style: {{
           "background-color": colors.mutedSourceBackground,
           "border-color": colors.mutedSourceBorder
         }}
       }},
       {{
+        selector: ".dep-box-node-muted.dep-group-node",
+        style: {{
+          "background-color": colors.mutedGroupBackground,
+          "border-color": colors.mutedGroupBorder
+        }}
+      }},
+      {{ selector: ".dep-relation-use", style: {{ "line-style": "dashed" }} }},
+      {{ selector: ".dep-relation-contain", style: {{ "source-arrow-shape": "diamond" }} }},
+      {{ selector: ".dep-relation-define", style: {{ "line-style": "dotted" }} }},
+      {{
+        // 太い一点鎖線。依存の線ではないため、矢印を付けず、操作の対象にもしない。
+        selector: ".dep-group-parent-edge",
+        style: Object.assign(edgeColor(colors.groupEdge), {{
+          "width": GROUP_PARENT_EDGE_WIDTH,
+          "line-style": "dashed",
+          "line-dash-pattern": GROUP_PARENT_DASH_PATTERN,
+          "target-arrow-shape": "none",
+          "events": "no",
+          "z-index": -1
+        }})
+      }},
+      {{
         selector: ".dep-base-edge-muted",
         style: {{
           "line-color": colors.mutedEdge,
           "target-arrow-color": colors.mutedEdge,
+          "source-arrow-color": colors.mutedEdge,
           "color": colors.mutedEdge,
-          "transition-property": "line-color, target-arrow-color, color",
+          "transition-property": "line-color, target-arrow-color, source-arrow-color, color",
           "transition-duration": transitionMs,
           "z-index": -2
         }}
       }},
       {{
-        selector: ".dep-emphasis-edge",
-        style: {{
-          "line-color": colors.emphasisEdge,
-          "target-arrow-color": colors.emphasisEdge,
-          "color": colors.emphasisEdge,
-          "z-index": 2
-        }}
+        selector: ".dep-emphasis-edge, .dep-selected-edge",
+        style: Object.assign(edgeColor(colors.emphasisEdge), {{ "z-index": 2 }})
       }},
       {{
-        selector: ".dep-selected-edge",
-        style: {{
-          "line-color": colors.emphasisEdge,
-          "target-arrow-color": colors.emphasisEdge,
-          "color": colors.emphasisEdge,
-          "z-index": 2
-        }}
-      }},
-      {{
-        selector: ".dep-function-edge",
-        style: {{
-          "line-color": colors.emphasisEdge,
-          "target-arrow-color": colors.emphasisEdge,
-          "color": colors.emphasisEdge,
+        selector: ".dep-route-edge",
+        style: Object.assign(edgeColor(colors.emphasisEdge), {{
           "z-compound-depth": "top",
           "z-index": 3
-        }}
+        }})
       }},
       {{
         selector: ".dep-pull-edge",
@@ -4441,13 +5209,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
           "curve-style": "straight"
         }}
       }},
-      {{
-        selector: ".dep-selected-file",
-        style: {{
-          "border-width": 2
-        }}
-      }},
-      {{ selector: ":selected", style: {{ "border-width": 2 }} }}
+      {{ selector: ".dep-selected-element, .dep-selected-box", style: selectionStyle }}
     ];
   }}
 
@@ -4505,19 +5267,19 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
 
   function updateOverviewDepthMenuChecks() {{
     if (!overviewGraphMenu) return;
-    const callerValue = overviewDepthAttrValue(overviewCallerDepth);
-    const calleeValue = overviewDepthAttrValue(overviewCalleeDepth);
-    for (const item of overviewGraphMenu.querySelectorAll("[data-caller-depth]")) {{
-      item.classList.toggle("checked", item.getAttribute("data-caller-depth") === callerValue);
+    const userValue = overviewDepthAttrValue(overviewUserDepth);
+    const dependencyValue = overviewDepthAttrValue(overviewDependencyDepth);
+    for (const item of overviewGraphMenu.querySelectorAll("[data-user-depth]")) {{
+      item.classList.toggle("checked", item.getAttribute("data-user-depth") === userValue);
     }}
-    for (const item of overviewGraphMenu.querySelectorAll("[data-callee-depth]")) {{
-      item.classList.toggle("checked", item.getAttribute("data-callee-depth") === calleeValue);
+    for (const item of overviewGraphMenu.querySelectorAll("[data-dependency-depth]")) {{
+      item.classList.toggle("checked", item.getAttribute("data-dependency-depth") === dependencyValue);
     }}
   }}
 
   function applyOverviewGraphMenuScope(scope) {{
     if (!overviewGraphMenu) return;
-    // 各項目は data-menu-scope を持つ。背景の右クリックでは background、ファイル ノードの
+    // 各項目は data-menu-scope を持つ。背景の右クリックでは background、箱のノードの
     // 右クリックでは node の項目だけ表示する。未指定の項目は常に表示する。
     for (const item of overviewGraphMenu.querySelectorAll("[data-menu-scope]")) {{
       const itemScope = item.getAttribute("data-menu-scope");
@@ -4542,25 +5304,39 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
 
   function updateOverviewHiddenNotice() {{
     if (!overviewHiddenNotice) return;
-    overviewHiddenNotice.classList.toggle("visible", hiddenOverviewFiles.size > 0);
+    overviewHiddenNotice.classList.toggle("visible", hiddenOverviewBoxes.size > 0);
   }}
 
-  function hideOverviewFile(filePath) {{
-    if (!filePath || hiddenOverviewFiles.has(filePath)) return;
+  // 選択中の要素、箱、線が表示条件に合わないときと、表示する要素がないときの案内を更新する。
+  function updateOverviewSelectionNotice() {{
+    let matches = true;
+    if (selectedId) {{
+      matches = view.ids.has(selectedId);
+    }} else if (selectedEdgeKey) {{
+      matches = overviewBoxModel().edgeByKey.has(selectedEdgeKey);
+    }} else if (selectedBoxId()) {{
+      matches = overviewBoxModel().boxIdSet.has(selectedBoxId());
+    }}
+    overviewSelectionNotice.hidden = matches;
+    overviewEmptyNotice.hidden = view.elements.length > 0;
+  }}
+
+  function hideOverviewBox(boxId) {{
+    if (!boxId || hiddenOverviewBoxes.has(boxId)) return;
     // レイアウト計算中 (seed の窓内) の非表示は、実行中レイアウトを中止して操作を反映した上で、
-    // 取り残された seed 関数を再レイアウトする。定常状態の通常非表示では再 sync せず、不要な
+    // seed の位置に取り残された要素を再レイアウトする。定常状態の通常非表示では再 sync せず、不要な
     // 再レイアウトとちらつきを避ける。
     const resyncForInterrupt = Boolean(overviewActiveLayout ||
       (overviewPositionAnimation && overviewPositionAnimation.active));
     let savedPosition = null;
     if (overviewCy) {{
-      const node = overviewCy.getElementById(filePath);
+      const node = overviewCy.getElementById(boxId);
       if (node && node.length) {{
         const position = node.position();
         savedPosition = {{ x: position.x, y: position.y }};
         // UI 用語は「非表示」だが、描画を軽くするため実体を削除する。compound 子の
-        // 関数ノードと接続エッジは Cytoscape が連動して削除する。割り込み時はここで削除せず、
-        // 再 sync の stale 削除に委ねる (layoutNeeded が立ち、中止された関数が Phase B へ再投入される)。
+        // 要素のノードと接続エッジは Cytoscape が連動して削除する。割り込み時はここで削除せず、
+        // 再 sync の stale 削除に委ねる (layoutNeeded が立ち、中止された要素が Phase B へ再投入される)。
         if (!resyncForInterrupt) {{
           overviewCy.batch(() => {{
             node.remove();
@@ -4568,18 +5344,18 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
         }}
       }}
     }}
-    hiddenOverviewFiles.set(filePath, savedPosition);
+    hiddenOverviewBoxes.set(boxId, savedPosition);
     updateOverviewHiddenNotice();
     if (resyncForInterrupt) forceRenderOverviewGraph();
   }}
 
-  // 非表示ファイルをすべて元の位置に再表示する。選択状態や詳細ペインは変えない。
-  function revealAllOverviewFiles() {{
-    if (hiddenOverviewFiles.size === 0) return;
-    for (const [path, position] of hiddenOverviewFiles) {{
-      if (position) overviewRestorePositions.set(path, position);
+  // 非表示の箱をすべて元の位置に再表示する。選択状態や詳細ペインは変えない。
+  function revealAllOverviewBoxes() {{
+    if (hiddenOverviewBoxes.size === 0) return;
+    for (const [boxId, position] of hiddenOverviewBoxes) {{
+      if (position) overviewRestorePositions.set(boxId, position);
     }}
-    hiddenOverviewFiles.clear();
+    hiddenOverviewBoxes.clear();
     updateOverviewHiddenNotice();
     forceRenderOverviewGraph();
   }}
@@ -4711,9 +5487,125 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }});
   }}
 
+  // --- 凡例 ---
+  const legend = document.getElementById("overviewLegend");
+  const legendHeader = document.getElementById("overviewLegendHeader");
+  const legendBody = document.getElementById("overviewLegendBody");
+  const legendToggle = document.getElementById("overviewLegendToggle");
+  const legendCollapse = document.getElementById("overviewLegendCollapse");
+  // 見出しを押した位置と、枠の左上との差。ドラッグしていないときは null。
+  let legendDragOffset = null;
+  let legendWasPlaced = false;
+
+  function legendNodeSvg(shape, background, border, borderWidth, isSelected) {{
+    const attributes = " fill=\\"" + escapeXml(background) + "\\" stroke=\\"" + escapeXml(border) + "\\" stroke-width=\\"" + borderWidth + "\\"";
+    const outline = " fill=\\"none\\" stroke=\\"" + escapeXml(graphColors().emphasisEdge) + "\\" stroke-width=\\"3\\"";
+    return "<svg width=\\"64\\" height=\\"30\\" viewBox=\\"0 0 64 30\\" aria-hidden=\\"true\\">" +
+      svgShape(shape, 32, 15, isSelected ? 28 : 34, isSelected ? 14 : 20, attributes) +
+      (isSelected ? svgShape(shape, 32, 15, 40, 26, outline) : "") + "</svg>";
+  }}
+
+  function legendEdgeSvg(color, width, dashArray, options) {{
+    const y = 12;
+    const attributes = " stroke=\\"" + escapeXml(color) + "\\" stroke-width=\\"" + width + "\\"";
+    const start = options.diamond ? 14 : 2;
+    const end = options.arrow ? 54 : 62;
+    return "<svg width=\\"64\\" height=\\"24\\" viewBox=\\"0 0 64 24\\" aria-hidden=\\"true\\">" +
+      "<line x1=\\"" + start + "\\" y1=\\"" + y + "\\" x2=\\"" + end + "\\" y2=\\"" + y + "\\"" + attributes + (dashArray ? " stroke-dasharray=\\"" + dashArray + "\\"" : "") + "/>" +
+      (options.diamond ? "<polygon points=\\"2,12 8,8 14,12 8,16\\" fill=\\"" + escapeXml(color) + "\\"/>" : "") +
+      (options.arrow ? "<polygon points=\\"62,12 53,7 53,17\\" fill=\\"" + escapeXml(color) + "\\"/>" : "") +
+      (options.label
+        ? "<rect x=\\"22\\" y=\\"4\\" width=\\"16\\" height=\\"16\\" fill=\\"" + escapeXml(graphColors().labelBackground) + "\\"/>" + svgText(options.label, 30, 13, 11, color, "middle")
+        : "") + "</svg>";
+  }}
+
+  // 図の色と形は、マップのスタイルと同じ値から作る。テーマを切り替えたときに作り直す。
+  function renderLegend() {{
+    if (!legend || legend.hidden) return;
+    const c = graphColors();
+    const widths = SCOPE_BORDER_WIDTHS;
+    const relationSvg = {{
+      call: legendEdgeSvg(c.edge, 1.6, "", {{ arrow: true }}),
+      use: legendEdgeSvg(c.edge, 1.6, "6 3", {{ arrow: true }}),
+      contain: legendEdgeSvg(c.edge, 1.6, "", {{ arrow: true, diamond: true }}),
+      define: legendEdgeSvg(c.edge, 1.6, "1.6 2.6", {{ arrow: true }})
+    }};
+    const sections = [
+      ["要素の種類", [
+        [legendNodeSvg("ellipse", c.leafBackground, c.leafBorder, 1), "関数 (色は下の「関数の色」)"],
+        [legendNodeSvg("hexagon", c.macroBackground, c.macroBorder, 1), "マクロ"],
+        [legendNodeSvg("rectangle", c.valueBackground, c.valueBorder, 1), "定数"],
+        [legendNodeSvg("round-rectangle", c.valueBackground, c.valueBorder, 1), "変数"],
+        [legendNodeSvg("octagon", c.enumBackground, c.enumBorder, 1), "enum"],
+        [legendNodeSvg("barrel", c.typeBackground, c.typeBorder, 1), "型 (struct など)"],
+        [legendNodeSvg("rhomboid", c.typeBackground, c.typeBorder, 1), "型の別名"]
+      ]],
+      ["関数の色 (呼び出しの分類)", [
+        [legendNodeSvg("ellipse", c.leafBackground, c.leafBorder, 1), "対象範囲の関数を呼び出さない"],
+        [legendNodeSvg("ellipse", c.localBackground, c.localBorder, 1), "同じファイルの関数だけを呼び出す"],
+        [legendNodeSvg("ellipse", c.callerBackground, c.callerBorder, 1), "別のファイルの関数を呼び出す"]
+      ]],
+      ["循環", [
+        [legendNodeSvg("ellipse", c.dangerBackground, c.dangerBorder, 1), "循環に含まれる要素 (形は種類のまま)"]
+      ]],
+      ["影響しうる範囲 (枠線の太さ)", ELEMENT_SCOPES.slice().reverse().map((scope) => (
+        [legendNodeSvg("ellipse", c.leafBackground, c.leafBorder, widths[scope.value]), scope.label]
+      ))],
+      ["要素の間の線", EDGE_RELATIONS.map((relation) => [relationSvg[relation.value], relation.label])],
+      ["箱の間の線", [
+        [legendEdgeSvg(c.edge, 2, "", {{ arrow: true, label: "3" }}), "依存をまとめた線 (数字は件数)"],
+        [legendEdgeSvg(c.groupEdge, GROUP_PARENT_EDGE_WIDTH, GROUP_PARENT_DASH_PATTERN.join(" "), {{}}), "グループの親子"]
+      ]],
+      ["そのほか", [
+        ["<svg width=\\"64\\" height=\\"30\\" viewBox=\\"0 0 64 30\\" aria-hidden=\\"true\\">" + svgText("⇢ 名前", 32, 15, 13, c.text, "middle") + "</svg>", "中継のマクロ (中身から関数を呼び出す)"],
+        [legendNodeSvg("ellipse", c.leafBackground, c.leafBorder, 1, true), "選択中の要素と箱"]
+      ]]
+    ];
+    legendBody.innerHTML = sections.map((section) => (
+      "<h3>" + escapeHtml(section[0]) + "</h3><ul>" +
+      section[1].map((item) => "<li>" + item[0] + "<span>" + escapeHtml(item[1]) + "</span></li>").join("") + "</ul>"
+    )).join("");
+  }}
+
+  // 凡例の枠を動かす。ウィンドウの外へ出ない位置に制限する。
+  function moveLegend(left, top) {{
+    const margin = 8;
+    const rect = legend.getBoundingClientRect();
+    legend.style.left = Math.max(margin, Math.min(left, window.innerWidth - rect.width - margin)) + "px";
+    legend.style.top = Math.max(margin, Math.min(top, window.innerHeight - rect.height - margin)) + "px";
+  }}
+
+  function keepLegendInWindow() {{
+    const rect = legend.getBoundingClientRect();
+    // 閉じているときと、別のタブを開いているときは、大きさが 0 になる。
+    if (rect.width === 0) return;
+    moveLegend(rect.left, rect.top);
+  }}
+
+  function toggleLegend() {{
+    legend.hidden = !legend.hidden;
+    legendToggle.setAttribute("aria-pressed", legend.hidden ? "false" : "true");
+    if (legend.hidden) return;
+    renderLegend();
+    if (legendWasPlaced) {{
+      keepLegendInWindow();
+      return;
+    }}
+    legendWasPlaced = true;
+    const map = overviewGraph.getBoundingClientRect();
+    moveLegend(map.right - legend.getBoundingClientRect().width - 10, map.top + 10);
+  }}
+
+  function toggleLegendBody() {{
+    const isCollapsed = legend.classList.toggle("collapsed");
+    legendCollapse.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
+    legendCollapse.textContent = isCollapsed ? "広げる" : "折りたたむ";
+    keepLegendInWindow();
+  }}
+
   function resetOverviewGraphState() {{
-    overviewCallerDepth = 1;
-    overviewCalleeDepth = 1;
+    overviewUserDepth = 1;
+    overviewDependencyDepth = 1;
     clearSelection();
   }}
 
@@ -4723,11 +5615,11 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return Number.isFinite(parsed) ? parsed : 1;
   }}
 
-  // 呼び出し元/先の表示深さを変更する。関数選択中はマップへ即時反映する。
+  // 使用元と使用先の表示深さを変更する。要素の選択中はマップへ即時反映する。
   function setOverviewDepth(kind, value) {{
     const depth = parseOverviewDepthValue(value);
-    const changed = kind === "caller" ? depth !== overviewCallerDepth : depth !== overviewCalleeDepth;
-    if (kind === "caller") overviewCallerDepth = depth; else overviewCalleeDepth = depth;
+    const changed = kind === "user" ? depth !== overviewUserDepth : depth !== overviewDependencyDepth;
+    if (kind === "user") overviewUserDepth = depth; else overviewDependencyDepth = depth;
     if (!changed) return;
     if (selectedId && activeTab === "overviewPanel") forceRenderOverviewGraph();
   }}
@@ -4745,8 +5637,8 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       resetOverviewGraphState();
       return true;
     }}
-    if (action === "hide-file") {{
-      if (overviewMenuTargetFile) hideOverviewFile(overviewMenuTargetFile);
+    if (action === "hide-box") {{
+      if (overviewMenuTargetBox) hideOverviewBox(overviewMenuTargetBox);
       return true;
     }}
     return false;
@@ -4811,22 +5703,52 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }};
   }}
 
+  // 要素の形の頂点。中心を原点とし、幅と高さの半分を 1 とする。Cytoscape の形と同じ並びである。
+  const NODE_SHAPE_POINTS = {{
+    "hexagon": [[-1, 0], [-0.5, -1], [0.5, -1], [1, 0], [0.5, 1], [-0.5, 1]],
+    "rectangle": [[-1, -1], [1, -1], [1, 1], [-1, 1]],
+    "octagon": [[-1, -0.414], [-0.414, -1], [0.414, -1], [1, -0.414], [1, 0.414], [0.414, 1], [-0.414, 1], [-1, 0.414]],
+    "rhomboid": [[-1, -1], [0.333, -1], [1, 1], [-0.333, 1]]
+  }};
+
+  function svgShape(shape, x, y, width, height, attributes) {{
+    const hw = width / 2;
+    const hh = height / 2;
+    const points = NODE_SHAPE_POINTS[shape];
+    if (points) {{
+      const coordinates = points.map((point) => (x + point[0] * hw).toFixed(2) + "," + (y + point[1] * hh).toFixed(2));
+      return "<polygon points=\\"" + coordinates.join(" ") + "\\"" + attributes + "/>";
+    }}
+    if (shape === "barrel") {{
+      const curve = Math.min(8, hh / 2);
+      const left = x - hw;
+      const right = x + hw;
+      const top = y - hh;
+      const bottom = y + hh;
+      const path = [
+        "M", left, top + curve, "Q", left, top, left + curve * 2, top, "L", right - curve * 2, top, "Q", right, top, right, top + curve,
+        "L", right, bottom - curve, "Q", right, bottom, right - curve * 2, bottom, "L", left + curve * 2, bottom, "Q", left, bottom, left, bottom - curve, "Z"
+      ].map((part) => (typeof part === "number" ? part.toFixed(2) : part)).join(" ");
+      return "<path d=\\"" + path + "\\"" + attributes + "/>";
+    }}
+    if (shape === "round-rectangle") {{
+      return "<rect x=\\"" + (x - hw).toFixed(2) + "\\" y=\\"" + (y - hh).toFixed(2) + "\\" width=\\"" + width.toFixed(2) + "\\" height=\\"" + height.toFixed(2) + "\\" rx=\\"10\\" ry=\\"10\\"" + attributes + "/>";
+    }}
+    return "<ellipse cx=\\"" + x.toFixed(2) + "\\" cy=\\"" + y.toFixed(2) + "\\" rx=\\"" + hw.toFixed(2) + "\\" ry=\\"" + hh.toFixed(2) + "\\"" + attributes + "/>";
+  }}
+
   function svgShapeForNode(node, point, width, height, fill, stroke, strokeWidth) {{
-    const shape = graphStyleValue(node, "shape", "ellipse");
+    const shape = node.isParent() ? "round-rectangle" : graphStyleValue(node, "shape", "ellipse");
     const attrs = " fill=\\"" + escapeXml(fill) + "\\" stroke=\\"" + escapeXml(stroke) + "\\" stroke-width=\\"" + escapeXml(strokeWidth) + "\\"";
-    if (shape === "diamond") {{
-      const x = point.x;
-      const y = point.y;
-      const hw = width / 2;
-      const hh = height / 2;
-      return "<polygon points=\\"" + [x, y - hh, x + hw, y, x, y + hh, x - hw, y].map((value) => Number(value).toFixed(2)).join(" ") + "\\"" + attrs + "/>";
-    }}
-    if (shape === "round-rectangle" || shape === "roundrectangle" || node.isParent()) {{
-      const x = point.x - width / 2;
-      const y = point.y - height / 2;
-      return "<rect x=\\"" + x.toFixed(2) + "\\" y=\\"" + y.toFixed(2) + "\\" width=\\"" + width.toFixed(2) + "\\" height=\\"" + height.toFixed(2) + "\\" rx=\\"10\\" ry=\\"10\\"" + attrs + "/>";
-    }}
-    return "<ellipse cx=\\"" + point.x.toFixed(2) + "\\" cy=\\"" + point.y.toFixed(2) + "\\" rx=\\"" + (width / 2).toFixed(2) + "\\" ry=\\"" + (height / 2).toFixed(2) + "\\"" + attrs + "/>";
+    return svgShape(shape, point.x, point.y, width, height, attrs);
+  }}
+
+  // 線の種類に対応する stroke-dasharray。実線では空文字列。
+  function svgDashArray(edge) {{
+    if (edge.hasClass("dep-group-parent-edge")) return GROUP_PARENT_DASH_PATTERN.join(" ");
+    const lineStyle = graphStyleValue(edge, "line-style", "solid");
+    if (lineStyle === "dashed") return "6 3";
+    return lineStyle === "dotted" ? "1 2" : "";
   }}
 
   function svgText(label, x, y, fontSize, color, anchor) {{
@@ -4882,8 +5804,8 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     const label = edge.data("label");
     const fontSize = graphStyleNumber(edge, "font-size", 10);
     const color = graphStyleValue(edge, "color", "#111827");
-    return "<line x1=\\"" + start.x.toFixed(2) + "\\" y1=\\"" + start.y.toFixed(2) + "\\" x2=\\"" + end.x.toFixed(2) + "\\" y2=\\"" + end.y.toFixed(2) + "\\" stroke=\\"" + escapeXml(stroke) + "\\" stroke-width=\\"" + escapeXml(strokeWidth) + "\\" opacity=\\"" + escapeXml(opacity) + "\\"/>" +
-      svgArrow(start, end, Math.max(7, strokeWidth + 6), stroke, opacity) +
+    return "<line x1=\\"" + start.x.toFixed(2) + "\\" y1=\\"" + start.y.toFixed(2) + "\\" x2=\\"" + end.x.toFixed(2) + "\\" y2=\\"" + end.y.toFixed(2) + "\\" stroke=\\"" + escapeXml(stroke) + "\\" stroke-width=\\"" + escapeXml(strokeWidth) + "\\" opacity=\\"" + escapeXml(opacity) + "\\"" + (svgDashArray(edge) ? " stroke-dasharray=\\"" + svgDashArray(edge) + "\\"" : "") + "/>" +
+      (edge.hasClass("dep-group-parent-edge") ? "" : svgArrow(start, end, Math.max(7, strokeWidth + 6), stroke, opacity)) +
       (label ? "<rect x=\\"" + (midX - 10).toFixed(2) + "\\" y=\\"" + (midY - 8).toFixed(2) + "\\" width=\\"20\\" height=\\"16\\" rx=\\"3\\" fill=\\"" + escapeXml(cssVar("--dep-graph-label-bg") || "#ffffff") + "\\" opacity=\\"0.85\\"/>" + svgText(label, midX, midY, fontSize, color, "middle") : "");
   }}
 
@@ -4891,24 +5813,24 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     if (!overviewCy) return [];
     const visibleEdges = overviewCy.edges(":visible");
     const visibleNodes = overviewCy.nodes(":visible");
-    const mutedFileEdges = visibleEdges
-      .filter((edge) => !edge.hasClass("dep-function-edge") && edge.hasClass("dep-base-edge-muted"))
+    const mutedBoxEdges = visibleEdges
+      .filter((edge) => !edge.hasClass("dep-route-edge") && edge.hasClass("dep-base-edge-muted"))
       .toArray();
-    const mutedFileNodes = visibleNodes
-      .filter((node) => !node.isParent() && node.hasClass("dep-file-node") && node.hasClass("dep-file-node-muted"))
+    const mutedBoxNodes = visibleNodes
+      .filter((node) => !node.isParent() && node.hasClass("dep-box-node") && node.hasClass("dep-box-node-muted"))
       .toArray();
-    const fileEdges = visibleEdges
-      .filter((edge) => !edge.hasClass("dep-function-edge") && !edge.hasClass("dep-base-edge-muted") && !edge.hasClass("dep-emphasis-edge") && !edge.hasClass("dep-selected-edge"))
+    const boxEdges = visibleEdges
+      .filter((edge) => !edge.hasClass("dep-route-edge") && !edge.hasClass("dep-base-edge-muted") && !edge.hasClass("dep-emphasis-edge") && !edge.hasClass("dep-selected-edge"))
       .toArray();
-    const fileOverviewNodes = visibleNodes
-      .filter((node) => !node.isParent() && node.hasClass("dep-file-node") && !node.hasClass("dep-file-node-muted"))
+    const boxNodes = visibleNodes
+      .filter((node) => !node.isParent() && node.hasClass("dep-box-node") && !node.hasClass("dep-box-node-muted"))
       .toArray();
-    const fileDetailNodes = visibleNodes.filter((node) => node.isParent()).toArray();
+    const expandedBoxNodes = visibleNodes.filter((node) => node.isParent()).toArray();
     const emphasisEdges = visibleEdges
-      .filter((edge) => edge.hasClass("dep-function-edge") || edge.hasClass("dep-emphasis-edge") || edge.hasClass("dep-selected-edge"))
+      .filter((edge) => edge.hasClass("dep-route-edge") || edge.hasClass("dep-emphasis-edge") || edge.hasClass("dep-selected-edge"))
       .toArray();
-    const functionNodes = visibleNodes.filter((node) => !node.isParent() && !node.hasClass("dep-file-node")).toArray();
-    return mutedFileEdges.concat(mutedFileNodes, fileEdges, fileOverviewNodes, fileDetailNodes, emphasisEdges, functionNodes);
+    const elementNodes = visibleNodes.filter((node) => !node.isParent() && !node.hasClass("dep-box-node")).toArray();
+    return mutedBoxEdges.concat(mutedBoxNodes, boxEdges, boxNodes, expandedBoxNodes, emphasisEdges, elementNodes);
   }}
 
   function buildOverviewSvg(scope) {{
@@ -4958,288 +5880,185 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     document.body.removeChild(tmp);
   }}
 
-  function renderOverviewDetail(filePath) {{
-    const file = fileByPath.get(filePath) || {{}};
-    const rows = (functionsByFile.get(filePath) || []).slice().sort((a, b) => compareBaseOrder(a, b));
-    const items = rows
-      .map((fn) => "<li><button type=\\"button\\" class=\\"dep-neighbor-button\\" data-function-id=\\"" + escapeHtml(fn.id) + "\\">" + escapeHtml(fn.name) + "</button> <small>" + escapeHtml(fn.dependencyClass) + "</small></li>")
-      .join("");
-    overviewDetail.innerHTML =
-      "<h2>" + escapeHtml(shortPath(filePath)) + "</h2>" +
-      (file.brief ? "<p class=\\"dep-brief\\">" + escapeHtml(file.brief) + "</p>" : "") +
-      "<dl>" +
-      "<dt>領域</dt><dd>" + areaBadge(file.dominantArea || "") + "</dd>" +
-      "<dt>ファイル</dt><dd>" + escapeHtml(filePath) + "</dd>" +
-      "<dt>export</dt><dd>" + escapeHtml(file.exportCount || 0) + "</dd>" +
-      "<dt>関数</dt><dd>" + escapeHtml(file.functionCount || rows.length) + "</dd>" +
-      "<dt>リンク</dt><dd>" + [pageLinkFor(file, true), linkFor(file, "Doxygen", false), linkFor(file, "Source", true)].filter(Boolean).join(" / ") + "</dd>" +
-      "</dl>" +
-      (items ? "<strong>関数</strong><ul>" + items + "</ul>" : "<p class=\\"dep-empty\\">関数はありません。</p>");
-    bindOverviewActions();
-  }}
-
-  function bindFileDetailActions() {{
-    for (const button of fileDetail.querySelectorAll("[data-function-id]")) {{
-      button.addEventListener("click", () => selectFunction(button.getAttribute("data-function-id"), {{ activateFunctionList: true }}));
-    }}
-    for (const link of fileDetail.querySelectorAll("[data-file-path]")) {{
-      link.addEventListener("click", (event) => {{
-        event.preventDefault();
-        selectFile(link.getAttribute("data-file-path"));
-      }});
-    }}
-  }}
-
-  function renderFileDetail(filePath) {{
-    const file = fileByPath.get(filePath);
-    if (!file) {{
-      fileDetail.innerHTML = "<p class=\\"dep-empty\\">ファイルを選択してください。</p>";
-      return;
-    }}
-    const rows = (functionsByFile.get(filePath) || []).slice().sort((a, b) => compareBaseOrder(a, b));
-    const items = rows
-      .map((fn) => "<li><button type=\\"button\\" class=\\"dep-neighbor-button\\" data-function-id=\\"" + escapeHtml(fn.id) + "\\">" + escapeHtml(fn.name) + "</button> <small>" + escapeHtml(fn.dependencyClass) + "</small></li>")
-      .join("");
-    fileDetail.innerHTML =
-      "<h2>" + escapeHtml(shortPath(filePath)) + "</h2>" +
-      (file.brief ? "<p class=\\"dep-brief\\">" + escapeHtml(file.brief) + "</p>" : "") +
-      "<dl>" +
-      "<dt>領域</dt><dd>" + areaBadge(file.dominantArea || "") + "</dd>" +
-      "<dt>ファイル</dt><dd>" + escapeHtml(filePath) + "</dd>" +
-      "<dt>関数</dt><dd>" + escapeHtml(file.functionCount || rows.length) + "</dd>" +
-      "<dt>export</dt><dd>" + escapeHtml(file.exportCount || 0) + "</dd>" +
-      "<dt>static</dt><dd>" + escapeHtml(file.staticCount || 0) + "</dd>" +
-      "<dt>呼び出し</dt><dd>" + escapeHtml(file.edgeCount || 0) + "</dd>" +
-      "<dt>level</dt><dd>" + escapeHtml(fileLevelText(file)) + "</dd>" +
-      "<dt>分類</dt><dd>" + escapeHtml(fileClassText(file)) + "</dd>" +
-      "<dt>領域内訳</dt><dd>" + escapeHtml(fileAreasText(file)) + "</dd>" +
-      "<dt>リンク</dt><dd>" + [pageLinkFor(file, true), linkFor(file, "Doxygen", false), linkFor(file, "Source", true)].filter(Boolean).join(" / ") + "</dd>" +
-      "</dl>" +
-      (items ? "<strong>関数</strong><ul>" + items + "</ul>" : "<p class=\\"dep-empty\\">関数はありません。</p>");
-    bindFileDetailActions();
-  }}
-
-  function renderOverviewFunctionDetail(fn) {{
-    overviewDetail.innerHTML =
-      "<h2>" + escapeHtml(fn.name) + "</h2>" +
-      (fn.brief ? "<p class=\\"dep-brief\\">" + escapeHtml(fn.brief) + "</p>" : "") +
-      "<dl>" +
-      "<dt>分類</dt><dd><span class=\\"badge " + escapeHtml(fn.dependencyClass) + "\\">" + escapeHtml(fn.dependencyClass) + "</span></dd>" +
-      "<dt>level</dt><dd>" + escapeHtml(levelText(fn)) + "</dd>" +
-      "<dt>領域</dt><dd>" + areaBadge(fn.sourceArea) + "</dd>" +
-      "<dt>呼び出し種別</dt><dd>" + escapeHtml(fn.dominantCallKind) + "</dd>" +
-      "<dt>export</dt><dd>" + (fn.isExported ? "yes" : "no") + "</dd>" +
-      "<dt>static</dt><dd>" + (fn.isStatic ? "yes" : "no") + "</dd>" +
-      "<dt>ファイル</dt><dd>" + fileSelectionLink(fn.file, fn.file) + "</dd>" +
-      "<dt>行</dt><dd>" + escapeHtml(fn.line) + "</dd>" +
-      "<dt>リンク</dt><dd>" + [pageLinkFor(fn, false), linkFor(fn, "Doxygen", false), linkFor(fn, "Source", true)].filter(Boolean).join(" / ") + "</dd>" +
-      "</dl>" +
-      "<div class=\\"dep-neighbors\\">" +
-      "<section><strong>呼び出し先 (ライブラリ内)</strong>" + neighborList(callees.get(fn.id), "対象範囲内の呼び出し先はありません。") + "</section>" +
-      (fn.externalCallees && fn.externalCallees.length > 0 ? "<section><strong>呼び出し先 (外部)</strong>" + externalCalleeList(fn.externalCallees) + "</section>" : "") +
-      "<section><strong>呼び出し元</strong>" + neighborList(callers.get(fn.id), "対象範囲内の呼び出し元はありません。") + "</section>" +
-      cycleGroupSection(fn) +
-      "</div>";
-    bindOverviewActions();
-  }}
-
-  function fileArea(filePath) {{
-    const file = fileByPath.get(filePath);
-    if (file && file.dominantArea) return file.dominantArea;
-    const rows = functionsByFile.get(filePath) || [];
-    return rows.length > 0 ? rows[0].sourceArea : "";
-  }}
-
-  function edgeFunctionPairs(fromFile, toFile) {{
-    return (edgePairsByFileKey.get(overviewEdgeKey(fromFile, toFile)) || [])
-      .map((edge) => {{
-        return {{ caller: byId.get(edge.caller), callee: byId.get(edge.callee) }};
-      }})
-      .filter((pair) => pair.caller && pair.callee)
-      .sort((a, b) => compareBaseOrder(a.caller, b.caller) || compareBaseOrder(a.callee, b.callee));
-  }}
-
-  function edgePairList(fromFile, toFile) {{
-    const pairs = edgeFunctionPairs(fromFile, toFile);
-    if (pairs.length === 0) return "<p class=\\"dep-empty\\">対象範囲内の呼び出しはありません。</p>";
-    const items = pairs.map((pair) => {{
-      return "<li>" +
-        "<button type=\\"button\\" class=\\"dep-neighbor-button\\" data-function-id=\\"" + escapeHtml(pair.caller.id) + "\\">" + escapeHtml(pair.caller.name) + "</button>" +
-        " -> " +
-        "<button type=\\"button\\" class=\\"dep-neighbor-button\\" data-function-id=\\"" + escapeHtml(pair.callee.id) + "\\">" + escapeHtml(pair.callee.name) + "</button>" +
-        "</li>";
-    }});
-    return "<ul>" + items.join("") + "</ul>";
-  }}
-
-  function renderOverviewEdgeDetail(edgeKey) {{
-    const parts = text(edgeKey).split("\\n");
-    const fromFile = parts[0] || "";
-    const toFile = parts[1] || "";
-    overviewDetail.innerHTML =
-      "<h2>ファイル間依存</h2>" +
-      "<dl>" +
-      "<dt>from</dt><dd>" + fileSelectionLink(fromFile, fromFile) + " " + areaBadge(fileArea(fromFile)) + "</dd>" +
-      "<dt>to</dt><dd>" + fileSelectionLink(toFile, toFile) + " " + areaBadge(fileArea(toFile)) + "</dd>" +
-      "</dl>" +
-      "<div class=\\"dep-neighbors\\">" +
-      "<section><strong>関数</strong>" + edgePairList(fromFile, toFile) + "</section>" +
-      "</div>";
-    bindOverviewActions();
-  }}
-
-  function bindOverviewActions() {{
-    for (const button of overviewDetail.querySelectorAll("[data-function-id]")) {{
-      button.addEventListener("click", () => selectFunction(button.getAttribute("data-function-id")));
-    }}
-    for (const link of overviewDetail.querySelectorAll("[data-file-path]")) {{
-      link.addEventListener("click", (event) => {{
-        event.preventDefault();
-        selectFile(link.getAttribute("data-file-path"));
-      }});
-    }}
-  }}
-
+  // 全体マップに反映する選択。要素、箱、線のどれか 1 つだけが値を持つ。
   function overviewSelectionContext(selection) {{
-    return {{
-      selectedId: selection && Object.prototype.hasOwnProperty.call(selection, "selectedId") ? selection.selectedId : selectedId,
-      selectedFilePath: selection && Object.prototype.hasOwnProperty.call(selection, "selectedFilePath") ? selection.selectedFilePath : selectedFilePath,
-      selectedEdgeKey: selection && Object.prototype.hasOwnProperty.call(selection, "selectedEdgeKey") ? selection.selectedEdgeKey : selectedEdgeKey
-    }};
+    return selection || {{ selectedId: selectedId, selectedBoxId: selectedBoxId(), selectedEdgeKey: selectedEdgeKey }};
   }}
 
   function overviewEmptySelection() {{
-    return {{ selectedId: "", selectedFilePath: "", selectedEdgeKey: "" }};
+    return {{ selectedId: "", selectedBoxId: "", selectedEdgeKey: "" }};
   }}
 
-  function overviewSelectionState(edgeMap, selection) {{
+  // 選択と関係がある箱と、箱の間の線を求める。関係がないものは、薄い色で表示する。
+  function overviewSelectionState(selection) {{
     const context = overviewSelectionContext(selection);
-    const activeFiles = new Set();
-    const activeFileEdges = new Set();
-    const emphasisFileEdges = new Set();
+    const model = overviewBoxModel();
+    const activeBoxes = new Set();
+    const activeBoxEdges = new Set();
+    const emphasisBoxEdges = new Set();
+    const hasSelection = Boolean(context.selectedId || context.selectedBoxId || context.selectedEdgeKey);
     if (context.selectedId) {{
-      const visibleFnIds = visibleFunctionIdsForOverview(context);
-      for (const fnId of visibleFnIds) {{
-        const fn = byId.get(fnId);
-        if (fn) activeFiles.add(fn.file);
+      for (const id of visibleElementIdsForOverview(context)) activeBoxes.add(boxIdOf(byId.get(id)));
+    }} else if (context.selectedEdgeKey) {{
+      for (const boxId of context.selectedEdgeKey.split("\\n")) activeBoxes.add(boxId);
+      activeBoxEdges.add(context.selectedEdgeKey);
+    }} else if (context.selectedBoxId) {{
+      activeBoxes.add(context.selectedBoxId);
+      for (const edge of model.edges) {{
+        if (edge.from !== context.selectedBoxId && edge.to !== context.selectedBoxId) continue;
+        activeBoxes.add(edge.from);
+        activeBoxes.add(edge.to);
+        emphasisBoxEdges.add(edge.id);
       }}
-      return {{ activeFiles: activeFiles, activeFileEdges: activeFileEdges, emphasisFileEdges: emphasisFileEdges, hasSelection: true }};
+      for (const edge of model.edges) {{
+        if (activeBoxes.has(edge.from) && activeBoxes.has(edge.to)) activeBoxEdges.add(edge.id);
+      }}
+      for (const edge of model.parentEdges) {{
+        if (edge.from !== context.selectedBoxId && edge.to !== context.selectedBoxId) continue;
+        activeBoxes.add(edge.from);
+        activeBoxes.add(edge.to);
+        activeBoxEdges.add(edge.id);
+      }}
     }}
-    if (context.selectedEdgeKey) {{
-      const edge = edgeMap.get(context.selectedEdgeKey);
-      if (edge) {{
-        activeFiles.add(edge.data.fromFile);
-        activeFiles.add(edge.data.toFile);
-        activeFileEdges.add(context.selectedEdgeKey);
-      }}
-      return {{ activeFiles: activeFiles, activeFileEdges: activeFileEdges, emphasisFileEdges: emphasisFileEdges, hasSelection: true }};
-    }}
-    if (context.selectedFilePath) {{
-      activeFiles.add(context.selectedFilePath);
-      for (const edge of edgeMap.values()) {{
-        if (edge.data.fromFile === context.selectedFilePath || edge.data.toFile === context.selectedFilePath) {{
-          activeFiles.add(edge.data.fromFile);
-          activeFiles.add(edge.data.toFile);
-        }}
-        if (edge.data.fromFile === context.selectedFilePath || edge.data.toFile === context.selectedFilePath) {{
-          emphasisFileEdges.add(edge.data.id);
-        }}
-      }}
-      for (const edge of edgeMap.values()) {{
-        if (activeFiles.has(edge.data.fromFile) && activeFiles.has(edge.data.toFile)) {{
-          activeFileEdges.add(edge.data.id);
-        }}
-      }}
-      return {{ activeFiles: activeFiles, activeFileEdges: activeFileEdges, emphasisFileEdges: emphasisFileEdges, hasSelection: true }};
-    }}
-    return {{ activeFiles: activeFiles, activeFileEdges: activeFileEdges, emphasisFileEdges: emphasisFileEdges, hasSelection: false }};
+    return {{ activeBoxes, activeBoxEdges, emphasisBoxEdges, hasSelection }};
   }}
 
-  // ファイル ノード/エッジの data は不変 (id/ラベル/weight など) のため、初期化時に 1 回だけ
-  // 構築して毎 sync 再利用する。sync ごとに変わるのは classes と復活位置 (position) のみ。
-  // Phase A の element.data(target.data) は cytoscape が値を要素側へコピーするだけで
-  // 引数オブジェクトを書き換えないため、共有してよい。
-  const overviewFileNodeData = new Map(files.map((file) => [file.path, {{
-    id: file.path,
-    label: shortPath(file.path),
-    weight: Math.max(1, Number(file.functionCount || 1)),
-    path: file.path
-  }}]));
-  const overviewFileEdgeData = new Map(fileEdges.map((edge) => [edge.id, {{
-    id: edge.id,
-    source: edge.source,
-    target: edge.target,
-    kind: "file-edge",
-    fromFile: edge.fromFile,
-    toFile: edge.toFile,
-    label: edge.label,
-    weight: edge.weight
-  }}]));
+  // マップに表示する箱の id。選択中の要素と箱は、表示条件に合わなくても表示する。
+  function overviewBoxIds(selection) {{
+    const model = overviewBoxModel();
+    const boxIds = model.boxIds.slice();
+    const selected = [selection.selectedBoxId].concat(selection.selectedEdgeKey ? selection.selectedEdgeKey.split("\\n") : []);
+    if (selection.selectedId) selected.push(boxIdOf(byId.get(selection.selectedId)));
+    for (const boxId of selected) {{
+      if (boxId && !boxIds.includes(boxId)) boxIds.push(boxId);
+    }}
+    return boxIds.filter((boxId) => !hiddenOverviewBoxes.has(boxId));
+  }}
 
-  function overviewBaseElements(selection) {{
+  function overviewBoxItem(boxId, selection, state) {{
+    const members = overviewBoxModel().members.get(boxId) || [];
+    const classes = ["dep-box-node"];
+    const colorClass = graphBoxClassFor(boxId);
+    if (colorClass) classes.push(colorClass);
+    if (boxId === selection.selectedBoxId) classes.push("dep-selected-box");
+    if (state.hasSelection && !state.activeBoxes.has(boxId)) classes.push("dep-box-node-muted");
+    const item = {{
+      data: {{
+        id: boxId,
+        label: isGroupBox(boxId) ? groupById.get(boxId).title : shortPath(boxId),
+        weight: Math.max(1, members.length)
+      }},
+      classes: classes.join(" ")
+    }};
+    const restorePosition = overviewRestorePositions.get(boxId);
+    if (restorePosition) item.position = {{ x: restorePosition.x, y: restorePosition.y }};
+    return item;
+  }}
+
+  function overviewElementItem(element, index, count, selection) {{
+    const classes = ["dep-element-node", "dep-kind-" + element.kind, "dep-scope-" + element.scope, graphColorClassFor(element)];
+    if (element.id === selection.selectedId) classes.push("dep-selected-element");
+    return {{
+      data: {{
+        id: element.id,
+        label: element.isMacroRelay ? "⇢ " + element.name : element.name,
+        parent: boxIdOf(element),
+        weight: graphElementWeight(element)
+      }},
+      position: overviewElementPosition(element, index, count, selection),
+      classes: classes.join(" ")
+    }};
+  }}
+
+  // 選択に応じてマップに表示する箱、線、要素を、1 つずつ作る。
+  function* overviewItems(selection) {{
     const context = overviewSelectionContext(selection);
-    const selectionState = overviewSelectionState(fileEdgeByKey, context);
-    const elements = [];
-    for (const file of files) {{
-      if (hiddenOverviewFiles.has(file.path)) continue;
-      const classes = ["dep-file-node"];
-      const areaClass = graphFileClassFor(file.dominantArea);
-      if (areaClass) classes.push(areaClass);
-      if (!context.selectedId && file.path === context.selectedFilePath) classes.push("dep-selected-file");
-      if (selectionState.hasSelection && !selectionState.activeFiles.has(file.path)) {{
-        classes.push("dep-file-node-muted");
-      }}
-      const fileElement = {{
-        data: overviewFileNodeData.get(file.path),
-        classes: classes.join(" ")
-      }};
-      const restorePosition = overviewRestorePositions.get(file.path);
-      if (restorePosition) fileElement.position = {{ x: restorePosition.x, y: restorePosition.y }};
-      elements.push(fileElement);
-    }}
-    for (const edge of fileEdges) {{
-      if (hiddenOverviewFiles.has(edge.fromFile) || hiddenOverviewFiles.has(edge.toFile)) continue;
+    const model = overviewBoxModel();
+    const state = overviewSelectionState(context);
+    const boxIds = overviewBoxIds(context);
+    const boxIdSet = new Set(boxIds);
+    for (const boxId of boxIds) yield overviewBoxItem(boxId, context, state);
+    for (const edge of model.edges) {{
+      if (!boxIdSet.has(edge.from) || !boxIdSet.has(edge.to)) continue;
       const classes = [];
-      if (selectedEdgeKey && edge.id === selectedEdgeKey) classes.push("dep-selected-edge");
-      if (selectionState.emphasisFileEdges.has(edge.id)) classes.push("dep-emphasis-edge");
-      if (selectionState.hasSelection && !selectionState.activeFileEdges.has(edge.id)) {{
-        classes.push("dep-base-edge-muted");
-      }}
-      elements.push({{
-        data: overviewFileEdgeData.get(edge.id),
-        classes: classes.join(" ")
-      }});
+      if (edge.id === context.selectedEdgeKey) classes.push("dep-selected-edge");
+      if (state.emphasisBoxEdges.has(edge.id)) classes.push("dep-emphasis-edge");
+      if (state.hasSelection && !state.activeBoxEdges.has(edge.id)) classes.push("dep-base-edge-muted");
+      yield {{ data: edge.data, classes: classes.join(" ") }};
     }}
-    return elements;
-  }}
-
-  // 深さ設定 (overviewCallerDepth / overviewCalleeDepth) に基づき、起点から edgeMap
-  // (callers または callees) を辿って到達可能な id 集合を ids へ追加する。
-  // depth 0 は非表示 (追加なし)、1 は起点の 1 段のみ、Infinity は推移閉包 (BFS) で全段。
-  // direction: "caller" は edgeMap (callers) を辿るときのエッジ向き (neighbor -> current)、
-  // "callee" は edgeMap (callees) を辿るときのエッジ向き (current -> neighbor) を表す。
-  // routeEdgeIds には辿った各ステップのエッジ id (関数間エッジ id と同じ "caller->callee" 形式)
-  // を記録する。これにより、選択の展開経路 (ルート) 上のエッジを強調対象として区別できる。
-  function overviewRouteEdgeKey(direction, current, neighbor) {{
-    return direction === "caller" ? (neighbor + "->" + current) : (current + "->" + neighbor);
-  }}
-
-  function collectOverviewRelatedIds(startId, edgeMap, depth, direction, ids, routeEdgeIds) {{
-    if (depth <= 0) return;
-    if (depth === 1) {{
-      for (const c of (edgeMap.get(startId) || [])) {{
-        ids.add(c);
-        routeEdgeIds.add(overviewRouteEdgeKey(direction, startId, c));
+    for (const edge of model.parentEdges) {{
+      if (!boxIdSet.has(edge.from) || !boxIdSet.has(edge.to)) continue;
+      const isMuted = state.hasSelection && !state.activeBoxEdges.has(edge.id);
+      yield {{
+        data: {{ id: edge.id, source: edge.from, target: edge.to, kind: "group-parent" }},
+        classes: "dep-group-parent-edge" + (isMuted ? " dep-base-edge-muted" : "")
+      }};
+    }}
+    const visibleElements = Array.from(visibleElementIdsForOverview(context))
+      .map((id) => byId.get(id))
+      .filter((element) => boxIdSet.has(boxIdOf(element)))
+      .sort((a, b) => {{
+        if (a.id === context.selectedId) return -1;
+        if (b.id === context.selectedId) return 1;
+        return compareBaseOrder(a, b);
+      }});
+    for (let index = 0; index < visibleElements.length; index++) {{
+      yield overviewElementItem(visibleElements[index], index, visibleElements.length, context);
+    }}
+    if (context.selectedId) {{
+      const includedIds = new Set(visibleElements.map((element) => element.id));
+      const routeEdgeIds = relatedElementIdsForSelection(context.selectedId).routeEdgeIds;
+      const selectedCycleIds = new Set(cycleElementIds(byId.get(context.selectedId)));
+      for (const edge of overviewIncludedElementEdges(includedIds, context.selectedId)) {{
+        yield {{
+          data: {{ id: edge.from + "->" + edge.to, source: edge.from, target: edge.to }},
+          classes: overviewElementEdgeClasses(edge, selectedCycleIds, routeEdgeIds)
+        }};
       }}
       return;
     }}
+    // 箱を選択したときは要素の間の線を表示しないため、見えない線で要素を 1 か所に集める。
+    for (let index = 1; index < visibleElements.length; index++) {{
+      yield {{
+        data: {{ id: "pull-" + visibleElements[index].id, source: visibleElements[0].id, target: visibleElements[index].id }},
+        classes: "dep-pull-edge"
+      }};
+    }}
+  }}
+
+  function buildOverviewElements(selection) {{
+    return Array.from(overviewItems(selection));
+  }}
+
+  // 1 フレームあたりの時間予算の中で少しずつ作る。最初の表示で画面を固めないためである。
+  async function buildOverviewElementsAsync(token, selection) {{
+    const items = [];
+    const iterator = overviewItems(selection);
+    while (true) {{
+      const frameStart = performance.now();
+      while (performance.now() - frameStart < OVERVIEW_CHUNK_FRAME_BUDGET_MS) {{
+        const next = iterator.next();
+        if (next.done) return items;
+        items.push(next.value);
+      }}
+      await nextOverviewFrame();
+      if (!isLatestOverviewSync(token)) return null;
+    }}
+  }}
+
+  // 選択中の要素から線をたどり、マップに表示する要素の id と、たどった線の id を集める。
+  // depth は、0 が非表示、1 が 1 つ先、Infinity がすべて。direction は "user" (使用元) か
+  // "dependency" (使用先)。たどった線の id は、要素の間の線の id と同じ "使う側->使われる側" の形で、
+  // 選択から続く経路だけを強調するために使う。
+  function collectOverviewRelatedIds(startId, depth, direction, ids, routeEdgeIds) {{
     const visited = new Set([startId]);
-    let frontier = [startId];
-    while (frontier.length > 0) {{
+    let frontier = depth > 0 ? [startId] : [];
+    for (let step = 0; step < depth && frontier.length > 0; step++) {{
       const next = [];
       for (const current of frontier) {{
-        for (const neighbor of (edgeMap.get(current) || [])) {{
-          routeEdgeIds.add(overviewRouteEdgeKey(direction, current, neighbor));
+        for (const edge of shownEdgesOf(current, direction, startId)) {{
+          const neighbor = direction === "user" ? edge.from : edge.to;
+          routeEdgeIds.add(edge.from + "->" + edge.to);
           if (visited.has(neighbor)) continue;
           visited.add(neighbor);
           ids.add(neighbor);
@@ -5250,256 +6069,59 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }}
   }}
 
-  // relatedFunctionIdsForSelection は 1 回の sync 内で複数箇所 (overviewSelectionState と
-  // buildOverviewElements 系) から呼ばれるため、直近結果をメモ化する。呼び出し関係
-  // (edges/callers/callees) は静的データであり、キーは選択 id と深さ設定のみで決まる。
+  // relatedElementIdsForSelection は 1 回の sync 内で複数箇所から呼ばれるため、直近の結果を
+  // メモ化する。結果は、選択、深さの設定、表示条件だけで決まる。
   // 返す Set は読み取り専用として扱うこと (呼び出し側で変更しない)。
   let overviewRelatedSelectionCache = {{ key: null, value: null }};
 
-  // 選択関数から表示する関連関数 id 集合と、強調対象のエッジ id 集合 (呼び出し元/先の
-  // 展開で辿った経路) を求める。選択関数の循環グループ全体は呼び出し元/先の深さ設定に
-  // 関わらず常に表示する (routeEdgeIds には含めないが、循環グループ内のエッジは
-  // overviewFunctionEdgeClasses 側の selectedCycleIds 判定で別途強調する)。
-  function relatedFunctionIdsForSelection(selectedId) {{
-    const cacheKey = selectedId + "|" + overviewCallerDepth + "|" + overviewCalleeDepth;
+  // 選択中の要素とともに表示する要素の id と、強調する線の id を求める。同じ循環に含まれる要素は、
+  // 深さの設定によらず常に表示する (循環の中の線は overviewElementEdgeClasses で別に強調する)。
+  function relatedElementIdsForSelection(selectedId) {{
+    const cacheKey = [selectedId, overviewUserDepth, overviewDependencyDepth, viewSignature()].join("|");
     if (overviewRelatedSelectionCache.key === cacheKey) return overviewRelatedSelectionCache.value;
     const ids = new Set([selectedId]);
     const routeEdgeIds = new Set();
-    const selectedFn = byId.get(selectedId);
-    for (const c of cycleGroupFunctionIds(selectedFn)) ids.add(c);
-    collectOverviewRelatedIds(selectedId, callers, overviewCallerDepth, "caller", ids, routeEdgeIds);
-    collectOverviewRelatedIds(selectedId, callees, overviewCalleeDepth, "callee", ids, routeEdgeIds);
+    for (const id of cycleElementIds(byId.get(selectedId))) {{
+      if (view.ids.has(id)) ids.add(id);
+    }}
+    collectOverviewRelatedIds(selectedId, overviewUserDepth, "user", ids, routeEdgeIds);
+    collectOverviewRelatedIds(selectedId, overviewDependencyDepth, "dependency", ids, routeEdgeIds);
     const value = {{ ids: ids, routeEdgeIds: routeEdgeIds }};
     overviewRelatedSelectionCache = {{ key: cacheKey, value: value }};
     return value;
   }}
 
-  function visibleFunctionIdsForOverview(selection) {{
-    const context = overviewSelectionContext(selection);
-    if (context.selectedId) {{
-      return relatedFunctionIdsForSelection(context.selectedId).ids;
-    }}
-    if (context.selectedFilePath) {{
-      const ids = new Set();
-      for (const fn of (functionsByFile.get(context.selectedFilePath) || [])) ids.add(fn.id);
-      return ids;
-    }}
-    return new Set();
+  function visibleElementIdsForOverview(selection) {{
+    if (selection.selectedId) return relatedElementIdsForSelection(selection.selectedId).ids;
+    const members = selection.selectedBoxId ? overviewBoxModel().members.get(selection.selectedBoxId) : null;
+    return new Set((members || []).map((element) => element.id));
   }}
 
-  // 表示関数集合 (includedFnIds) の間を結ぶ関数間エッジを、全エッジの線形走査を避けて
-  // 隣接リスト (edgesByFunctionId) から列挙する。両端に登録されるため id で重複排除する。
-  // 結果集合は「両端が included のエッジすべて」で、全走査と同一。
-  function overviewIncludedFunctionEdges(includedFnIds) {{
-    const seen = new Set();
+  // 表示する要素 (includedIds) の間を結ぶ線を、使う側からたどって集める。
+  function overviewIncludedElementEdges(includedIds, anchorId) {{
     const result = [];
-    for (const fnId of includedFnIds) {{
-      for (const edge of (edgesByFunctionId.get(fnId) || [])) {{
-        if (!includedFnIds.has(edge.caller) || !includedFnIds.has(edge.callee)) continue;
-        const key = edge.caller + "->" + edge.callee;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        result.push(edge);
+    for (const id of includedIds) {{
+      for (const edge of shownEdgesOf(id, "dependency", anchorId)) {{
+        if (includedIds.has(edge.to)) result.push(edge);
       }}
     }}
     return result;
   }}
 
-  // 強調対象は、呼び出し元/先の展開で辿った経路上のエッジ (routeEdgeIds) と、選択関数の
-  // 循環グループ内のエッジ (selectedCycleIds の両端一致)。表示はされていても展開経路に
-  // 含まれないエッジ (例: 呼び出し先ルート上の関数から、別に表示中の関数への呼び出し元
-  // 方向の関連など) は通常表示のままにする。
-  function overviewFunctionEdgeClasses(edge, selectedCycleIds, routeEdgeIds, selection) {{
-    const context = overviewSelectionContext(selection);
-    const classes = [];
-    if (context.selectedId && (routeEdgeIds.has(edge.caller + "->" + edge.callee) ||
-        (selectedCycleIds.has(edge.caller) && selectedCycleIds.has(edge.callee)))) {{
-      classes.push("dep-function-edge");
-    }}
-    return classes.join(" ");
+  // 強調するのは、選択から続く経路の線と、選択中の要素と同じ循環の中の線だけとする。
+  // 表示はされていても経路に含まれない線は、通常の色のままにする。
+  function overviewElementEdgeClasses(edge, selectedCycleIds, routeEdgeIds) {{
+    const isEmphasized = routeEdgeIds.has(edge.from + "->" + edge.to) || (selectedCycleIds.has(edge.from) && selectedCycleIds.has(edge.to));
+    return "dep-relation-" + edge.relation + (isEmphasized ? " dep-route-edge" : "");
   }}
 
-  function buildOverviewElements(selection) {{
-    const context = overviewSelectionContext(selection);
-    const elements = overviewBaseElements(context);
-    const relatedSelection = context.selectedId ? relatedFunctionIdsForSelection(context.selectedId) : null;
-    const visibleFnIds = relatedSelection ? relatedSelection.ids : visibleFunctionIdsForOverview(context);
-    const routeEdgeIds = relatedSelection ? relatedSelection.routeEdgeIds : new Set();
-    const visibleFns = Array.from(visibleFnIds)
-      .map((id) => byId.get(id))
-      .filter(Boolean)
-      .filter((fn) => !hiddenOverviewFiles.has(fn.file))
-      .sort((a, b) => {{
-        if (a.id === context.selectedId) return -1;
-        if (b.id === context.selectedId) return 1;
-        return compareBaseOrder(a, b);
-      }});
-    const includedFnIds = new Set(visibleFns.map((fn) => fn.id));
-    const selectedCycleIds = new Set(cycleGroupFunctionIds(byId.get(context.selectedId)));
-    const childrenByFile = new Map();
-    for (let index = 0; index < visibleFns.length; index++) {{
-      const fn = visibleFns[index];
-      const classes = [graphClassFor(fn.dependencyClass)];
-      if (fn.id === context.selectedId) classes.push("dep-center-node");
-      elements.push({{
-        data: {{
-          id: fn.id,
-          label: fn.name,
-          parent: fn.file,
-          weight: graphFunctionWeight(fn)
-        }},
-        position: overviewFunctionPosition(fn, index, visibleFns.length, context),
-        classes: classes.join(" ")
-      }});
-      if (!childrenByFile.has(fn.file)) childrenByFile.set(fn.file, []);
-      childrenByFile.get(fn.file).push(fn.id);
-    }}
-    if (context.selectedId) {{
-      for (const edge of overviewIncludedFunctionEdges(includedFnIds)) {{
-        elements.push({{
-          data: {{
-            id: edge.caller + "->" + edge.callee,
-            source: edge.caller,
-            target: edge.callee,
-            weight: 1
-          }},
-          classes: overviewFunctionEdgeClasses(edge, selectedCycleIds, routeEdgeIds, context)
-        }});
-      }}
-    }} else if (context.selectedFilePath) {{
-      for (const [filePath, ids] of childrenByFile) {{
-        if (ids.length < 2) continue;
-        const hub = ids[0];
-        for (let i = 1; i < ids.length; i++) {{
-          elements.push({{
-            data: {{
-              id: "pull-" + filePath + "-" + ids[i],
-              source: hub,
-              target: ids[i]
-            }},
-            classes: "dep-pull-edge"
-          }});
-        }}
-      }}
-    }}
-    return elements;
-  }}
-
-  async function buildOverviewElementsAsync(token, selection) {{
-    const context = overviewSelectionContext(selection);
-    const selectionState = overviewSelectionState(fileEdgeByKey, context);
-    const elements = [];
-    if (!(await processOverviewChunks(files, token, (chunk) => {{
-      for (const file of chunk) {{
-        if (hiddenOverviewFiles.has(file.path)) continue;
-        const classes = ["dep-file-node"];
-        const areaClass = graphFileClassFor(file.dominantArea);
-        if (areaClass) classes.push(areaClass);
-        if (!context.selectedId && file.path === context.selectedFilePath) classes.push("dep-selected-file");
-        if (selectionState.hasSelection && !selectionState.activeFiles.has(file.path)) {{
-          classes.push("dep-file-node-muted");
-        }}
-        elements.push({{
-          data: overviewFileNodeData.get(file.path),
-          classes: classes.join(" ")
-        }});
-      }}
-    }}))) return null;
-    if (!(await processOverviewChunks(fileEdges, token, (chunk) => {{
-      for (const edge of chunk) {{
-        if (hiddenOverviewFiles.has(edge.fromFile) || hiddenOverviewFiles.has(edge.toFile)) continue;
-        const classes = [];
-        if (selectedEdgeKey && edge.id === selectedEdgeKey) classes.push("dep-selected-edge");
-        if (selectionState.emphasisFileEdges.has(edge.id)) classes.push("dep-emphasis-edge");
-        if (selectionState.hasSelection && !selectionState.activeFileEdges.has(edge.id)) {{
-          classes.push("dep-base-edge-muted");
-        }}
-        elements.push({{
-          data: overviewFileEdgeData.get(edge.id),
-          classes: classes.join(" ")
-        }});
-      }}
-    }}))) return null;
-    const relatedSelection = context.selectedId ? relatedFunctionIdsForSelection(context.selectedId) : null;
-    const visibleFnIds = relatedSelection ? relatedSelection.ids : visibleFunctionIdsForOverview(context);
-    const routeEdgeIds = relatedSelection ? relatedSelection.routeEdgeIds : new Set();
-    const visibleFns = Array.from(visibleFnIds)
-      .map((id) => byId.get(id))
-      .filter(Boolean)
-      .filter((fn) => !hiddenOverviewFiles.has(fn.file))
-      .sort((a, b) => {{
-        if (a.id === context.selectedId) return -1;
-        if (b.id === context.selectedId) return 1;
-        return compareBaseOrder(a, b);
-      }});
-    const includedFnIds = new Set(visibleFns.map((fn) => fn.id));
-    const selectedCycleIds = new Set(cycleGroupFunctionIds(byId.get(context.selectedId)));
-    const childrenByFile = new Map();
-    let fnIndex = 0;
-    if (!(await processOverviewChunks(visibleFns, token, (chunk) => {{
-      for (const fn of chunk) {{
-        const index = fnIndex;
-        fnIndex += 1;
-        const classes = [graphClassFor(fn.dependencyClass)];
-        if (fn.id === context.selectedId) classes.push("dep-center-node");
-        elements.push({{
-          data: {{
-            id: fn.id,
-            label: fn.name,
-            parent: fn.file,
-            weight: graphFunctionWeight(fn)
-          }},
-          position: overviewFunctionPosition(fn, index, visibleFns.length, context),
-          classes: classes.join(" ")
-        }});
-        if (!childrenByFile.has(fn.file)) childrenByFile.set(fn.file, []);
-        childrenByFile.get(fn.file).push(fn.id);
-      }}
-    }}))) return null;
-    if (context.selectedId) {{
-      if (!(await processOverviewChunks(overviewIncludedFunctionEdges(includedFnIds), token, (chunk) => {{
-        for (const edge of chunk) {{
-          elements.push({{
-            data: {{
-              id: edge.caller + "->" + edge.callee,
-              source: edge.caller,
-              target: edge.callee,
-              weight: 1
-            }},
-            classes: overviewFunctionEdgeClasses(edge, selectedCycleIds, routeEdgeIds, context)
-          }});
-        }}
-      }}))) return null;
-    }} else if (context.selectedFilePath) {{
-      const childGroups = Array.from(childrenByFile.entries());
-      if (!(await processOverviewChunks(childGroups, token, (chunk) => {{
-        for (const [filePath, ids] of chunk) {{
-          if (ids.length < 2) continue;
-          const hub = ids[0];
-          for (let i = 1; i < ids.length; i++) {{
-            elements.push({{
-              data: {{
-                id: "pull-" + filePath + "-" + ids[i],
-                source: hub,
-                target: ids[i]
-              }},
-              classes: "dep-pull-edge"
-            }});
-          }}
-        }}
-      }}))) return null;
-    }}
-    return isLatestOverviewSync(token) ? elements : null;
-  }}
-
-  function overviewFunctionPosition(fn, index, count, selection) {{
-    const context = overviewSelectionContext(selection);
+  function overviewElementPosition(element, index, count, selection) {{
     if (!overviewCy) return {{ x: 0, y: 0 }};
-    const parent = overviewCy.getElementById(fn.file);
+    const parent = overviewCy.getElementById(boxIdOf(element));
     const center = parent && parent.length > 0 ? parent.position() : {{ x: 0, y: 0 }};
-    if (fn.id === context.selectedId) return {{ x: center.x, y: center.y }};
-    const ringIndex = context.selectedId ? Math.max(0, index - 1) : index;
-    const ringCount = context.selectedId ? Math.max(1, count - 1) : Math.max(1, count);
+    if (element.id === selection.selectedId) return {{ x: center.x, y: center.y }};
+    const ringIndex = selection.selectedId ? Math.max(0, index - 1) : index;
+    const ringCount = selection.selectedId ? Math.max(1, count - 1) : Math.max(1, count);
     const radius = 56 + Math.min(72, ringCount * 4);
     const angle = -Math.PI / 2 + (Math.PI * 2 * ringIndex) / ringCount;
     return {{
@@ -5508,11 +6130,11 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }};
   }}
 
-  function overviewFileEdgeLength(edge, maxLength, minLength) {{
+  function overviewBoxEdgeLength(edge, maxLength, minLength) {{
     if (edge.hasClass("dep-pull-edge")) return 48;
     const weight = Math.max(1, Number(edge.data("weight") || 1));
     const normalized = Math.min(1, Math.log2(weight) / 4);
-    return maxLength - (maxLength - minLength) * normalized;
+    return (maxLength - (maxLength - minLength) * normalized) * Number(edge.data("lengthScale") || 1);
   }}
 
   // 進行中のレイアウト (cola / cose) を実際に停止する。layout.stop() は
@@ -5543,6 +6165,102 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }}
   }}
 
+  // 要素の間隔 [px]。
+  const OVERVIEW_GRID_GAP = 22;
+  // 要素を展開していない箱の大きさの最大 [px]。
+  const OVERVIEW_MAX_COLLAPSED_BOX_SIZE = 86;
+  // 要素を展開していない箱 1 個の、間隔を含む平均の面積 [px]。
+  const OVERVIEW_COLLAPSED_BOX_AREA = 88 * 88;
+  // 箱の配置を計算し始めるときの広さの、箱の面積の合計に対する比。
+  const OVERVIEW_BOX_SPREAD_MARGIN = 2.5;
+
+  // 箱の中の要素を、箱の中心のまわりに格子状に並べたときの、列の数と 1 マスの大きさ。
+  function overviewGridCells(children) {{
+    let width = 0;
+    let height = 0;
+    children.forEach((child) => {{
+      width = Math.max(width, child.outerWidth());
+      height = Math.max(height, child.outerHeight());
+    }});
+    return {{ columns: Math.ceil(Math.sqrt(children.length)), width: width + OVERVIEW_GRID_GAP, height: height + OVERVIEW_GRID_GAP }};
+  }}
+
+  function arrangeOverviewElementsInGrids(centerOf) {{
+    overviewCy.batch(() => {{
+      overviewCy.nodes(":parent").forEach((box) => {{
+        const children = box.children();
+        const cells = overviewGridCells(children);
+        const rowCount = Math.ceil(children.length / cells.columns);
+        const boxCenter = centerOf(box);
+        const center = {{ x: boxCenter.x, y: boxCenter.y }};
+        children.forEach((child, index) => {{
+          child.position({{
+            x: center.x + (index % cells.columns - (cells.columns - 1) / 2) * cells.width,
+            y: center.y + (Math.floor(index / cells.columns) - (rowCount - 1) / 2) * cells.height
+          }});
+        }});
+      }});
+    }});
+  }}
+
+  // 箱の配置だけを計算するための、箱と箱の間の線の複製を作る。cola は、要素を展開した箱につながる
+  // 線を配置に使わないため、そのまま計算すると、展開した箱がほかの箱から離れてしまう。
+  function overviewBoxGraph() {{
+    const items = [];
+    const boxes = overviewCy.nodes(".dep-box-node");
+    let boxArea = 0;
+    boxes.forEach((box) => {{
+      items.push({{
+        data: {{ id: box.id(), width: box.outerWidth(), height: box.outerHeight() }},
+        position: {{ x: box.position("x"), y: box.position("y") }}
+      }});
+      boxArea += (box.outerWidth() + 28) * (box.outerHeight() + 28);
+    }});
+    // 大きい箱が重なった位置から計算を始めると、cola が重なりを縦方向にだけ広げるため、縦に長い配置になる。
+    // 箱の面積の合計が収まる広さまで、中心から均等に広げてから始める。
+    const extent = boxes.boundingBox({{ includeLabels: false }});
+    const spread = Math.max(1, Math.sqrt(boxArea * OVERVIEW_BOX_SPREAD_MARGIN / Math.max(1, extent.w * extent.h)));
+    for (const item of items) {{
+      item.position.x = extent.x1 + extent.w / 2 + (item.position.x - extent.x1 - extent.w / 2) * spread;
+      item.position.y = extent.y1 + extent.h / 2 + (item.position.y - extent.y1 - extent.h / 2) * spread;
+    }}
+    // 線の長さも、要素を展開した箱の分だけ広くなる面積に合わせて伸ばす。元の長さのままでは、
+    // 線の多い箱のまわりに大きい箱が集まり、重なりを避けるために縦に長い配置になる。
+    const lengthScale = Math.max(1, Math.sqrt(boxArea / Math.max(1, boxes.length * OVERVIEW_COLLAPSED_BOX_AREA)));
+    overviewCy.edges().forEach((edge) => {{
+      if (!edge.source().hasClass("dep-box-node")) return;
+      items.push({{
+        data: {{ id: edge.id(), source: edge.source().id(), target: edge.target().id(), weight: edge.data("weight") || 1, lengthScale: lengthScale }}
+      }});
+    }});
+    return cytoscape({{
+      headless: true,
+      styleEnabled: true,
+      elements: items,
+      style: [{{ selector: "node", style: {{ "width": "data(width)", "height": "data(height)", "shape": "rectangle" }} }}]
+    }});
+  }}
+
+  // 複製で計算した箱の位置をマップへ移す。箱の中の要素は、innerPositions での箱との位置関係を保つ。
+  function applyOverviewBoxGraph(boxGraph, innerPositions) {{
+    overviewCy.batch(() => {{
+      boxGraph.nodes().forEach((node) => {{
+        const box = overviewCy.getElementById(node.id());
+        if (!box.length) return;
+        const target = node.position();
+        const inner = innerPositions.get(node.id());
+        if (!box.isParent()) {{
+          box.position({{ x: target.x, y: target.y }});
+          return;
+        }}
+        box.children().forEach((child) => {{
+          const position = innerPositions.get(child.id());
+          child.position({{ x: position.x + target.x - inner.x, y: position.y + target.y - inner.y }});
+        }});
+      }});
+    }});
+  }}
+
   function runOverviewLayout(opts) {{
     if (!overviewCy) return;
     stopOverviewActiveLayout();
@@ -5563,19 +6281,20 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     const syncToken = opts && opts.syncToken ? opts.syncToken : null;
     const startPositions = overviewNodePositions();
     const lockedNodes = (!unlockAllDuringLayout && movingNodeIds) ? overviewCy.nodes().filter((node) => !movingNodeIds.has(node.id())) : overviewCy.collection();
-    // Phase B は「展開中ファイル配下の関数の座標」だけを見た目へ反映し、ファイル位置は
-    // 計算後に anchor で元へ戻す。全グラフを cola にかけると崩壊 (子なし) ファイルまで
-    // 計算してから捨てるため、コストが総ノード数に比例する。scopeToVisibleChildren のときは
-    // レイアウトに効く部分グラフ (子を持つファイル + その子 + 子同士のエッジ) だけを対象にし、
-    // コストを可視関数数に比例させる。cytoscape-cola は渡した eles のノード/エッジだけを
-    // 計算対象にする。
+    // 要素を表示しているときは、まず箱の中の要素の配置だけを計算する。対象を、その計算に効く
+    // 部分グラフ (要素を持つ箱、その要素、要素の間の線) に限り、時間を表示中の要素の数に比例させる。
+    // cytoscape-cola は渡した eles のノード/エッジだけを計算対象にする。
+    // scopeToVisibleChildren (Phase B) では、箱の位置を変えないため、これだけで終わる。
+    // そうでない場合 (全体の配置) は、続けて layoutBoxes で箱の配置を計算する。
     let layoutTarget = overviewCy;
-    if (scopeToVisibleChildren) {{
+    const elementCount = overviewCy.nodes(".dep-element-node").length;
+    const usesGrid = elementCount > OVERVIEW_GRID_ELEMENT_COUNT;
+    if (elementCount > 0 && !usesGrid) {{
       const layoutParents = overviewCy.nodes(":parent");
       const layoutChildren = layoutParents.children();
       if (layoutChildren.length > 0) {{
-        // 関数配置に効くのは関数間エッジ (dep-function-edge / dep-pull-edge) のみ。
-        // file-edge はエンドポイントがファイル ノードで関数配置に影響しないため除外する。
+        // 要素の配置に効くのは、要素の間の線と dep-pull-edge だけである。
+        // 箱の間の線は、端が箱のノードで要素の配置に影響しないため除外する。
         const layoutEdges = overviewCy.edges().filter(
           (edge) => layoutChildren.contains(edge.source()) && layoutChildren.contains(edge.target())
         );
@@ -5598,7 +6317,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       // stopOverviewActiveLayout で中止されたレイアウトは自然完了として扱わない。中止時の
       // layout.stop() が layoutstop を同期発火させると、割り込み元のトークン更新前に到達する
       // ため isCurrentLayout() が真のまま通過し、再レイアウト保留の削除と未収束座標の確定が
-      // 誤って行われる (seed 表示中の関数選択で再レイアウトが失火する実測要因)。
+      // 誤って行われる (seed 表示中の要素の選択で再レイアウトが失火する実測要因)。
       if (activeHandle && activeHandle.aborted) {{
         lockedNodes.unlock();
         return;
@@ -5658,23 +6377,25 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       if (fit) fitOverviewGraph();
       if (onComplete) onComplete();
     }};
-    // ここから実レイアウト (cola / cose) を起動する。テスト検証用に起動回数と
-    // 投入ノード数を記録する (投入ノード数はスコープ化の効果を測る指標)。
-    overviewLayoutRunCount += 1;
-    overviewLastLayoutNodeCount = layoutTarget.nodes().length;
-    if (typeof cytoscapeCola === "function") {{
-      lockedNodes.lock();
-      const layout = layoutTarget.layout({{
+    // 実レイアウト (cola / cose) を起動する。target は、マップの要素の一部か、箱の配置だけを
+    // 計算するための複製。テスト検証用に起動回数と投入ノード数を記録する (投入ノード数は
+    // スコープ化の効果を測る指標)。
+    const startLayout = (target, onStop) => {{
+      overviewLayoutRunCount += 1;
+      overviewLastLayoutNodeCount = target.nodes().length;
+      const layout = target.layout(typeof cytoscapeCola === "function" ? {{
         name: "cola",
         animate: false,
         deferPositions: manual || immediate || deferPositions,
-        // ファイル (compound) の grab をシミュレーションへ伝えない。webcola はグループの
-        // dragstart で全 leaf (関数) を fixed にするため、計算中にファイルを押下保持しただけで
+        // 箱 (compound) の grab をシミュレーションへ伝えない。webcola はグループの
+        // dragstart で全 leaf (要素) を fixed にするため、計算中に箱を押下保持しただけで
         // 降下計算が「収束」と誤判定して早期終了し、中途半端な配置が正常完了として採用される
-        // (control 784ms に対し押下ありで 153ms 終了を実測)。ファイル位置の反映は finishLayout
+        // (control 784ms に対し押下ありで 153ms 終了を実測)。箱の位置の反映は finishLayout
         // 以降の anchor と live アンカーが担うため、cola 側での固定は不要。
         // see: https://github.com/tgdwyer/WebCola/blob/master/WebCola/src/layout.ts
         ignoreCompoundDrags: true,
+        // 複製には画面の大きさがないため、マップの大きさを渡す。
+        boundingBox: {{ x1: 0, y1: 0, w: overviewCy.width(), h: overviewCy.height() }},
         refresh: 1,
         maxSimulationTime: manual ? 450 : (fullConvergence ? 2000 : 900),
         fit: false,
@@ -5684,44 +6405,61 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
         handleDisconnected: true,
         nodeSpacing: function (node) {{ return node.isParent() ? 22 : 14; }},
         centerGraph: fullConvergence,
-        edgeLength: function (edge) {{ return overviewFileEdgeLength(edge, 140, 128); }},
+        edgeLength: function (edge) {{ return overviewBoxEdgeLength(edge, 140, 128); }},
         convergenceThreshold: manual ? 0.12 : (fullConvergence ? 0.01 : 0.08),
         unconstrIter: fullConvergence ? undefined : (manual ? 4 : 8),
         userConstIter: fullConvergence ? undefined : (manual ? 4 : 8),
         allConstIter: fullConvergence ? undefined : (manual ? 6 : 12)
+      }} : {{
+        name: "cose",
+        animate: false,
+        fit: false,
+        padding: 30,
+        nodeRepulsion: function (node) {{ return node.isParent() ? 14400 : 3000; }},
+        idealEdgeLength: function (edge) {{ return overviewBoxEdgeLength(edge, 128, 116); }},
+        edgeElasticity: function (edge) {{ return edge.hasClass("dep-pull-edge") ? 200 : 100; }},
+        nestingFactor: 0.4,
+        gravity: 120,
+        numIter: manual ? 500 : 1500,
+        randomize: false
       }});
       startedLayout = layout;
-      activeHandle = {{ layout, lockedNodes, movingNodeIds, aborted: false }};
-      overviewActiveLayout = activeHandle;
-      layout.one("layoutstop", () => {{
-        finishLayout();
-      }});
+      const handle = {{ layout, lockedNodes, movingNodeIds, aborted: false }};
+      activeHandle = handle;
+      overviewActiveLayout = handle;
+      layout.one("layoutstop", () => onStop(handle.aborted));
       layoutStartMs = performance.now();
       layout.run();
+    }};
+    lockedNodes.lock();
+    // 箱の中の並べ方が決まった後に、箱の配置を計算する。途中の位置を画面に出さないように、
+    // 計算の間は元の位置に戻しておく。
+    const layoutBoxes = () => {{
+      const innerPositions = overviewNodePositions();
+      const boxGraph = overviewBoxGraph();
+      restoreOverviewNodePositions(startPositions);
+      startLayout(boxGraph, (aborted) => {{
+        if (overviewCy && !aborted) applyOverviewBoxGraph(boxGraph, innerPositions);
+        boxGraph.destroy();
+        finishLayout();
+      }});
+    }};
+    if (usesGrid) {{
+      arrangeOverviewElementsInGrids((box) => anchorCenters.get(box.id()) || box.position());
+      if (scopeToVisibleChildren) {{
+        finishLayout();
+      }} else {{
+        layoutBoxes();
+      }}
       return;
     }}
-    lockedNodes.lock();
-    const layout = layoutTarget.layout({{
-      name: "cose",
-      animate: false,
-      fit: false,
-      padding: 30,
-      nodeRepulsion: function (node) {{ return node.isParent() ? 14400 : 3000; }},
-      idealEdgeLength: function (edge) {{ return overviewFileEdgeLength(edge, 128, 116); }},
-      edgeElasticity: function (edge) {{ return edge.hasClass("dep-pull-edge") ? 200 : 100; }},
-      nestingFactor: 0.4,
-      gravity: 120,
-      numIter: manual ? 500 : 1500,
-      randomize: false
+    startLayout(layoutTarget, (aborted) => {{
+      if (aborted || scopeToVisibleChildren || elementCount === 0) {{
+        finishLayout();
+      }} else {{
+        layoutBoxes();
+      }}
     }});
-    startedLayout = layout;
-    activeHandle = {{ layout, lockedNodes, aborted: false }};
-    overviewActiveLayout = activeHandle;
-    layout.one("layoutstop", () => {{
-      finishLayout();
-    }});
-    layoutStartMs = performance.now();
-    layout.run();
   }}
 
   function overviewNodePositions() {{
@@ -5815,7 +6553,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return overviewDraggingNodeIds.size > 0;
   }}
 
-  function markOverviewFunctionLayoutInterrupted(node) {{
+  function markOverviewElementLayoutInterrupted(node) {{
     if (!overviewCy || !node || !node.length || !node.data("parent")) return;
     const parent = node.parent();
     if (!parent || !parent.length) return;
@@ -5853,10 +6591,10 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       if (anchorCenters && anchorCenters.has(id)) {{
         anchorCenters.set(id, {{ x: position.x, y: position.y }});
       }}
-      // ファイル (compound) がドラッグされた分、その子 (関数) の start 座標も同じだけずらす。
+      // 箱 (compound) がドラッグされた分、その子 (要素) の start 座標も同じだけずらす。
       // これをしないと、finishLayout の restoreOverviewNodePositions が子を古い seed 座標
-      // (ドラッグ前のファイル位置基準) へ戻し、seed 配置窓でドラッグした直後のアニメーションが
-      // 一瞬戻るように見える。ファイルのみのドラッグでは子の相対位置は変わらないため、同じ
+      // (ドラッグ前の箱の位置基準) へ戻し、seed 配置窓でドラッグした直後のアニメーションが
+      // 一瞬戻るように見える。箱のみのドラッグでは子の相対位置は変わらないため、同じ
       // 並進を子の start にも適用するのが正しい。
       if (previous && element.isParent()) {{
         const dx = position.x - previous.x;
@@ -5915,12 +6653,12 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     for (const [id, anchor] of anchorCenters) {{
       const node = overviewCy.getElementById(id);
       if (!node || !node.length) continue;
-      // ドラッグ中のファイルもアンカーへ再センタリングする。anchor は
+      // ドラッグ中の箱もアンカーへ再センタリングする。anchor は
       // applyOverviewUserMovedPositions が最新のドラッグ位置 (カーソル) へ更新済み。
       // ここでスキップすると、保持ドラッグ中に cola が完了したとき、書き込まれた
-      // シミュレーション座標のままクラスタ (と子から導出されるファイル位置) が
+      // シミュレーション座標のままクラスタ (と子から導出される箱の位置) が
       // カーソルから離れた場所へ飛ぶ。子レベルのドラッグ スキップは直接ドラッグ
-      // された関数を守るためのもので、ファイル ドラッグで伝播登録された子は
+      // された要素を守るためのもので、箱のドラッグで伝播登録された子は
       // 移動対象とする。
       const nodeDragging = isOverviewNodeDragging(node);
       const current = node.position();
@@ -5945,7 +6683,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
           const node = overviewCy.getElementById(id);
           if (!node || !node.length) continue;
           // 同期版 (applyOverviewAnchorCentersToCurrentPositions) と同じ理由で、
-          // ドラッグ中のファイルも再センタリングし、直接ドラッグされた子のみ守る。
+          // ドラッグ中の箱も再センタリングし、直接ドラッグされた子のみ守る。
           const nodeDragging = isOverviewNodeDragging(node);
           const current = node.position();
           const dx = anchor.x - current.x;
@@ -5985,7 +6723,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   function animateOverviewPositions(startPositions, targetPositions, opts) {{
     if (!overviewCy) return;
     stopOverviewPositionAnimation();
-    if (overviewFunctionGrabInterruptedLayout) {{
+    if (overviewElementGrabInterruptedLayout) {{
       const onComplete = opts && typeof opts.onComplete === "function" ? opts.onComplete : null;
       if (onComplete) onComplete();
       return;
@@ -6012,15 +6750,15 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     const raf = window.requestAnimationFrame || window.webkitRequestAnimationFrame || ((callback) => window.setTimeout(() => callback(Date.now()), 16));
     const startedAt = (window.performance && window.performance.now) ? window.performance.now() : Date.now();
     overviewPositionAnimation = {{ active: true, frameId: null, targetPositions, opts: Object.assign({{}}, opts || {{}}) }};
-    // 与えた座標マップ上の「親ファイルからの相対オフセット」を親ファイルの最新位置へ加えて求める。
-    // start (補間の起点) と target (移動目標) の双方に使う。親ファイルが実際にドラッグされているか
-    // ユーザー移動済みのときだけ live アンカーし、関数はファイルへ追従しつつレイアウト結果へ収束する。
+    // 与えた座標マップ上の「親の箱からの相対オフセット」を親の箱の最新位置へ加えて求める。
+    // start (補間の起点) と target (移動目標) の双方に使う。親の箱が実際にドラッグされているか
+    // ユーザー移動済みのときだけ live アンカーし、要素は箱へ追従しつつレイアウト結果へ収束する。
     // start も live アンカーするのが要点で、これによりドラッグ後の補間がドラッグ前 (seed) の座標から
-    // 始まって「一瞬戻る」動きになるのを防ぎ、常に現在のファイル位置を基準に補間する。通常 (非ドラッグ)
-    // は従来どおり絶対座標を使い挙動を変えない。ドラッグ済みのルート ファイルは現在位置に留める。
+    // 始まって「一瞬戻る」動きになるのを防ぎ、常に現在の箱の位置を基準に補間する。通常 (非ドラッグ)
+    // は従来どおり絶対座標を使い挙動を変えない。ドラッグ済みのルートの箱は現在位置に留める。
     // 判定は grabbed() ではなくドラッグ集合 (実際の drag イベント) で行う。純タップの静止 grab を
     // アンカーにすると、compound の位置が子から導出されるために錨が子の移動で毎フレーム流れ、
-    // クラスタ全体が漂流して重心がファイルから離れる。
+    // クラスタ全体が漂流して重心が箱から離れる。
     const frameParentPositions = new Map();
     const snapshotParentPositions = () => {{
       frameParentPositions.clear();
@@ -6056,9 +6794,9 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       const t = Math.min(1, elapsed / duration);
       snapshotParentPositions();
       overviewCy.nodes().positions((node) => {{
-        // ドラッグ中のルート ファイルだけはカーソル追従に任せて触らない。compound の子 (関数) は
+        // ドラッグ中のルートの箱だけはカーソル追従に任せて触らない。compound の子 (要素) は
         // grabbed() が伝播するが、ここでは live アンカーで動かしたいのでスキップ対象から外す。
-        // 純タップ (grab のみでドラッグなし) のルート ファイルはスキップせず通常どおり動かす。
+        // 純タップ (grab のみでドラッグなし) のルートの箱はスキップせず通常どおり動かす。
         if (node.grabbed() && !node.data("parent") && isOverviewNodeDragging(node.id())) return undefined;
         const target = liveTarget(node);
         if (!target) return undefined;
@@ -6112,17 +6850,17 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   }}
 
   const OVERVIEW_STATE_CLASSES = new Set([
-    "dep-center-node",
-    "dep-selected-file",
+    "dep-selected-element",
+    "dep-selected-box",
     "dep-selected-edge",
     "dep-emphasis-edge",
-    "dep-file-node-muted",
+    "dep-box-node-muted",
     "dep-base-edge-muted",
     // 選択解除時のフェード用 (transition 定義のみ、色を持たない)。構造クラス比較から除外する。
     "dep-overview-fade"
   ]);
   const OVERVIEW_DEFERRED_STATE_CLASSES = new Set([
-    "dep-file-node-muted",
+    "dep-box-node-muted",
     "dep-base-edge-muted"
   ]);
 
@@ -6305,22 +7043,56 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
         anchorCenters.set(element.data.id, previousPositions.get(element.data.id));
       }}
     }}
-    if (selectedFilePath && previousPositions.has(selectedFilePath)) {{
-      anchorCenters.set(selectedFilePath, previousPositions.get(selectedFilePath));
-    }}
-    for (const element of targetElements) {{
-      if (isEdgeElement(element) || !element.data || !element.data.parent) continue;
-      const parentId = element.data.parent;
-      if (previousPositions.has(parentId)) {{
-        anchorCenters.set(parentId, previousPositions.get(parentId));
-      }}
-    }}
-    // 非表示から復活したファイルは previousPositions に存在しない。保存した元位置を
+    // 非表示から復活した箱は previousPositions に存在しない。保存した元位置を
     // アンカーに加え、再表示後もレイアウトで流されず元の場所へ戻るようにする。
-    for (const [path, position] of overviewRestorePositions) {{
-      if (position) anchorCenters.set(path, position);
+    for (const [boxId, position] of overviewRestorePositions) {{
+      if (position) anchorCenters.set(boxId, position);
     }}
     return anchorCenters;
+  }}
+
+  // 新しく表示する箱に最初の位置を与える。線でつながる箱の近くで、ほかの箱と重ならない場所を選ぶ。
+  // 返り値は、位置を与えた箱の id と位置。
+  function placeOverviewNewBoxes(targetElements, previousPositions) {{
+    const placed = new Map();
+    const newBoxes = targetElements.filter((element) => (
+      !isEdgeElement(element) && !element.data.parent && !element.position && !previousPositions.has(element.data.id)
+    ));
+    if (newBoxes.length === 0) return placed;
+    const newBoxIds = new Set(newBoxes.map((element) => element.data.id));
+    const neighbors = new Map();
+    for (const element of targetElements) {{
+      if (!isEdgeElement(element) || !element.data.kind) continue;
+      if (newBoxIds.has(element.data.source)) pushTo(neighbors, element.data.source, element.data.target);
+      if (newBoxIds.has(element.data.target)) pushTo(neighbors, element.data.target, element.data.source);
+    }}
+    const NEW_BOX_SIZE = OVERVIEW_MAX_COLLAPSED_BOX_SIZE;
+    const occupied = [];
+    overviewCy.nodes(".dep-box-node").forEach((node) => {{
+      occupied.push({{ x: node.position("x"), y: node.position("y"), w: node.outerWidth(), h: node.outerHeight() }});
+    }});
+    const isFree = (x, y) => occupied.every((box) => (
+      Math.abs(box.x - x) > (box.w + NEW_BOX_SIZE) / 2 + 14 || Math.abs(box.y - y) > (box.h + NEW_BOX_SIZE) / 2 + 14
+    ));
+    const mapCenter = overviewNodeCenter(previousPositions) || {{ x: 0, y: 0 }};
+    const positionOf = (id) => placed.get(id) || previousPositions.get(id);
+    for (const element of newBoxes) {{
+      const known = (neighbors.get(element.data.id) || []).map(positionOf).filter(Boolean);
+      const start = known.length > 0
+        ? {{ x: known.reduce((sum, item) => sum + item.x, 0) / known.length, y: known.reduce((sum, item) => sum + item.y, 0) / known.length }}
+        : mapCenter;
+      let position = start;
+      for (let step = 0; step < 4000; step++) {{
+        const radius = 34 * Math.sqrt(step);
+        const angle = step * 2.399963;
+        position = {{ x: start.x + Math.cos(angle) * radius, y: start.y + Math.sin(angle) * radius }};
+        if (isFree(position.x, position.y)) break;
+      }}
+      occupied.push({{ x: position.x, y: position.y, w: NEW_BOX_SIZE, h: NEW_BOX_SIZE }});
+      element.position = position;
+      placed.set(element.data.id, position);
+    }}
+    return placed;
   }}
 
   function nextOverviewFrame() {{
@@ -6339,7 +7111,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     if (!signature) return false;
     try {{
       const values = JSON.parse(signature);
-      return Array.isArray(values) && values.some((value) => Boolean(value));
+      return Array.isArray(values) && values.slice(0, 4).some((value) => Boolean(value));
     }} catch (err) {{
       return false;
     }}
@@ -6364,12 +7136,12 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }};
   }}
 
-  // Phase B (cola) が実際に必要かを判定する。ファイル位置は anchor で固定されるため、
-  // 移動対象がすべて「兄弟を持たない子」であればファイル内配置は自明 (親中心) で、
+  // Phase B (cola) が実際に必要かを判定する。箱の位置は anchor で固定されるため、
+  // 移動対象がすべて「兄弟を持たない子」であれば箱の中の配置は自明 (親中心) で、
   // cola を走らせても視覚結果は変わらない。次のいずれかを満たす移動対象があるときのみ
   // レイアウトが要る:
-  //   - 親を持たない (ファイル ノード自体の追加/移動 -> 全体配置が要る)
-  //   - 親の子数が 2 以上 (兄弟あり -> ファイル内配置に cola が要る)
+  //   - 親を持たない (箱のノード自体の追加/移動 -> 全体配置が要る)
+  //   - 親の子数が 2 以上 (兄弟あり -> 箱の中の配置に cola が要る)
   function overviewMovingNodesNeedLayout(movingNodeIds, targetElements) {{
     if (!movingNodeIds || movingNodeIds.size === 0) return false;
     const childCountByParent = new Map();
@@ -6410,12 +7182,12 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return isOverviewSyncTokenActive(token);
   }}
 
-  // クリックによるマップ更新を 3 フェーズで反映する。
-  //   Phase A: 構造変化 (グループ化・関数ノード・関数間エッジの追加/削除/親移動)、
-  //            data 更新、興味対象の強調/非強調、ファイル グループ ノードの座標補正を
+  // 選択と表示条件の変更によるマップ更新を 3 フェーズで反映する。
+  //   Phase A: 構造変化 (グループ化・要素のノード・要素間エッジの追加/削除/親移動)、
+  //            data 更新、興味対象の強調/非強調、箱のノードの座標補正を
   //            フレーム待機なしの単一 overviewCy.batch() で同期反映する。batch が中間状態の
   //            再描画を合体させるため、グラフを隠さずちらつかせず 1 回の連続描画になる。
-  //   Phase B: グループ内関数のレイアウトを非同期計算し、アニメーションで反映する。
+  //   Phase B: 箱の中の要素のレイアウトを非同期計算し、アニメーションで反映する。
   //   Phase C: 興味対象外の非強調 (ミュート) を、レイアウト計算開始前までの描画完了後に
   //            全量を単一 batch で同時反映し、クリック応答を阻害しない。
   function syncOverviewElementsCore(targetElements, opts, token) {{
@@ -6430,10 +7202,16 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     const previousPositions = overviewNodePositions();
     const movingNodeIds = new Set();
     const anchorCenters = collectOverviewAnchorCenters(previousPositions, targetElements);
+    // 表示条件が変わったときは、いまの位置から全体の配置を計算し直す (「レイアウト再実行」と同じ動き)。
+    // 途中で割り込まれた場合も、次の sync で計算し直す。
+    const viewChanged = overviewLaidOutViewSignature !== viewSignature();
+    const placedBoxes = placeOverviewNewBoxes(targetElements, previousPositions);
+    for (const [boxId, position] of placedBoxes) anchorCenters.set(boxId, position);
     anchorOverviewChildPositions(targetElements, anchorCenters);
-    // 復活させるファイル ノードは元位置に固定したい。movingNodeIds から除外することで
+    // 復活させる箱のノードは元位置に固定したい。movingNodeIds から除外することで
     // ロック対象 (非移動) となり、レイアウトで element.position (復活位置) から流されない。
-    const restoredFilePaths = new Set(overviewRestorePositions.keys());
+    // 選択に伴って新しく現れた箱も、空いている場所に置いたため、動かさない。
+    const restoredBoxIds = new Set([...overviewRestorePositions.keys(), ...placedBoxes.keys()]);
     // 復活位置はこの sync が消費した (要素 position とアンカーへ反映済み)。次回以降に
     // 残さないようクリアする。
     if (overviewRestorePositions.size > 0) overviewRestorePositions.clear();
@@ -6442,7 +7220,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     // rendered は Phase B/C の完了まで更新されないため、seed 窓 (Phase B 進行中) の割り込みでは
     // ミュート適用済みなのに「無選択」を指し、選択解除のフェードが失われる。pending は適用前
     // から目標を指すため、same-tick の連続選択で「未適用なのに適用済み」と誤る。
-    const previousSelectionSignature = overviewVisualStateSignature || overviewRenderedSelectionSignature || JSON.stringify(["", "", ""]);
+    const previousSelectionSignature = overviewVisualStateSignature || overviewRenderedSelectionSignature || JSON.stringify(["", "", "", "", ""]);
     const previousHasSelection = selectionSignatureHasSelection(previousSelectionSignature);
     const nextHasSelection = selectionSignatureHasSelection(selectionSignature);
     const deferStateClassChanges = previousHasSelection !== nextHasSelection;
@@ -6485,8 +7263,8 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
           }});
         for (const element of missingElements) {{
           if (isEdgeElement(element)) continue;
-          // 復活ファイル ノードはロックして元位置に固定する。
-          if (restoredFilePaths.has(element.data.id)) continue;
+          // 復活した箱のノードはロックして元位置に固定する。
+          if (restoredBoxIds.has(element.data.id)) continue;
           movingNodeIds.add(element.data.id);
         }}
         if (missingElements.length > 0) {{
@@ -6525,15 +7303,15 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     // 遅延ありの場合は Phase C (startPhaseC) の適用後に更新する。
     if (!deferStateClassChanges) overviewVisualStateSignature = selectionSignature;
 
-    // 中止されたレイアウトで seed のまま取り残された関数を今回の移動対象へ再投入する。直前の
+    // 中止されたレイアウトで seed のまま取り残された要素を今回の移動対象へ再投入する。直前の
     // レイアウトが操作割り込み (reveal/hide、または seed 表示中の選択変更) で中止されたケースで、
-    // 取り残された関数を Phase B で再レイアウトするための再開ロジック。
+    // 取り残された要素を Phase B で再レイアウトするための再開ロジック。
     // pending は「直前に中止されたレイアウトの移動対象」だけを保持する。割り込み種別 (force 経路か
     // 通常の選択 sync か) に依らず、Phase A 完了後も生存 (可視) している pending ノードは再レイアウト
     // 対象へ戻す。生存しない (stale で削除された) id は pending から取り除く。pending が空の通常 sync
     // では no-op となるため、選択操作の挙動・ノード位置には影響しない。
     // pending の登録は中止時 (stopOverviewActiveLayout)、削除は自然完了時 (finishLayout) と本ループの
-    // stale 除去で行う (再投入した関数は新レイアウト完了時に finishLayout が pending から削除する)。
+    // stale 除去で行う (再投入した要素は新レイアウト完了時に finishLayout が pending から削除する)。
     if (overviewPendingRelayoutNodeIds.size > 0) {{
       for (const id of Array.from(overviewPendingRelayoutNodeIds)) {{
         const node = overviewCy.getElementById(id);
@@ -6546,8 +7324,8 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       if (movingNodeIds.size > 0) layoutNeeded = true;
     }}
 
-    // stale 除去で子を失った親 (ファイル) の生存子は、除去前の兄弟集合を前提とした配置のまま
-    // 取り残される。ファイル選択 (全関数表示) から関数選択へ縮小する遷移で、新規追加が各ファイル
+    // stale 除去で子を失った親 (箱) の生存子は、除去前の兄弟集合を前提とした配置のまま
+    // 取り残される。箱の選択 (全要素表示) から要素の選択へ縮小する遷移で、新規追加が各箱
     // 単一子のみだと overviewMovingNodesNeedLayout の単一子スキップにより Phase B 全体が失火し、
     // 残存兄弟が旧座標のまま放置される。兄弟集合が縮小した親の生存子を移動対象へ加えることで、
     // 単一子スキップの前提 (レイアウト結果が自明) が崩れるケースを Phase B の対象に戻す。
@@ -6646,8 +7424,28 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       return true;
     }}
 
+    if (viewChanged) {{
+      applyOverviewUserMovedPositions(previousPositions, anchorCenters);
+      if (opts) opts.layoutStarted = true;
+      phaseCLayoutDone = false;
+      const laidOutViewSignature = viewSignature();
+      runOverviewLayout({{
+        manual: true,
+        animatePositions: !(opts && opts.hideDuringUpdate),
+        instantPositions: Boolean(opts && opts.hideDuringUpdate),
+        syncToken: token,
+        onComplete: () => {{
+          overviewLaidOutViewSignature = laidOutViewSignature;
+          overviewPendingRelayoutNodeIds.clear();
+          markPhaseCLayoutDone();
+        }}
+      }});
+      schedulePhaseCAfterPaint();
+      return true;
+    }}
+
     // --- Phase B (非同期レイアウト + アニメーション) ---
-    // 移動対象がすべて単一子 (兄弟なし) のときはファイル内配置が自明で cola は不要。
+    // 移動対象がすべて単一子 (兄弟なし) のときは箱の中の配置が自明で cola は不要。
     // その場合は Phase B をスキップし、下の「構造変化なし」経路で Phase C を確定する。
     // 単一子は Phase A で親中心へ配置済みのため追加の座標処理は要らないが、pending な
     // ユーザー ドラッグの消費と anchorCenters 反映のため applyOverviewUserMovedPositions は
@@ -6711,32 +7509,32 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     if (completed && isLatestOverviewSync(token) && opts && opts.onSyncComplete) opts.onSyncComplete();
   }}
 
-  // ファイル (compound) を掴むと、その子 (関数) ノードにも grab/drag が伝播する。親ファイルが
-  // 掴まれている子のイベントは、ファイル ドラッグの副作用であって関数の直接操作ではない。これを
-  // 関数の割り込みとして扱うと、ファイルを少し動かしただけで進行中の関数レイアウト (cola) が中止され、
-  // 関数が seed 位置のまま取り残される。子のイベントは親ファイル側の grab/drag で処理されるため、
+  // 箱 (compound) を掴むと、その子 (要素) ノードにも grab/drag が伝播する。親の箱が
+  // 掴まれている子のイベントは、箱のドラッグの副作用であって要素の直接操作ではない。これを
+  // 要素の割り込みとして扱うと、箱を少し動かしただけで進行中の要素の配置の計算 (cola) が中止され、
+  // 要素が seed 位置のまま取り残される。子のイベントは親の箱側の grab/drag で処理されるため、
   // ここでは無視してよい。
-  function isOverviewChildOfGrabbedFile(node) {{
+  function isOverviewChildOfGrabbedBox(node) {{
     if (!node || !node.length || !node.data("parent")) return false;
     const parent = node.parent();
     return Boolean(parent && parent.length && parent.grabbed());
   }}
 
   function handleOverviewNodeGrab(node) {{
-    if (isOverviewChildOfGrabbedFile(node)) return;
+    if (isOverviewChildOfGrabbedBox(node)) return;
     // grab (mousedown) はタップでも発火する。ここでドラッグ集合へ登録すると、
-    // タップ直後の選択 sync がドラッグ後回し分岐に入り Phase B (関数レイアウト) を
+    // タップ直後の選択 sync がドラッグ後回し分岐に入り Phase B (要素の配置) を
     // 取りこぼす。実際の移動 (drag) があって初めてドラッグ扱いとする。
     if (node && node.length && node.data("parent") && (overviewActiveLayout || overviewPositionAnimation)) {{
       if (overviewActiveLayout) stopOverviewActiveLayout();
       overviewDeferredPositionAnimation = null;
-      markOverviewFunctionLayoutInterrupted(node);
-      overviewFunctionGrabInterruptedLayout = true;
+      markOverviewElementLayoutInterrupted(node);
+      overviewElementGrabInterruptedLayout = true;
       stopOverviewPositionAnimation();
       return;
     }}
-    // ファイル (ルート) ノードを cola 後の位置アニメーション中に掴んでも止めない。アニメーションは
-    // 親ファイルの最新位置に追従して関数を動かすため、ドラッグ中もそのまま継続させる。止めると
+    // 箱 (ルート) ノードを cola 後の位置アニメーション中に掴んでも止めない。アニメーションは
+    // 親の箱の最新位置に追従して要素を動かすため、ドラッグ中もそのまま継続させる。止めると
     // 完了通知 (onComplete) が失われ、レイアウト結果が採用されないまま固着する。
     if (node && node.length && !node.data("parent")
         && overviewPositionAnimation && overviewPositionAnimation.active) {{
@@ -6746,10 +7544,10 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   }}
 
   function handleOverviewNodeDrag(node) {{
-    if (isOverviewChildOfGrabbedFile(node)) return;
-    if (node && node.length && node.data("parent") && (overviewActiveLayout || overviewFunctionGrabInterruptedLayout)) {{
+    if (isOverviewChildOfGrabbedBox(node)) return;
+    if (node && node.length && node.data("parent") && (overviewActiveLayout || overviewElementGrabInterruptedLayout)) {{
       stopOverviewActiveLayout();
-      markOverviewFunctionLayoutInterrupted(node);
+      markOverviewElementLayoutInterrupted(node);
       overviewSyncAfterDrag = true;
     }}
     rememberOverviewUserMovedPositions(node);
@@ -6765,7 +7563,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
 
   function handleOverviewNodeFree(node) {{
     // 実ドラッグを伴わない free (純タップ) では userMoved を記録しない。タップで記録すると
-    // ファイルが「ユーザー移動済み」と誤認され、以後の位置アニメーションが live アンカー経路に
+    // 箱が「ユーザー移動済み」と誤認され、以後の位置アニメーションが live アンカー経路に
     // 入り、静止した grab を錨とした帰還ループで配置が漂流する。
     if (isOverviewNodeDragging(node)) rememberOverviewUserMovedPositions(node);
     let removed = false;
@@ -6774,7 +7572,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }}
     if (removed) overviewDragRevision += 1;
     if (hasOverviewDraggingNodes()) return;
-    if (overviewDeferredPositionAnimation && !overviewFunctionGrabInterruptedLayout) {{
+    if (overviewDeferredPositionAnimation && !overviewElementGrabInterruptedLayout) {{
       const deferred = overviewDeferredPositionAnimation;
       overviewDeferredPositionAnimation = null;
       overviewSyncAfterDrag = false;
@@ -6782,23 +7580,21 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       animateOverviewPositions(deferred.startPositions, deferred.targetPositions, deferred.opts);
       return;
     }}
-    overviewFunctionGrabInterruptedLayout = false;
+    overviewElementGrabInterruptedLayout = false;
     overviewDeferredPositionAnimation = null;
     if (!overviewSyncAfterDrag) return;
     overviewSyncAfterDrag = false;
     runLatestOverviewSync({{ relayoutPending: true }}, buildOverviewElements());
   }}
 
+  // 選択と表示条件を表す文字列。マップが、いまの選択と表示条件を反映しているかどうかの判定に使う。
   function overviewSelectionSignature() {{
-    return JSON.stringify([selectedId, selectedFilePath, selectedEdgeKey]);
+    return JSON.stringify([selectedId, selectedFilePath, selectedGroupId, selectedEdgeKey, viewSignature()]);
   }}
 
+  // 要素がない場合 (表示する箱が 1 個もない場合) も、反映済みとみなす。
   function isOverviewRenderedSelectionCurrent() {{
-    return (
-      overviewCy &&
-      overviewCy.elements().length > 0 &&
-      overviewRenderedSelectionSignature === overviewSelectionSignature()
-    );
+    return Boolean(overviewCy) && overviewRenderedSelectionSignature === overviewSelectionSignature();
   }}
 
   // 「マップが現在の選択を反映済み、または進行中の sync が現在の選択を対象にしているか」。
@@ -6813,33 +7609,24 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     );
   }}
 
-  // 選択操作に応じて、非表示ファイルのうち復活条件を満たすものを再表示する。
-  // 復活条件: 選択中ファイル自身、選択中関数の所属ファイル、循環参照の関数選択時に限り
-  // 循環グループ各関数の所属ファイル。「関連ファイル」や「関連関数の所属ファイル」だけでは
+  // 選択操作に応じて、非表示の箱のうち復活条件を満たすものを再表示する。
+  // 復活条件: 選択中の箱自身、選択中の要素が入る箱、選択中の要素が循環に含まれる場合に限り
+  // 同じ循環の各要素が入る箱。「関連する箱」や「関連する要素が入る箱」だけでは
   // 復活しない。戻り値は復活が発生したか。
-  function reconcileHiddenOverviewFiles() {{
-    if (hiddenOverviewFiles.size === 0) return false;
-    const reveal = new Set();
-    if (selectedFilePath && hiddenOverviewFiles.has(selectedFilePath)) {{
-      reveal.add(selectedFilePath);
+  function reconcileHiddenOverviewBoxes() {{
+    if (hiddenOverviewBoxes.size === 0) return false;
+    const related = [selectedBoxId()];
+    const element = byId.get(selectedId);
+    if (element) {{
+      related.push(boxIdOf(element));
+      for (const id of cycleElementIds(element)) related.push(boxIdOf(byId.get(id)));
     }}
-    if (selectedId) {{
-      const fn = byId.get(selectedId);
-      if (fn) {{
-        if (hiddenOverviewFiles.has(fn.file)) reveal.add(fn.file);
-        if (fn.dependencyClass === "cycle") {{
-          for (const cycleId of cycleGroupFunctionIds(fn)) {{
-            const cycleFn = byId.get(cycleId);
-            if (cycleFn && hiddenOverviewFiles.has(cycleFn.file)) reveal.add(cycleFn.file);
-          }}
-        }}
-      }}
-    }}
+    const reveal = new Set(related.filter((boxId) => hiddenOverviewBoxes.has(boxId)));
     if (reveal.size === 0) return false;
-    for (const path of reveal) {{
-      const position = hiddenOverviewFiles.get(path);
-      hiddenOverviewFiles.delete(path);
-      if (position) overviewRestorePositions.set(path, position);
+    for (const boxId of reveal) {{
+      const position = hiddenOverviewBoxes.get(boxId);
+      hiddenOverviewBoxes.delete(boxId);
+      if (position) overviewRestorePositions.set(boxId, position);
     }}
     updateOverviewHiddenNotice();
     return true;
@@ -6851,8 +7638,12 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
 
   function renderOverviewGraph(opts) {{
     if (!overviewCy) return;
-    if (overviewCy.elements().length === 0) {{
-      resetOverviewGraph({{ initializeUnselectedFirst: Boolean(opts && opts.initializeUnselectedFirst) }});
+    // 分け方を変えたときと、最初の表示の途中で表示条件か選択が変わったときは、最初から作り直す。
+    const isInitializing = overviewGraph.classList.contains("layout-initializing");
+    if (!isInitializing && overviewCy.elements().length === 0 && isOverviewRenderedSelectionCurrent()) return false;
+    const mustReset = isInitializing || overviewCy.elements().length === 0 || overviewRenderedBoxMode !== boxMode();
+    if (mustReset) {{
+      resetOverviewGraph({{ initializeUnselectedFirst: true }});
       return true;
     }}
     if (!(opts && opts.force) && isOverviewSelectionPendingOrRendered()) {{
@@ -6888,10 +7679,17 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     overviewCy.elements().remove();
     await nextOverviewFrame();
     if (!overviewCy || !isLatestOverviewSync(token)) return false;
-    const initializeUnselectedFirst = Boolean(opts && opts.initializeUnselectedFirst && selectionSignatureHasSelection(overviewSelectionSignature()));
+    overviewRenderedBoxMode = boxMode();
+    // 表示する箱がないときは、選択中の要素や箱だけを表示する。それもなければ空のままにする。
+    const hasBoxes = overviewBoxModel().boxIds.length > 0;
+    const initializeUnselectedFirst = Boolean(opts && opts.initializeUnselectedFirst && hasBoxes && selectionSignatureHasSelection(overviewSelectionSignature()));
     const initialSelection = initializeUnselectedFirst ? overviewEmptySelection() : null;
     const elements = await buildOverviewElementsAsync(token, initialSelection);
     if (!elements || !isLatestOverviewSync(token)) return false;
+    if (elements.length === 0) {{
+      finishOverviewInitialLayout(token, false);
+      return true;
+    }}
     if (!(await seedOverviewInitialPositionsAsync(elements, token))) return false;
     if (!(await processOverviewChunks(elements, token, (chunk) => {{
       overviewCy.add(chunk);
@@ -6928,6 +7726,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
 
   function finishOverviewInitialLayout(token, initializeUnselectedFirst) {{
     if (!overviewCy || !isLatestOverviewSync(token)) return;
+    overviewLaidOutViewSignature = viewSignature();
     if (!initializeUnselectedFirst) {{
       revealOverviewGraphAfterFit(token);
       return;
@@ -6948,8 +7747,8 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
 
   function resetOverviewGraph(opts) {{
     if (!overviewCy) return;
-    // 初期化では非表示を解除し、全ファイルを元の状態へ戻す。
-    hiddenOverviewFiles.clear();
+    // 初期化では非表示を解除し、すべての箱を元の状態へ戻す。
+    hiddenOverviewBoxes.clear();
     overviewRestorePositions.clear();
     overviewPendingRelayoutNodeIds.clear();
     updateOverviewHiddenNotice();
@@ -6966,6 +7765,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     setOverviewGraphInteractionLocked(true);
     ++overviewRelayoutRevealToken;
     overviewLayoutInitialized = false;
+    overviewLaidOutViewSignature = null;
     stopOverviewPositionAnimation();
     resetOverviewGraphAsync(token, opts || {{}});
   }}
@@ -6995,23 +7795,27 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       graphUnavailable(overviewGraph, overviewDetail);
       return;
     }}
+    // 選択の表示は dep-selected-* のクラスで行うため、Cytoscape の選択の状態は使わない。
     overviewCy = cytoscape({{
       container: overviewGraph,
       elements: [],
       style: graphStyle(),
+      autounselectify: true,
       wheelSensitivity: 0.18
     }});
     overviewCy.on("tap", "node", (event) => {{
-      const id = event.target.id();
-      if (functionsByFile.has(id)) {{
-        selectFile(id);
+      const node = event.target;
+      if (!node.hasClass("dep-box-node")) {{
+        selectElement(node.id());
+      }} else if (isGroupBox(node.id())) {{
+        selectGroup(node.id());
       }} else {{
-        selectFunction(id);
+        selectFile(node.id());
       }}
     }});
     overviewCy.on("tap", "edge", (event) => {{
       const edge = event.target;
-      if (edge.data("kind") !== "file-edge") return;
+      if (edge.data("kind") !== "box-edge") return;
       selectOverviewEdge(edge.id());
     }});
     overviewCy.on("tap", (event) => {{
@@ -7044,14 +7848,15 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       if (event.target !== overviewCy) return;
       const coords = overviewCxtMenuCoords(event);
       if (Number.isFinite(coords.clientX) && Number.isFinite(coords.clientY)) {{
-        overviewMenuTargetFile = "";
+        overviewMenuTargetBox = "";
         showOverviewGraphMenu(coords.clientX, coords.clientY, "background");
       }}
     }});
-    overviewCy.on("cxttap", "node.dep-file-node", (event) => {{
+    overviewCy.on("cxttap", "node.dep-box-node", (event) => {{
       const coords = overviewCxtMenuCoords(event);
       if (Number.isFinite(coords.clientX) && Number.isFinite(coords.clientY)) {{
-        overviewMenuTargetFile = event.target.id();
+        overviewMenuTargetBox = event.target.id();
+        overviewHideBoxItem.textContent = isGroupBox(overviewMenuTargetBox) ? "このグループを非表示" : "このファイルを非表示";
         showOverviewGraphMenu(coords.clientX, coords.clientY, "node");
       }}
     }});
@@ -7073,10 +7878,15 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     if (activeTab === "overviewPanel") {{
       initOverviewGraph();
       // 他タブで選択変更後に全体マップへ遷移した場合も復活条件を評価する。
-      const revealed = reconcileHiddenOverviewFiles();
+      const revealed = reconcileHiddenOverviewBoxes();
       // 既にレイアウト済みの全体マップへ別タブから戻る場合は初期化用 immediate を落とすが、
       // マップは最終断面まで隠したまま非アニメーションで選択を反映する。
       // 未初期化 (要素が空) のときだけ immediate のまま resetOverviewGraph へ渡す。
+      // 別のタブを開いている間に分け方が変わった場合は、前の分け方の箱を捨てて、最初の表示からやり直す。
+      if (overviewCy && overviewRenderedBoxMode !== boxMode()) {{
+        overviewCy.elements().remove();
+        overviewLayoutInitialized = false;
+      }}
       const alreadyLaidOut = Boolean(overviewLayoutInitialized && overviewCy && overviewCy.elements().length > 0);
       const requestedImmediate = Boolean(opts && opts.immediate);
       const immediate = requestedImmediate && !alreadyLaidOut;
@@ -7126,81 +7936,62 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   }}
 
   function fillOptions() {{
-    const levels = Array.from(new Set(functions.map(levelText))).sort((a, b) => {{
-      if (a === "cycle") return 1;
-      if (b === "cycle") return -1;
-      return Number(a) - Number(b);
-    }});
-    for (const level of levels) {{
-      const option = document.createElement("option");
-      option.value = level;
-      option.textContent = "level " + level;
-      levelFilter.appendChild(option);
-      fileLevelFilter.appendChild(option.cloneNode(true));
-    }}
-    for (const klass of Array.from(new Set(functions.map((fn) => fn.dependencyClass))).sort()) {{
-      const option = document.createElement("option");
-      option.value = klass;
-      option.textContent = klass;
-      classFilter.appendChild(option);
-      fileClassFilter.appendChild(option.cloneNode(true));
-    }}
-    for (const area of Array.from(new Set(functions.map((fn) => fn.sourceArea))).sort()) {{
-      const option = document.createElement("option");
-      option.value = area;
-      option.textContent = area;
-      areaFilter.appendChild(option);
-      fileAreaFilter.appendChild(option.cloneNode(true));
-    }}
-    for (const file of Array.from(new Set(functions.map((fn) => fn.file))).sort()) {{
-      const option = document.createElement("option");
-      option.value = file;
-      option.textContent = file;
-      fileFilter.appendChild(option);
-    }}
+    const addOptions = (values, selects, labelOf) => {{
+      for (const value of values) {{
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = labelOf ? labelOf(value) : value;
+        for (const select of selects) select.appendChild(option.cloneNode(true));
+      }}
+    }};
+    const distinct = (key) => Array.from(new Set(reportElements.map((element) => element[key]))).filter((value) => value !== "");
+    addOptions(distinct("level").sort((a, b) => a - b).map(String), [levelFilter, fileLevelFilter], (value) => "level " + value);
+    addOptions(distinct("callClass").sort(), [classFilter, fileClassFilter]);
+    addOptions(distinct("area").sort(), [areaFilter, fileAreaFilter]);
+    addOptions(distinct("file").sort(), [fileFilter]);
   }}
 
-  function matches(fn) {{
+  function matches(element) {{
     const query = search.value.trim().toLowerCase();
-    if (query && !(fn.name.toLowerCase().includes(query) || fn.file.toLowerCase().includes(query))) return false;
-    if (levelFilter.value && levelText(fn) !== levelFilter.value) return false;
-    if (classFilter.value && fn.dependencyClass !== classFilter.value) return false;
-    if (exportFilter.value && (fn.isExported ? "yes" : "no") !== exportFilter.value) return false;
-    if (staticFilter.value && (fn.isStatic ? "yes" : "no") !== staticFilter.value) return false;
-    if (areaFilter.value && fn.sourceArea !== areaFilter.value) return false;
-    if (fileFilter.value && fn.file !== fileFilter.value) return false;
+    if (query && ![element.name, element.file].concat(element.otherNames).some((value) => value.toLowerCase().includes(query))) return false;
+    if (levelFilter.value && String(element.level) !== levelFilter.value) return false;
+    if (classFilter.value && element.callClass !== classFilter.value) return false;
+    if (staticFilter.value && (element.isStatic ? "yes" : "no") !== staticFilter.value) return false;
+    if (areaFilter.value && element.area !== areaFilter.value) return false;
+    if (fileFilter.value && element.file !== fileFilter.value) return false;
     return true;
   }}
 
   function matchesFile(file) {{
+    const stats = statsOfFile(file.path);
     const query = fileSearch.value.trim().toLowerCase();
-    const searchable = [
-      file.path,
-      file.brief,
-      file.dominantArea,
-      fileLevelText(file),
-      fileClassText(file),
-      fileAreasText(file)
-    ].join(" ").toLowerCase();
+    const searchable = [file.path, file.brief, file.area, countMapText(stats.callClasses)].join(" ").toLowerCase();
     if (query && !searchable.includes(query)) return false;
-    if (fileLevelFilter.value && !mapKeys(file.levels).includes(fileLevelFilter.value)) return false;
-    if (fileClassFilter.value && !mapKeys(file.classes).includes(fileClassFilter.value)) return false;
-    if (fileExportFilter.value && (Number(file.exportCount || 0) > 0 ? "yes" : "no") !== fileExportFilter.value) return false;
-    if (fileStaticFilter.value && (Number(file.staticCount || 0) > 0 ? "yes" : "no") !== fileStaticFilter.value) return false;
-    if (fileAreaFilter.value && !mapKeys(file.areas).includes(fileAreaFilter.value)) return false;
+    if (fileLevelFilter.value && !stats.elements.some((element) => String(element.level) === fileLevelFilter.value)) return false;
+    if (fileClassFilter.value && !stats.callClasses[fileClassFilter.value]) return false;
+    if (fileStaticFilter.value && (stats.staticCount > 0 ? "yes" : "no") !== fileStaticFilter.value) return false;
+    if (fileAreaFilter.value && file.area !== fileAreaFilter.value) return false;
     return true;
   }}
 
+  function matchesGroup(group) {{
+    const query = groupSearch.value.trim().toLowerCase();
+    return !query || (group.title + " " + group.name).toLowerCase().includes(query);
+  }}
+
   function selectedVisible() {{
-    if (!selectedId) return true;
-    const fn = byId.get(selectedId);
-    return !fn || matches(fn);
+    const element = byId.get(selectedId);
+    return !element || (view.ids.has(element.id) && matches(element));
   }}
 
   function selectedFileVisible() {{
-    if (!selectedFilePath) return true;
     const file = fileByPath.get(selectedFilePath);
-    return !file || matchesFile(file);
+    return !file || (view.fileStats.has(file.path) && matchesFile(file));
+  }}
+
+  function selectedGroupVisible() {{
+    const group = groupById.get(selectedGroupId);
+    return !group || (view.groupIds.has(group.id) && matchesGroup(group));
   }}
 
   function renderNotice() {{
@@ -7209,6 +8000,10 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
 
   function renderFileNotice() {{
     fileFilterNotice.classList.toggle("visible", !selectedFileVisible());
+  }}
+
+  function renderGroupNotice() {{
+    groupFilterNotice.classList.toggle("visible", !selectedGroupVisible());
   }}
 
   function centerSelectedRow(selectedRow) {{
@@ -7230,10 +8025,10 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }}
     if (forceScroll || !previousSelectedRowVisible) {{
       if (!centerSelectedRow(selectedRow)) {{
-        pendingFunctionListScroll = true;
+        pendingElementListScroll = true;
         return;
       }}
-      pendingFunctionListScroll = false;
+      pendingElementListScroll = false;
     }}
     previousSelectedRowVisible = true;
   }}
@@ -7254,67 +8049,161 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     previousSelectedFileRowVisible = true;
   }}
 
+  function syncSelectedGroupRowScroll(forceScroll) {{
+    const selectedRow = groupRows.querySelector("tr.selected");
+    if (!selectedRow) {{
+      previousSelectedGroupRowVisible = false;
+      return;
+    }}
+    if (forceScroll || !previousSelectedGroupRowVisible) {{
+      if (!centerSelectedRow(selectedRow)) {{
+        pendingGroupListScroll = true;
+        return;
+      }}
+      pendingGroupListScroll = false;
+    }}
+    previousSelectedGroupRowVisible = true;
+  }}
+
+  const EMPTY_VIEW_TEXT = "表示する要素がありません。種類と範囲のボタンを確認してください。";
+
+  // 表示中の要素が 1 個もないときは、一覧に案内の行を表示する。絞り込みで 0 行になった場合は表示しない。
+  function appendEmptyRow(fragment, columnCount, message) {{
+    const tr = document.createElement("tr");
+    tr.className = "dep-table-empty";
+    tr.innerHTML = "<td colspan=\\"" + columnCount + "\\">" + escapeHtml(message) + "</td>";
+    fragment.appendChild(tr);
+  }}
+
+  function countWithBreakdown(stats) {{
+    if (stats.elements.length === 0) return "0";
+    return formatCount(stats.elements.length) + " (" + labeledCounts(stats.kinds, ELEMENT_KINDS) + ")";
+  }}
+
   function renderRows(opts) {{
     const fragment = document.createDocumentFragment();
-    for (const fn of sortedFunctions(functions.filter(matches))) {{
+    if (view.elements.length === 0) appendEmptyRow(fragment, sortButtons.length, EMPTY_VIEW_TEXT);
+    for (const element of sortedElements(view.elements.filter(matches))) {{
       const tr = document.createElement("tr");
-      tr.setAttribute("data-function-row-id", fn.id);
-      if (fn.id === selectedId) tr.className = "selected";
+      tr.setAttribute("data-element-row-id", element.id);
+      if (element.id === selectedId) tr.className = "selected";
       tr.innerHTML =
-        "<td class=\\"dep-num\\">" + escapeHtml(levelText(fn)) + "</td>" +
-        "<td><span class=\\"badge " + escapeHtml(fn.dependencyClass) + "\\">" + escapeHtml(fn.dependencyClass) + "</span></td>" +
-        "<td>" + (fn.isExported ? "yes" : "") + "</td>" +
-        "<td>" + (fn.isStatic ? "yes" : "") + "</td>" +
-        "<td>" + areaBadge(fn.sourceArea) + "</td>" +
-        "<td>" + escapeHtml(fn.name) + "</td>" +
-        "<td class=\\"dep-file\\" title=\\"" + escapeHtml(fn.file) + "\\">" + escapeHtml(fn.file) + "</td>" +
-        "<td class=\\"dep-num\\">" + escapeHtml(fn.inScopeCalleeCount) + "</td>" +
-        "<td class=\\"dep-num\\">" + escapeHtml(fn.inScopeCallerCount) + "</td>" +
-        "<td class=\\"dep-num\\">" + escapeHtml(fn.crossFileCalleeCount) + "</td>";
+        "<td class=\\"dep-num\\">" + element.level + "</td>" +
+        "<td>" + escapeHtml(kindLabel(element)) + "</td>" +
+        "<td>" + escapeHtml(scopeLabels.get(element.scope)) + "</td>" +
+        "<td>" + escapeHtml(element.name) + "</td>" +
+        "<td class=\\"dep-file\\" title=\\"" + escapeHtml(element.file) + "\\">" + escapeHtml(element.file) + "</td>" +
+        "<td>" + areaBadge(element.area) + "</td>" +
+        "<td>" + (element.isStatic ? "yes" : "") + "</td>" +
+        "<td>" + callClassBadge(element.callClass) + "</td>" +
+        "<td class=\\"dep-num\\">" + element.dependencyCount + "</td>" +
+        "<td class=\\"dep-num\\">" + element.userCount + "</td>" +
+        "<td class=\\"dep-num\\">" + element.transitiveUserCount + "</td>" +
+        "<td class=\\"dep-num\\">" + element.affectedFileCount + "</td>";
       fragment.appendChild(tr);
     }}
     rows.replaceChildren(fragment);
-    ensureFunctionRowSelectionRendered();
     renderNotice();
-    renderSortMarks();
+    renderSortMarks(sortButtons, "data-sort-key", sortState);
     syncSelectedRowScroll(Boolean(opts && opts.forceScroll));
   }}
 
   function renderFileRows(opts) {{
     const fragment = document.createDocumentFragment();
-    for (const file of sortedFiles(files.filter(matchesFile))) {{
+    if (view.elements.length === 0) appendEmptyRow(fragment, fileSortButtons.length, EMPTY_VIEW_TEXT);
+    for (const file of sortedFiles(files.filter((item) => view.fileStats.has(item.path) && matchesFile(item)))) {{
+      const stats = statsOfFile(file.path);
       const tr = document.createElement("tr");
       tr.setAttribute("data-file-row-path", file.path);
       if (file.path === selectedFilePath) tr.className = "selected";
       tr.innerHTML =
-        "<td>" + areaBadge(file.dominantArea || "") + "</td>" +
+        "<td>" + areaBadge(file.area) + "</td>" +
         "<td class=\\"dep-file\\" title=\\"" + escapeHtml(file.path) + "\\">" + escapeHtml(file.path) + "</td>" +
-        "<td class=\\"dep-num\\">" + escapeHtml(file.functionCount || 0) + "</td>" +
-        "<td class=\\"dep-num\\">" + escapeHtml(file.exportCount || 0) + "</td>" +
-        "<td class=\\"dep-num\\">" + escapeHtml(file.staticCount || 0) + "</td>" +
-        "<td class=\\"dep-num\\">" + escapeHtml(file.edgeCount || 0) + "</td>" +
-        "<td>" + escapeHtml(fileLevelText(file)) + "</td>" +
-        "<td>" + escapeHtml(fileClassText(file)) + "</td>" +
-        "<td>" + escapeHtml(fileAreasText(file)) + "</td>";
+        "<td>" + escapeHtml(countWithBreakdown(stats)) + "</td>" +
+        "<td class=\\"dep-num\\">" + (stats.scopes.public || 0) + "</td>" +
+        "<td class=\\"dep-num\\">" + stats.staticCount + "</td>" +
+        "<td class=\\"dep-num\\">" + stats.dependencyCount + "</td>" +
+        "<td>" + escapeHtml(levelRangeText(stats)) + "</td>" +
+        "<td>" + escapeHtml(countMapText(stats.callClasses)) + "</td>";
       fragment.appendChild(tr);
     }}
     fileRows.replaceChildren(fragment);
-    ensureFileRowSelectionRendered();
     renderFileNotice();
-    renderFileSortMarks();
+    renderSortMarks(fileSortButtons, "data-file-sort-key", fileSortState);
     syncSelectedFileRowScroll(Boolean(opts && opts.forceScroll));
   }}
 
-  function ensureFunctionRowSelectionRendered() {{
-    for (const row of rows.querySelectorAll("[data-function-row-id]")) {{
-      row.classList.toggle("selected", row.getAttribute("data-function-row-id") === selectedId);
+  function renderGroupRows(opts) {{
+    const fragment = document.createDocumentFragment();
+    if (groups.length === 0) {{
+      appendEmptyRow(fragment, groupSortButtons.length, "グループはありません。");
+    }} else if (view.elements.length === 0) {{
+      appendEmptyRow(fragment, groupSortButtons.length, EMPTY_VIEW_TEXT);
     }}
+    for (const group of sortedGroups(groups.filter((item) => view.groupIds.has(item.id) && matchesGroup(item)))) {{
+      const stats = statsOfGroup(group.id);
+      const tr = document.createElement("tr");
+      tr.setAttribute("data-group-row-id", group.id);
+      if (group.id === selectedGroupId) tr.className = "selected";
+      tr.innerHTML =
+        "<td>" + escapeHtml(group.title) + " <small>" + escapeHtml(group.name) + "</small></td>" +
+        "<td>" + escapeHtml(parentTitles(group)) + "</td>" +
+        "<td>" + escapeHtml(countWithBreakdown(stats)) + "</td>" +
+        "<td class=\\"dep-num\\">" + stats.files.size + "</td>" +
+        "<td>" + escapeHtml(labeledCounts(stats.scopes, ELEMENT_SCOPES)) + "</td>";
+      fragment.appendChild(tr);
+    }}
+    groupRows.replaceChildren(fragment);
+    renderGroupNotice();
+    renderSortMarks(groupSortButtons, "data-group-sort-key", groupSortState);
+    syncSelectedGroupRowScroll(Boolean(opts && opts.forceScroll));
+  }}
+
+  // 表示条件を変えたときは、表示中のタブの一覧だけを作り直し、ほかの一覧はタブを開いたときに作る。
+  const listRenderers = {{ elementListPanel: renderRows, fileListPanel: renderFileRows, groupListPanel: renderGroupRows }};
+  const staleListPanels = new Set();
+
+  function renderLists() {{
+    for (const panelId of Object.keys(listRenderers)) staleListPanels.add(panelId);
+    renderStaleList();
+  }}
+
+  function renderStaleList() {{
+    if (staleListPanels.delete(activeTab)) listRenderers[activeTab]({{ forceScroll: true }});
+  }}
+
+  // 行の内容は選択によって変わらないため、選択を変えたときは、行の強調と案内だけを更新する。
+  function refreshRowSelections(opts) {{
+    ensureElementRowSelectionRendered();
+    ensureFileRowSelectionRendered();
+    ensureGroupRowSelectionRendered();
+    renderNotice();
+    renderFileNotice();
+    renderGroupNotice();
+    syncSelectedRowScroll(Boolean(opts && opts.scrollElement));
+    syncSelectedFileRowScroll(Boolean(opts && opts.scrollFile));
+    syncSelectedGroupRowScroll(Boolean(opts && opts.scrollGroup));
+  }}
+
+  function ensureRowSelectionRendered(body, attribute, selectedValue) {{
+    for (const row of body.querySelectorAll("tr.selected")) {{
+      if (row.getAttribute(attribute) !== selectedValue) row.classList.remove("selected");
+    }}
+    if (!selectedValue) return;
+    const row = body.querySelector("[" + attribute + "=\\"" + CSS.escape(selectedValue) + "\\"]");
+    if (row) row.classList.add("selected");
+  }}
+
+  function ensureElementRowSelectionRendered() {{
+    ensureRowSelectionRendered(rows, "data-element-row-id", selectedId);
   }}
 
   function ensureFileRowSelectionRendered() {{
-    for (const row of fileRows.querySelectorAll("[data-file-row-path]")) {{
-      row.classList.toggle("selected", row.getAttribute("data-file-row-path") === selectedFilePath);
-    }}
+    ensureRowSelectionRendered(fileRows, "data-file-row-path", selectedFilePath);
+  }}
+
+  function ensureGroupRowSelectionRendered() {{
+    ensureRowSelectionRendered(groupRows, "data-group-row-id", selectedGroupId);
   }}
 
   function linkFor(fn, label, source) {{
@@ -7371,154 +8260,334 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return pageUrlTemplate.replace("{{variant}}", pageVariant) + "/Files/" + filePath + ".html";
   }}
 
-  // 関数見出しのアンカーは Pandoc の auto identifier (見出しテキストの小文字化)。
-  // md の関数見出しは "#### 関数名" のため、アンカー = 関数名の小文字化で構成できる。
-  // 同一ページ内の同名見出し衝突時の -N サフィックスは扱わない (C 関数はページ内で一意)。
-  function pageUrlForFunction(fn) {{
-    const fileUrl = pageUrlForFile(fn.file);
+  // 要素の見出しのアンカーは Pandoc の auto identifier (見出しテキストの小文字化)。
+  // 同一ページ内の同名見出し衝突時の -N サフィックスは扱わない。
+  function pageUrlForElement(element) {{
+    const fileUrl = pageUrlForFile(element.file);
     if (!fileUrl) return "";
-    return fileUrl + "#" + String(fn.name || "").toLowerCase();
+    // 名前のない enum は、発行ページの見出しの名前が決まらないため、ページの先頭を指す。
+    if (element.name.startsWith("(")) return fileUrl;
+    // 型と enum の見出しは、名前空間などを含む全体の名前になる。auto identifier は区切りの記号を除く。
+    const usesQualifiedName = element.kind === "type" || element.kind === "enum";
+    const heading = usesQualifiedName ? element.qualifiedName.replace(/::|\\./g, "") : element.name;
+    return fileUrl + "#" + heading.toLowerCase();
   }}
 
   function pageLinkFor(target, isFile) {{
     if (!pageUrlTemplate && !livedocsPageUrlTemplate) return "";
-    const url = isFile ? pageUrlForFile(target.path) : pageUrlForFunction(target);
+    const url = isFile ? pageUrlForFile(target.path) : pageUrlForElement(target);
     if (!url) return "";
     return "<a href=\\"" + escapeHtml(url) + "\\" target=\\"doxyfw-dependency-page\\">Page</a>";
   }}
 
-  // ページ種別変更時に、表示中の詳細ペインを再描画してリンクを更新する。
+  function linksFor(target, isFile) {{
+    return [pageLinkFor(target, isFile), linkFor(target, "Doxygen", false), linkFor(target, "Source", true)].filter(Boolean).join(" / ");
+  }}
+
+  // 選択中の要素、箱、線の詳細を、4 つの詳細の欄に表示する。
   function refreshDetailPanes() {{
-    if (selectedId) {{
-      const fn = byId.get(selectedId);
-      if (fn) {{
-        renderDetail(fn);
-        renderFileDetail(fn.file);
-        renderOverviewFunctionDetail(fn);
-      }}
-      return;
-    }}
-    if (selectedFilePath) {{
-      renderFileDetail(selectedFilePath);
-      renderOverviewDetail(selectedFilePath);
-    }}
-  }}
-
-  function neighborList(ids, emptyText) {{
-    if (!ids || ids.length === 0) return "<p class=\\"dep-empty\\">" + emptyText + "</p>";
-    const items = ids
-      .map((id) => byId.get(id))
-      .filter(Boolean)
-      .sort((a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name))
-      .map((fn) => "<li><button type=\\"button\\" class=\\"dep-neighbor-button\\" data-function-id=\\"" + escapeHtml(fn.id) + "\\">" + escapeHtml(fn.name) + "</button> <small>" + escapeHtml(fn.file) + "</small></li>");
-    return "<ul>" + items.join("") + "</ul>";
-  }}
-
-  function cycleGroupFunctionIds(fn) {{
-    if (!fn || fn.dependencyClass !== "cycle" || !fn.sccId) return [];
-    const scc = sccById.get(fn.sccId);
-    if (!scc || !Array.isArray(scc.functions)) return [];
-    return scc.functions;
-  }}
-
-  function cycleGroupSection(fn) {{
-    const ids = cycleGroupFunctionIds(fn);
-    if (ids.length === 0) return "";
-    return "<section><strong>循環グループ</strong>" + neighborList(ids, "同じ循環グループの関数はありません。") + "</section>";
-  }}
-
-  function externalCalleeList(externalCallees) {{
-    if (!externalCallees || externalCallees.length === 0) return "";
-    const items = externalCallees.map((ec) =>
-      "<li><span class=\\"dep-external-callee\\">" + escapeHtml(ec.name) + "</span></li>"
+    const element = byId.get(selectedId);
+    renderPane(detail, element ? elementDetailHtml(element) : "", "要素を選択してください。");
+    renderPane(fileDetail, selectedFilePath ? fileDetailHtml(selectedFilePath, statsOfFile(selectedFilePath).elements) : "", "ファイルを選択してください。");
+    renderPane(
+      groupDetail,
+      selectedGroupId ? groupDetailHtml(selectedGroupId) : "",
+      groups.length > 0 ? "グループを選択してください。" : "グループはありません。"
     );
+    let overviewHtml = "";
+    if (selectedEdgeKey) {{
+      overviewHtml = boxEdgeDetailHtml(selectedEdgeKey);
+    }} else if (element) {{
+      overviewHtml = elementDetailHtml(element);
+    }} else if (selectedGroupId) {{
+      overviewHtml = groupDetailHtml(selectedGroupId);
+    }} else if (selectedFilePath) {{
+      overviewHtml = fileDetailHtml(selectedFilePath, overviewBoxModel().members.get(selectedFilePath) || []);
+    }}
+    renderPane(overviewDetail, overviewHtml, "箱、要素、線のどれかを選択してください。");
+    updateDetailCopyButtons();
+  }}
+
+  function renderPane(container, htmlText, emptyText) {{
+    container.innerHTML = htmlText || "<p class=\\"dep-empty\\">" + escapeHtml(emptyText) + "</p>";
+  }}
+
+  // 詳細の欄の要素、ファイル、グループを押したときに、選択を移す。
+  function bindDetailActions(container, options) {{
+    container.addEventListener("click", (event) => {{
+      const target = event.target.closest("[data-element-id], [data-file-path], [data-group-id]");
+      if (!target || !container.contains(target)) return;
+      event.preventDefault();
+      if (target.hasAttribute("data-element-id")) {{
+        selectElement(target.getAttribute("data-element-id"), options.element);
+      }} else if (target.hasAttribute("data-file-path")) {{
+        selectFile(target.getAttribute("data-file-path"), options.file);
+      }} else {{
+        selectGroup(target.getAttribute("data-group-id"), options.group);
+      }}
+    }});
+  }}
+
+  function briefHtml(brief) {{
+    return brief ? "<p class=\\"dep-brief\\">" + escapeHtml(brief) + "</p>" : "";
+  }}
+
+  // [見出し, 内容の HTML] の並びから定義リストを作る。内容が空の項目は出さない。
+  function definitionList(items) {{
+    return "<dl>" + items
+      .filter((item) => item[1] !== "")
+      .map((item) => "<dt>" + escapeHtml(item[0]) + "</dt><dd>" + item[1] + "</dd>")
+      .join("") + "</dl>";
+  }}
+
+  function sortedForDetail(elements) {{
+    return elements.slice().sort((a, b) => compareText(a.file, b.file) || compareText(a.name, b.name));
+  }}
+
+  function elementItem(element) {{
+    const note = element.kind === "function" ? element.file : kindLabel(element) + " " + element.file;
+    return "<li>" + elementButton(element) + " <small>" + escapeHtml(note) + "</small></li>";
+  }}
+
+  function elementList(ids) {{
+    const items = sortedForDetail(ids.map((id) => byId.get(id)).filter(Boolean)).map(elementItem);
     return "<ul>" + items.join("") + "</ul>";
   }}
 
-  function bindDetailActions() {{
-    for (const button of detail.querySelectorAll("[data-function-id]")) {{
-      button.addEventListener("click", () => selectFunction(button.getAttribute("data-function-id")));
-    }}
-    for (const link of detail.querySelectorAll("[data-file-path]")) {{
-      link.addEventListener("click", (event) => {{
-        event.preventDefault();
-        selectFile(link.getAttribute("data-file-path"), {{ activateFileList: true }});
-      }});
-    }}
+  function sectionHtml(title, body) {{
+    return "<section><strong>" + escapeHtml(title) + "</strong>" + body + "</section>";
   }}
 
-  function renderDetail(fn) {{
-    if (!fn) {{
-      detail.innerHTML = "<p class=\\"dep-empty\\">関数を選択してください。</p>";
-      return;
+  // 使用先か使用元を、関係の種類ごとの一覧にする。表示中の要素だけを並べ、残りは種類ごとの数を示す。
+  function relationSections(element, direction) {{
+    const title = direction === "user" ? "使用元" : "使用先";
+    const otherIdOf = (edge) => (direction === "user" ? edge.from : edge.to);
+    const shown = shownEdgesOf(element.id, direction);
+    const sections = [];
+    for (const relation of EDGE_RELATIONS) {{
+      const ids = shown.filter((edge) => edge.relation === relation.value).map(otherIdOf);
+      if (ids.length > 0) sections.push(sectionHtml(title + " (" + relation.label + ")", elementList(ids)));
     }}
-    detail.innerHTML =
-      "<h2>" + escapeHtml(fn.name) + "</h2>" +
-      (fn.brief ? "<p class=\\"dep-brief\\">" + escapeHtml(fn.brief) + "</p>" : "") +
-      "<dl>" +
-      "<dt>分類</dt><dd><span class=\\"badge " + escapeHtml(fn.dependencyClass) + "\\">" + escapeHtml(fn.dependencyClass) + "</span></dd>" +
-      "<dt>level</dt><dd>" + escapeHtml(levelText(fn)) + "</dd>" +
-      "<dt>rank</dt><dd>" + escapeHtml(fn.dependencyRank) + "</dd>" +
-      "<dt>depth</dt><dd>" + escapeHtml(fn.dependencyDepth === null || fn.dependencyDepth === undefined ? "cycle" : fn.dependencyDepth) + "</dd>" +
-      "<dt>領域</dt><dd>" + areaBadge(fn.sourceArea) + "</dd>" +
-      "<dt>呼び出し種別</dt><dd>" + escapeHtml(fn.dominantCallKind) + "</dd>" +
-      "<dt>export</dt><dd>" + (fn.isExported ? "yes" : "no") + "</dd>" +
-      "<dt>static</dt><dd>" + (fn.isStatic ? "yes" : "no") + "</dd>" +
-      "<dt>ファイル</dt><dd>" + fileSelectionLink(fn.file, fn.file) + "</dd>" +
-      "<dt>行</dt><dd>" + escapeHtml(fn.line) + "</dd>" +
-      "<dt>リンク</dt><dd>" + [pageLinkFor(fn, false), linkFor(fn, "Doxygen", false), linkFor(fn, "Source", true)].filter(Boolean).join(" / ") + "</dd>" +
-      "</dl>" +
+    const hidden = ((direction === "user" ? incomingEdges : outgoingEdges).get(element.id) || [])
+      .map((edge) => byId.get(otherIdOf(edge)))
+      .filter((other) => !view.ids.has(other.id));
+    let note = "";
+    if (hidden.length > 0) {{
+      const counts = {{}};
+      for (const other of hidden) counts[other.kind] = (counts[other.kind] || 0) + 1;
+      note = (sections.length > 0 ? "ほかに、" : "") + "非表示の要素が " + formatCount(hidden.length) + " 個 (" + labeledCounts(counts, ELEMENT_KINDS) + ")";
+      note = "<p class=\\"dep-hidden-count\\">" + escapeHtml(note) + "</p>";
+    }}
+    if (sections.length === 0) {{
+      return sectionHtml(title, note || "<p class=\\"dep-empty\\">" + title + "はありません。</p>");
+    }}
+    return sections.join("") + note;
+  }}
+
+  function cycleElementIds(element) {{
+    const cycle = element && element.cycleId ? cycleById.get(element.cycleId) : null;
+    return cycle ? cycle.elements : [];
+  }}
+
+  function cycleGroupSection(element) {{
+    const ids = cycleElementIds(element);
+    return ids.length > 0 ? sectionHtml("循環グループ", elementList(ids)) : "";
+  }}
+
+  // 値ごとの使用元は、表示条件によらず、すべて表示する。
+  function enumValueSection(element) {{
+    if (element.kind !== "enum" || !element.enumValues) return "";
+    const items = element.enumValues.map((value) => {{
+      const definition = value.initializer ? value.name + " = " + value.initializer : value.name;
+      const users = value.users || [];
+      return "<li><span>" + escapeHtml(definition) + "</span> <small>使用元 " + formatCount(users.length) + "</small>" +
+        (users.length > 0 ? elementList(users) : "") + "</li>";
+    }});
+    return sectionHtml("値", "<ul>" + items.join("") + "</ul>");
+  }}
+
+  // このマクロを通る関数の呼び出しを、表示条件によらず、すべて表示する。
+  function macroRelaySections(element) {{
+    if (!element.isMacroRelay) return "";
+    const calls = macroEdges.filter((edge) => (
+      edge.relation === "call" && edge.via.includes(element.id) && byId.get(edge.from).kind === "function"
+    ));
+    const distinct = (ids) => Array.from(new Set(ids));
+    return sectionHtml("中継 (このマクロを通って呼び出している関数)", elementList(distinct(calls.map((edge) => edge.from)))) +
+      sectionHtml("中継 (呼び出される関数)", elementList(distinct(calls.map((edge) => edge.to))));
+  }}
+
+  function externalCalleeSection(element) {{
+    const names = element.externalCallees || [];
+    if (names.length === 0) return "";
+    const items = names.map((callee) => "<li><span class=\\"dep-external-callee\\">" + escapeHtml(callee.name) + "</span></li>");
+    return sectionHtml("呼び出し先 (外部)", "<ul>" + items.join("") + "</ul>");
+  }}
+
+  function elementKindText(element) {{
+    if (element.kind !== "type") return kindLabel(element);
+    return element.typeKind + (element.bodyMissing ? " (本体は対象範囲外)" : "");
+  }}
+
+  function elementDetailHtml(element) {{
+    const isFunction = element.kind === "function";
+    const owner = byId.get(element.ownerType);
+    const declaredIn = element.declaredIn.map((path) => fileSelectionLink(path, path)).join("、");
+    const lead = [
+      ["種類", escapeHtml(elementKindText(element))],
+      ["範囲", escapeHtml(scopeLabels.get(element.scope)) + (declaredIn ? " (宣言: " + declaredIn + ")" : "")],
+      ["level", String(element.level)],
+      ["深さ", String(element.depth)],
+      ["使用元", formatCount(element.userCount)],
+      ["間接使用元", formatCount(element.transitiveUserCount)],
+      ["影響ファイル", formatCount(element.affectedFileCount)],
+      ["呼び出しの分類", isFunction ? callClassBadge(element.callClass) : ""],
+      ["呼び出し種別", isFunction ? escapeHtml(element.callKind) : ""],
+      ["別の名前", escapeHtml(element.otherNames.join("、"))],
+      ["所属する型", owner ? elementButton(owner) : ""],
+      ["全体の名前", element.qualifiedName !== element.name ? escapeHtml(element.qualifiedName) : ""],
+      ["グループ", element.groupId ? groupSelectionLink(element.groupId) : ""],
+      ["領域", areaBadge(element.area)],
+      ["ファイル", fileSelectionLink(element.file, element.file)],
+      ["行", escapeHtml(element.line)],
+      ["static", element.isStatic ? "yes" : "no"],
+      ["リンク", linksFor(element, false)]
+    ];
+    return "<h2>" + escapeHtml(element.name) + "</h2>" + briefHtml(element.brief) + definitionList(lead) +
       "<div class=\\"dep-neighbors\\">" +
-      "<section><strong>呼び出し先 (ライブラリ内)</strong>" + neighborList(callees.get(fn.id), "対象範囲内の呼び出し先はありません。") + "</section>" +
-      (fn.externalCallees && fn.externalCallees.length > 0 ? "<section><strong>呼び出し先 (外部)</strong>" + externalCalleeList(fn.externalCallees) + "</section>" : "") +
-      "<section><strong>呼び出し元</strong>" + neighborList(callers.get(fn.id), "対象範囲内の呼び出し元はありません。") + "</section>" +
-      cycleGroupSection(fn) +
+      enumValueSection(element) +
+      macroRelaySections(element) +
+      relationSections(element, "dependency") +
+      externalCalleeSection(element) +
+      relationSections(element, "user") +
+      cycleGroupSection(element) +
       "</div>";
-    bindDetailActions();
   }}
 
-  function selectFunction(id, opts) {{
-    const fn = byId.get(id);
-    if (!fn) return;
-    if (scheduleRenderRows) scheduleRenderRows.cancel();
-    if (id === selectedId && !selectedEdgeKey) {{
-      ensureFunctionRowSelectionRendered();
-      renderNotice();
-      if (reconcileHiddenOverviewFiles()) forceRenderOverviewGraph();
-      if (opts && opts.activateFunctionList) {{
-        pendingFunctionListScroll = true;
-        activateTab("functionListPanel");
-      }}
-      return;
+  // 箱の中の要素を、種類ごとの一覧にする。
+  function memberSections(elements) {{
+    if (elements.length === 0) return "<p class=\\"dep-empty\\">表示中の要素はありません。</p>";
+    const sections = [];
+    for (const kind of ELEMENT_KINDS) {{
+      const items = elements
+        .filter((element) => element.kind === kind.value)
+        .sort((a, b) => compareBaseOrder(a, b))
+        .map((element) => "<li>" + elementButton(element) + " <small>" + escapeHtml(element.callClass || scopeLabels.get(element.scope)) + "</small></li>");
+      if (items.length > 0) sections.push(sectionHtml(kind.label, "<ul>" + items.join("") + "</ul>"));
     }}
-    const fromTableRow = Boolean(opts && opts.fromTableRow);
-    if (fromTableRow) previousSelectedRowVisible = true;
-    selectedId = id;
-    selectedFilePath = fn.file;
-    selectedEdgeKey = "";
-    reconcileHiddenOverviewFiles();
-    renderDetail(fn);
-    renderFileDetail(fn.file);
-    renderOverviewFunctionDetail(fn);
-    renderRows({{ forceScroll: !fromTableRow }});
-    renderFileRows({{ forceScroll: true }});
-    if (opts && opts.activateFunctionList) {{
-      activateTab("functionListPanel");
+    return "<div class=\\"dep-neighbors\\">" + sections.join("") + "</div>";
+  }}
+
+  function statsItems(stats) {{
+    return [
+      ["要素", escapeHtml(countWithBreakdown(stats))],
+      ["範囲", escapeHtml(labeledCounts(stats.scopes, ELEMENT_SCOPES))],
+      ["static", String(stats.staticCount)],
+      ["使用先", formatCount(stats.dependencyCount)],
+      ["level", escapeHtml(levelRangeText(stats))],
+      ["呼び出しの分類", escapeHtml(countMapText(stats.callClasses))]
+    ];
+  }}
+
+  function fileDetailHtml(filePath, elements) {{
+    const file = fileByPath.get(filePath);
+    return "<h2>" + escapeHtml(shortPath(filePath)) + "</h2>" + briefHtml(file.brief) +
+      definitionList([["領域", areaBadge(file.area)], ["ファイル", escapeHtml(filePath)]]
+        .concat(statsItems(statsOfFile(filePath)), [["リンク", linksFor(file, true)]])) +
+      memberSections(elements);
+  }}
+
+  function groupDetailHtml(groupId) {{
+    const group = groupById.get(groupId);
+    const stats = statsOfGroup(groupId);
+    const spannedFiles = Array.from(stats.files).sort(compareText);
+    return "<h2>" + escapeHtml(group.title) + "</h2>" + briefHtml(group.brief) +
+      definitionList([
+        ["グループ名", escapeHtml(group.name)],
+        ["親のグループ", group.parents.map(groupSelectionLink).join("、")],
+        ["子のグループ", (childGroupIds.get(groupId) || []).map(groupSelectionLink).join("、")]
+      ].concat(statsItems(stats), [["リンク", linkFor(group, "Doxygen", false)]])) +
+      (spannedFiles.length > 0
+        ? sectionHtml("ファイル", "<ul>" + spannedFiles.map((path) => "<li>" + fileSelectionLink(path, path) + "</li>").join("") + "</ul>")
+        : "") +
+      memberSections(stats.elements);
+  }}
+
+  function boxEdgeDetailHtml(edgeKey) {{
+    const parts = edgeKey.split("\\n");
+    const areaOf = (boxId) => (isGroupBox(boxId) ? "" : " " + areaBadge(fileByPath.get(boxId).area));
+    const boxEdge = overviewBoxModel().edgeByKey.get(edgeKey);
+    const pairs = (boxEdge ? boxEdge.edges : [])
+      .map((edge) => ({{ relation: edge.relation, from: byId.get(edge.from), to: byId.get(edge.to) }}))
+      .sort((a, b) => compareBaseOrder(a.from, b.from) || compareBaseOrder(a.to, b.to));
+    const counts = {{}};
+    for (const pair of pairs) counts[pair.relation] = (counts[pair.relation] || 0) + 1;
+    const sections = EDGE_RELATIONS.map((relation) => {{
+      const items = pairs
+        .filter((pair) => pair.relation === relation.value)
+        .map((pair) => "<li>" + elementButton(pair.from) + " -> " + elementButton(pair.to) + "</li>");
+      return items.length > 0 ? sectionHtml(relation.label, "<ul>" + items.join("") + "</ul>") : "";
+    }});
+    return "<h2>箱の間の依存</h2>" +
+      definitionList([
+        ["使う側", boxSelectionLink(parts[0]) + areaOf(parts[0])],
+        ["使われる側", boxSelectionLink(parts[1]) + areaOf(parts[1])],
+        ["件数", formatCount(pairs.length) + (pairs.length > 0 ? " (" + escapeHtml(labeledCounts(counts, EDGE_RELATIONS)) + ")" : "")]
+      ]) +
+      (pairs.length > 0
+        ? "<div class=\\"dep-neighbors\\">" + sections.join("") + "</div>"
+        : "<p class=\\"dep-empty\\">表示中の要素の間に依存はありません。</p>");
+  }}
+
+  // 選択を変え、一覧、詳細の欄、全体マップ、URL に反映する。
+  function applySelection(next, opts) {{
+    selectedId = next.elementId || "";
+    selectedFilePath = next.filePath || "";
+    selectedGroupId = next.groupId || "";
+    selectedEdgeKey = next.edgeKey || "";
+    reconcileHiddenOverviewBoxes();
+    refreshRowSelections(opts);
+    refreshDetailPanes();
+    updateOverviewSelectionNotice();
+    if (opts && opts.panelId) {{
+      activateTab(opts.panelId);
     }}
     if (activeTab === "overviewPanel") {{
       renderOverviewGraph();
     }}
     updateUrlHashFromState();
     updateDocumentTitle();
-    updateDetailCopyButtons();
+  }}
+
+  function selectElement(id, opts) {{
+    const element = byId.get(id);
+    if (!element) return;
+    if (id === selectedId && !selectedEdgeKey) {{
+      ensureElementRowSelectionRendered();
+      renderNotice();
+      if (reconcileHiddenOverviewBoxes()) forceRenderOverviewGraph();
+      if (opts && opts.activateElementList) {{
+        pendingElementListScroll = true;
+        activateTab("elementListPanel");
+      }}
+      return;
+    }}
+    const fromTableRow = Boolean(opts && opts.fromTableRow);
+    if (fromTableRow) previousSelectedRowVisible = true;
+    applySelection({{ elementId: id, filePath: element.file, groupId: element.groupId }}, {{
+      scrollElement: !fromTableRow,
+      scrollFile: true,
+      scrollGroup: true,
+      panelId: opts && opts.activateElementList ? "elementListPanel" : ""
+    }});
   }}
 
   function selectFile(path, opts) {{
-    if (scheduleRenderFileRows) scheduleRenderFileRows.cancel();
-    if (path === selectedFilePath && selectedId === "" && selectedEdgeKey === "") {{
+    if (!fileByPath.has(path)) return;
+    if (path === selectedFilePath && selectedId === "" && selectedGroupId === "" && selectedEdgeKey === "") {{
       ensureFileRowSelectionRendered();
       renderFileNotice();
-      if (reconcileHiddenOverviewFiles()) forceRenderOverviewGraph();
+      if (reconcileHiddenOverviewBoxes()) forceRenderOverviewGraph();
       if (opts && opts.activateFileList) {{
         pendingFileListScroll = true;
         activateTab("fileListPanel");
@@ -7527,77 +8596,61 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }}
     const fromFileRow = Boolean(opts && opts.fromFileRow);
     if (fromFileRow) previousSelectedFileRowVisible = true;
-    selectedFilePath = path;
-    selectedId = "";
-    selectedEdgeKey = "";
-    reconcileHiddenOverviewFiles();
-    renderDetail(null);
-    renderFileDetail(path);
-    renderOverviewDetail(path);
-    renderRows({{ forceScroll: false }});
-    renderFileRows({{ forceScroll: !fromFileRow }});
-    if (opts && opts.activateFileList) {{
-      activateTab("fileListPanel");
+    selectBox({{ filePath: path }}, "file", {{ scrollFile: !fromFileRow, panelId: opts && opts.activateFileList ? "fileListPanel" : "" }});
+  }}
+
+  function selectGroup(id, opts) {{
+    if (!groupById.has(id)) return;
+    if (id === selectedGroupId && selectedId === "" && selectedEdgeKey === "") {{
+      ensureGroupRowSelectionRendered();
+      renderGroupNotice();
+      if (reconcileHiddenOverviewBoxes()) forceRenderOverviewGraph();
+      if (opts && opts.activateGroupList) {{
+        pendingGroupListScroll = true;
+        activateTab("groupListPanel");
+      }}
+      return;
     }}
-    if (activeTab === "overviewPanel") {{
-      renderOverviewGraph();
+    const fromGroupRow = Boolean(opts && opts.fromGroupRow);
+    if (fromGroupRow) previousSelectedGroupRowVisible = true;
+    selectBox({{ groupId: id }}, "group", {{ scrollGroup: !fromGroupRow, panelId: opts && opts.activateGroupList ? "groupListPanel" : "" }});
+  }}
+
+  // 全体マップの詳細の欄から、いまの分け方にない箱を選んだ場合は、その箱がある分け方に切り替える。
+  function selectBox(next, boxKind, opts) {{
+    const boxId = next.filePath || next.groupId;
+    if (activeTab === "overviewPanel" && !isBoxInMode(boxId)) {{
+      boxModeSetting = boxKind;
+      overviewBoxModelCache = null;
+      renderViewButtons();
     }}
-    updateUrlHashFromState();
-    updateDocumentTitle();
-    updateDetailCopyButtons();
+    applySelection(next, opts);
   }}
 
   function selectOverviewEdge(edgeKey) {{
     if (!edgeKey) return;
-    if (!fileEdgeByKey.has(edgeKey)) return;
-    selectedId = "";
-    selectedFilePath = "";
-    selectedEdgeKey = edgeKey;
-    renderDetail(null);
-    renderFileDetail("");
-    renderOverviewEdgeDetail(edgeKey);
-    renderRows({{ forceScroll: false }});
-    renderFileRows({{ forceScroll: false }});
-    if (activeTab === "overviewPanel") {{
-      renderOverviewGraph();
-    }}
-    updateUrlHashFromState();
-    updateDocumentTitle();
-    updateDetailCopyButtons();
+    if (!overviewBoxModel().edgeByKey.has(edgeKey) && !isBoxEdgeInMode(edgeKey)) return;
+    applySelection({{ edgeKey: edgeKey }});
   }}
 
   function clearOverviewSelection() {{
-    selectedId = "";
-    selectedFilePath = "";
-    selectedEdgeKey = "";
-    renderDetail(null);
-    renderFileDetail("");
-    overviewDetail.innerHTML = "<p class=\\"dep-empty\\">ファイルまたは関数を選択してください。</p>";
-    renderRows({{ forceScroll: false }});
-    renderFileRows({{ forceScroll: false }});
-    if (activeTab === "overviewPanel") {{
-      renderOverviewGraph();
-    }}
-    updateUrlHashFromState();
-    updateDocumentTitle();
-    updateDetailCopyButtons();
+    applySelection({{}});
   }}
 
+  // 選択を解除し、全体マップを最初から作り直す。
   function clearSelection() {{
     selectedId = "";
     selectedFilePath = "";
+    selectedGroupId = "";
     selectedEdgeKey = "";
-    renderDetail(null);
-    renderFileDetail("");
-    overviewDetail.innerHTML = "<p class=\\"dep-empty\\">ファイルまたは関数を選択してください。</p>";
-    renderRows({{ forceScroll: false }});
-    renderFileRows({{ forceScroll: false }});
+    refreshRowSelections();
+    refreshDetailPanes();
+    updateOverviewSelectionNotice();
     if (activeTab === "overviewPanel") {{
       resetOverviewGraph();
     }}
     updateUrlHashFromState();
     updateDocumentTitle();
-    updateDetailCopyButtons();
   }}
 
   function debounce(callback, delayMs) {{
@@ -7617,19 +8670,26 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return debounced;
   }}
 
-  addMetric("関数", data.summary.functionCount || 0);
-  addMetric("呼び出し関係", data.summary.edgeCount || 0);
-  addMetric("ファイル", data.summary.fileCount || 0);
-  addMetric("export", data.summary.exportCount || 0);
-  addMetric("static", data.summary.staticCount || 0);
-  addMetric("leaf", data.summary.leafCount || 0);
-  addMetric("循環グループ", data.summary.cycleGroupCount || 0);
+  const summaryCounts = data.summary || {{}};
+  addViewButtons(kindButtons, ELEMENT_KINDS, "data-kind", summaryCounts.kinds, (value) => {{
+    setShownFilters(toggledSet(shownKinds, value), shownScopes);
+    saveShownKinds();
+  }});
+  addViewButtons(scopeButtons, ELEMENT_SCOPES, "data-scope", summaryCounts.scopes, (value) => {{
+    setShownFilters(shownKinds, toggledSet(shownScopes, value));
+    saveShownScopes();
+  }});
+  view = computeView();
+  renderViewButtons();
+  renderSummary();
   fillOptions();
-  renderRows();
-  renderFileRows();
   const scheduleRenderRows = debounce(() => renderRows(), 80);
   const scheduleRenderFileRows = debounce(() => renderFileRows(), 80);
+  const scheduleRenderGroupRows = debounce(() => renderGroupRows(), 80);
+  refreshDetailPanes();
+  updateOverviewSelectionNotice();
   applyStateFromUrlHash();
+  renderLists();
   window.addEventListener("hashchange", () => {{
     if (applyingUrlHash) return;
     if (window.location.hash === currentUrlHashString()) return;
@@ -7637,45 +8697,57 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   }});
   const rowSelectEventName = window.PointerEvent ? "pointerdown" : "mousedown";
   rows.addEventListener(rowSelectEventName, (event) => {{
-    const row = event.target.closest("[data-function-row-id]");
+    const row = event.target.closest("[data-element-row-id]");
     if (!row || !rows.contains(row)) return;
-    selectFunction(row.getAttribute("data-function-row-id"), {{ fromTableRow: true }});
+    selectElement(row.getAttribute("data-element-row-id"), {{ fromTableRow: true }});
   }});
+  groupRows.addEventListener(rowSelectEventName, (event) => {{
+    const row = event.target.closest("[data-group-row-id]");
+    if (!row || !groupRows.contains(row)) return;
+    selectGroup(row.getAttribute("data-group-row-id"), {{ fromGroupRow: true }});
+  }});
+  bindDetailActions(detail, {{ file: {{ activateFileList: true }}, group: {{ activateGroupList: true }} }});
+  bindDetailActions(fileDetail, {{ element: {{ activateElementList: true }}, group: {{ activateGroupList: true }} }});
+  bindDetailActions(groupDetail, {{ element: {{ activateElementList: true }}, file: {{ activateFileList: true }} }});
+  bindDetailActions(overviewDetail, {{}});
   fileRows.addEventListener(rowSelectEventName, (event) => {{
     const row = event.target.closest("[data-file-row-path]");
     if (!row || !fileRows.contains(row)) return;
     selectFile(row.getAttribute("data-file-row-path"), {{ fromFileRow: true }});
   }});
-  for (const control of [search, levelFilter, classFilter, exportFilter, staticFilter, areaFilter, fileFilter]) {{
+  for (const control of [search, levelFilter, classFilter, staticFilter, areaFilter, fileFilter]) {{
     control.addEventListener("input", scheduleRenderRows);
     control.addEventListener("change", scheduleRenderRows);
   }}
-  for (const control of [fileSearch, fileLevelFilter, fileClassFilter, fileExportFilter, fileStaticFilter, fileAreaFilter]) {{
+  for (const control of [fileSearch, fileLevelFilter, fileClassFilter, fileStaticFilter, fileAreaFilter]) {{
     control.addEventListener("input", scheduleRenderFileRows);
     control.addEventListener("change", scheduleRenderFileRows);
   }}
-  for (const button of sortButtons) {{
-    button.addEventListener("click", () => {{
-      const key = button.getAttribute("data-sort-key");
-      if (sortState.key === key) {{
-        sortState = {{ key, direction: sortState.direction === "asc" ? "desc" : "asc" }};
-      }} else {{
-        sortState = {{ key, direction: "asc" }};
-      }}
-      renderRows();
-    }});
+  groupSearch.addEventListener("input", scheduleRenderGroupRows);
+
+  // 同じ列を続けて押すと昇順と降順を切り替え、別の列を押すと昇順から始める。
+  function bindSortButtons(buttons, attribute, currentState, apply) {{
+    for (const button of buttons) {{
+      button.addEventListener("click", () => {{
+        const key = button.getAttribute(attribute);
+        const current = currentState();
+        apply({{ key, direction: current.key === key && current.direction === "asc" ? "desc" : "asc" }});
+      }});
+    }}
   }}
-  for (const button of fileSortButtons) {{
-    button.addEventListener("click", () => {{
-      const key = button.getAttribute("data-file-sort-key");
-      if (fileSortState.key === key) {{
-        fileSortState = {{ key, direction: fileSortState.direction === "asc" ? "desc" : "asc" }};
-      }} else {{
-        fileSortState = {{ key, direction: "asc" }};
-      }}
-      renderFileRows();
-    }});
-  }}
+
+  bindSortButtons(sortButtons, "data-sort-key", () => sortState, (next) => {{
+    sortState = next;
+    renderRows();
+  }});
+  bindSortButtons(fileSortButtons, "data-file-sort-key", () => fileSortState, (next) => {{
+    fileSortState = next;
+    renderFileRows();
+  }});
+  bindSortButtons(groupSortButtons, "data-group-sort-key", () => groupSortState, (next) => {{
+    groupSortState = next;
+    renderGroupRows();
+  }});
   for (const button of tabButtons) {{
     button.addEventListener("click", () => {{
       activateTab(button.getAttribute("data-tab-target"));
@@ -7690,6 +8762,31 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   overviewReset.addEventListener("click", () => {{
     resetOverviewGraphState();
   }});
+  legendToggle.addEventListener("click", toggleLegend);
+  legendCollapse.addEventListener("click", toggleLegendBody);
+  legendHeader.addEventListener("pointerdown", (event) => {{
+    if (event.button !== 0 || event.target.closest("button")) return;
+    const rect = legend.getBoundingClientRect();
+    legendDragOffset = {{ x: event.clientX - rect.left, y: event.clientY - rect.top }};
+    legendHeader.setPointerCapture(event.pointerId);
+    event.preventDefault();
+  }});
+  legendHeader.addEventListener("pointermove", (event) => {{
+    if (legendDragOffset) moveLegend(event.clientX - legendDragOffset.x, event.clientY - legendDragOffset.y);
+  }});
+  for (const eventName of ["pointerup", "pointercancel"]) {{
+    legendHeader.addEventListener(eventName, () => {{
+      legendDragOffset = null;
+    }});
+  }}
+  window.addEventListener("resize", keepLegendInWindow);
+  for (const button of boxModeButtons) {{
+    button.addEventListener("click", () => {{
+      const mode = button.getAttribute("data-box-mode");
+      setBoxMode(mode);
+      storeText(VIEW_STORAGE_KEYS.box, mode);
+    }});
+  }}
   if (overviewHiddenNotice) {{
     for (const eventName of ["pointerdown", "mousedown", "touchstart", "pointerup", "mouseup"]) {{
       overviewHiddenNotice.addEventListener(eventName, (event) => {{
@@ -7700,7 +8797,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       event.preventDefault();
       event.stopPropagation();
       suppressOverviewBackgroundTap();
-      revealAllOverviewFiles();
+      revealAllOverviewBoxes();
     }});
   }}
   {{
@@ -7760,26 +8857,24 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   function detailPaneToMarkdown(root, linkTabs) {{
     const lines = [];
     const baseUrl = window.location.href.split("#")[0];
-    // 関数/ファイル リンクの遷移先タブ。既定は関数タブ/ファイル タブだが、全体マップの
-    // 詳細ペインからのコピーでは双方とも全体マップ タブを指す。
-    const tabs = linkTabs || {{ fn: "functions", file: "files" }};
+    // 要素、ファイル、グループのリンクの遷移先タブ。既定はそれぞれの一覧だが、全体マップの
+    // 詳細ペインからのコピーでは、どれも全体マップ タブを指す。
+    const tabs = linkTabs || {{ el: "elements", file: "files", group: "groups" }};
     const labelOf = (el) => (el.textContent || "").replace(/\\s+/g, " ").trim();
     // インライン変換: リンク類は Markdown リンク表現 [text](url) にする。
-    //   - data-function-id (関数リンク) -> #tab=<tabs.fn>&fn=...
-    //   - data-file-path (ファイル リンク) -> #tab=<tabs.file>&file=...
+    //   - data-element-id、data-file-path、data-group-id -> #tab=...&el=... など
     //   - 実 URL を持つアンカー (Doxygen / source) -> a.href で絶対 URL 化
+    const selectionAttributes = [["data-element-id", "el"], ["data-file-path", "file"], ["data-group-id", "group"]];
     const inlineTextOf = (el) => {{
       let text = "";
       for (const node of el.childNodes) {{
         if (node.nodeType === Node.TEXT_NODE) {{
           text += node.textContent;
-        }} else if (node.nodeType === Node.ELEMENT_NODE) {{
-          const functionId = node.getAttribute ? node.getAttribute("data-function-id") : null;
-          const filePath = node.getAttribute ? node.getAttribute("data-file-path") : null;
-          if (functionId) {{
-            text += "[" + labelOf(node) + "](" + baseUrl + "#tab=" + tabs.fn + "&fn=" + encodeURIComponent(functionId) + ")";
-          }} else if (filePath) {{
-            text += "[" + labelOf(node) + "](" + baseUrl + "#tab=" + tabs.file + "&file=" + encodeURIComponent(filePath) + ")";
+        }} else if (node.nodeType === Node.ELEMENT_NODE && node.tagName !== "UL") {{
+          const selection = selectionAttributes.find((item) => node.hasAttribute(item[0]));
+          if (selection) {{
+            const value = encodeURIComponent(node.getAttribute(selection[0]));
+            text += "[" + labelOf(node) + "](" + baseUrl + "#tab=" + tabs[selection[1]] + "&" + selection[1] + "=" + value + ")";
           }} else if (node.tagName === "A" && (node.getAttribute("href") || "") !== "" && node.getAttribute("href") !== "#") {{
             text += "[" + labelOf(node) + "](" + node.href + ")";
           }} else {{
@@ -7799,6 +8894,15 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       pushBlank();
       lines.push(prefix + " " + text);
       lines.push("");
+    }};
+    // enum の値ごとの使用元のように、項目の中に一覧がある場合は、字下げして続ける。
+    const pushList = (list, indent) => {{
+      for (const li of list.children) {{
+        lines.push(indent + "- " + textOf(li));
+        for (const nested of li.children) {{
+          if (nested.tagName === "UL") pushList(nested, indent + "  ");
+        }}
+      }}
     }};
     const walk = (node) => {{
       for (const child of node.children) {{
@@ -7825,9 +8929,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
           }}
         }} else if (tag === "UL" || tag === "OL") {{
           pushBlank();
-          for (const li of child.children) {{
-            lines.push("- " + textOf(li));
-          }}
+          pushList(child, "");
         }} else {{
           walk(child);
         }}
@@ -7852,13 +8954,14 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   }}
 
   // 非選択状態ではコピー ボタンを非活性にする。ペインごとの活性条件:
-  //   detail (関数一覧) = 関数選択中、fileDetail (ファイル一覧) = ファイル表示中、
-  //   overviewDetail (全体マップ) = 関数・ファイル・エッジのいずれか選択中。
+  //   detail (要素一覧) = 要素選択中、fileDetail (ファイル一覧) = ファイル表示中、
+  //   groupDetail (グループ一覧) = グループ表示中、overviewDetail (全体マップ) = 要素、箱、線のどれか選択中。
   function updateDetailCopyButtons() {{
     const enabledBySource = {{
       detail: Boolean(selectedId),
       fileDetail: Boolean(selectedFilePath),
-      overviewDetail: Boolean(selectedId || selectedFilePath || selectedEdgeKey)
+      groupDetail: Boolean(selectedGroupId),
+      overviewDetail: Boolean(selectedId || selectedFilePath || selectedGroupId || selectedEdgeKey)
     }};
     for (const button of document.querySelectorAll(".dep-detail-copy")) {{
       if (button.dataset.copyFeedback === "1") continue;
@@ -7871,9 +8974,9 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     button.addEventListener("click", () => {{
       const source = document.getElementById(button.getAttribute("data-copy-source") || "");
       if (!source) return;
-      // 全体マップの詳細ペインからのコピーでは、関数・ファイル リンクとも全体マップ タブを指す。
+      // 全体マップの詳細ペインからのコピーでは、どのリンクも全体マップ タブを指す。
       const linkTabs = button.getAttribute("data-copy-source") === "overviewDetail"
-        ? {{ fn: "overview", file: "overview" }}
+        ? {{ el: "overview", file: "overview", group: "overview" }}
         : null;
       const url = window.location.href.split("#")[0] + currentUrlHashString();
       const text = detailPaneToMarkdown(source, linkTabs) + "\\n\\n## 依存関係レポートへのリンク\\n\\n<" + url + ">\\n";
@@ -7892,16 +8995,16 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       if (!button) return;
       const scope = button.getAttribute("data-svg-scope");
       const pngScope = button.getAttribute("data-png-scope");
-      const callerDepth = button.getAttribute("data-caller-depth");
-      const calleeDepth = button.getAttribute("data-callee-depth");
+      const userDepth = button.getAttribute("data-user-depth");
+      const dependencyDepth = button.getAttribute("data-dependency-depth");
       if (scope) {{
         downloadOverviewSvg(scope);
       }} else if (pngScope) {{
         downloadOverviewPng(pngScope);
-      }} else if (callerDepth !== null) {{
-        setOverviewDepth("caller", callerDepth);
-      }} else if (calleeDepth !== null) {{
-        setOverviewDepth("callee", calleeDepth);
+      }} else if (userDepth !== null) {{
+        setOverviewDepth("user", userDepth);
+      }} else if (dependencyDepth !== null) {{
+        setOverviewDepth("dependency", dependencyDepth);
       }} else {{
         if (!handleOverviewGraphMenuAction(button.getAttribute("data-action"))) return;
       }}
@@ -7916,11 +9019,10 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     window.addEventListener("resize", hideOverviewGraphMenu);
     window.addEventListener("scroll", hideOverviewGraphMenu, true);
   }}
-  function clearFunctionFilters() {{
+  function clearElementFilters() {{
     search.value = "";
     levelFilter.value = "";
     classFilter.value = "";
-    exportFilter.value = "";
     staticFilter.value = "";
     areaFilter.value = "";
     fileFilter.value = "";
@@ -7931,16 +9033,53 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     fileSearch.value = "";
     fileLevelFilter.value = "";
     fileClassFilter.value = "";
-    fileExportFilter.value = "";
     fileStaticFilter.value = "";
     fileAreaFilter.value = "";
     renderFileRows();
   }}
 
-  clearFilters.addEventListener("click", clearFunctionFilters);
-  clearHiddenFunctionFilters.addEventListener("click", clearFunctionFilters);
+  function clearGroupListFilters() {{
+    groupSearch.value = "";
+    renderGroupRows();
+  }}
+
+  // 選択中の行が表に現れるように、種類と範囲のボタンを押した状態にする。要素を選択中なら、その要素の
+  // 種類と範囲とする。ファイルかグループだけを選択中なら、その中の要素の種類と範囲とする。
+  function showKindsAndScopesOf(elements) {{
+    const isHidden = elements.length > 0 && !elements.some((element) => view.ids.has(element.id));
+    if (!isHidden) return;
+    setShownFilters(
+      new Set([...shownKinds, ...elements.map((element) => element.kind)]),
+      new Set([...shownScopes, ...elements.map((element) => element.scope)])
+    );
+    saveShownKinds();
+    saveShownScopes();
+  }}
+
+  function selectedRowElements() {{
+    if (selectedId) return [byId.get(selectedId)];
+    if (selectedFilePath) return reportElements.filter((element) => element.file === selectedFilePath);
+    if (!selectedGroupId) return [];
+    const descendants = reportElements.filter((element) => element.groupId && groupsWithAncestors([element.groupId]).has(selectedGroupId));
+    const own = descendants.filter((element) => element.groupId === selectedGroupId);
+    return own.length > 0 ? own : descendants;
+  }}
+
+  clearFilters.addEventListener("click", clearElementFilters);
   clearFileFilters.addEventListener("click", clearFileListFilters);
-  clearHiddenFileFilters.addEventListener("click", clearFileListFilters);
+  clearGroupFilters.addEventListener("click", clearGroupListFilters);
+  clearHiddenElementFilters.addEventListener("click", () => {{
+    showKindsAndScopesOf(selectedRowElements());
+    clearElementFilters();
+  }});
+  clearHiddenFileFilters.addEventListener("click", () => {{
+    showKindsAndScopesOf(selectedRowElements());
+    clearFileListFilters();
+  }});
+  clearHiddenGroupFilters.addEventListener("click", () => {{
+    showKindsAndScopesOf(selectedRowElements());
+    clearGroupListFilters();
+  }});
 
   function closeDownloadMenus(exceptMenu) {{
     for (const menu of document.querySelectorAll(".dep-download-menu.open")) {{
@@ -8010,25 +9149,34 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     updatePageVariantMenuChecks();
   }}
 
-  const FUNCTION_CSV_FIELDS = [
-    "dependencyLevel",
-    "dependencyRank",
-    "dependencyDepth",
-    "dependencyClass",
-    "sourceArea",
-    "maxCalleeArea",
-    "dominantCallKind",
-    "isExported",
-    "isStatic",
+  const ELEMENT_CSV_FIELDS = [
+    "kind",
+    "typeKind",
     "name",
+    "qualifiedName",
+    "otherNames",
+    "scope",
+    "level",
+    "depth",
+    "cycleId",
+    "cycleSize",
+    "isStatic",
+    "isMacroRelay",
+    "area",
     "file",
     "line",
-    "inScopeCalleeCount",
-    "inScopeCallerCount",
-    "sameFileCalleeCount",
+    "declaredIn",
+    "groupId",
+    "groupTitle",
+    "dependencyCount",
+    "userCount",
+    "transitiveUserCount",
+    "affectedFileCount",
+    "callClass",
+    "callKind",
+    "calleeCount",
+    "callerCount",
     "crossFileCalleeCount",
-    "sccId",
-    "cycleGroupSize",
     "id",
     "htmlUrl",
     "sourceUrl",
@@ -8036,29 +9184,56 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     "brief"
   ];
 
+  const EDGE_CSV_FIELDS = [
+    "fromKind",
+    "fromName",
+    "fromFile",
+    "toKind",
+    "toName",
+    "toFile",
+    "relation",
+    "viaMacro",
+    "callKind",
+    "fromId",
+    "toId"
+  ];
+
+  const GROUP_CSV_FIELDS = [
+    "name",
+    "title",
+    "parentId",
+    "parentTitle",
+    "elementCount",
+    "kinds",
+    "scopes",
+    "fileCount",
+    "id",
+    "htmlUrl",
+    "brief"
+  ];
+
   const FILE_CSV_FIELDS = [
     "path",
-    "functionCount",
-    "exportCount",
+    "area",
+    "elementCount",
+    "kinds",
+    "scopes",
     "staticCount",
-    "edgeCount",
-    "dominantArea",
+    "dependencyCount",
     "levels",
-    "classes",
-    "areas",
+    "callClasses",
     "brief",
     "htmlUrl",
     "sourceUrl",
     "gitUrl"
   ];
 
-  function stableJsonText(value) {{
-    const source = value && typeof value === "object" && !Array.isArray(value) ? value : {{}};
-    const sorted = {{}};
-    for (const key of Object.keys(source).sort()) {{
-      sorted[key] = source[key];
-    }}
-    return JSON.stringify(sorted);
+  // CSV に書く値にする。生成時に出力する CSV (generate-dependency-report.py の csv_value) と同じ規則とする。
+  function csvValue(value) {{
+    if (Array.isArray(value)) return value.join(";");
+    if (value === null || typeof value !== "object") return value;
+    // 整数の形のキー (level) もあるため、オブジェクトを作り直さず、文字順に並べて組み立てる。
+    return "{{" + Object.keys(value).sort().map((key) => JSON.stringify(key) + ":" + JSON.stringify(value[key])).join(",") + "}}";
   }}
 
   function csvCell(value) {{
@@ -8073,26 +9248,36 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   function csvText(fieldNames, rows) {{
     const lines = [fieldNames.map(csvCell).join(",")];
     for (const row of rows || []) {{
-      lines.push(fieldNames.map((field) => csvCell(row[field])).join(","));
+      lines.push(fieldNames.map((field) => csvCell(csvValue(row[field]))).join(","));
     }}
     return lines.join("\\r\\n") + "\\r\\n";
   }}
 
-  function generatedFileCsvRows() {{
-    return files.map((file) => ({{
-      path: file.path,
-      functionCount: file.functionCount,
-      exportCount: file.exportCount,
-      staticCount: file.staticCount,
-      edgeCount: file.edgeCount,
-      dominantArea: file.dominantArea,
-      levels: stableJsonText(file.levels),
-      classes: stableJsonText(file.classes),
-      areas: stableJsonText(file.areas),
-      brief: file.brief || "",
-      htmlUrl: file.htmlUrl || "",
-      sourceUrl: file.sourceUrl || "",
-      gitUrl: file.gitUrl || ""
+  function generatedEdgeCsvRows() {{
+    const compareCode = (a, b) => (a < b ? -1 : (a > b ? 1 : 0));
+    return edges.concat(macroEdges).map((edge) => {{
+      const source = byId.get(edge.from);
+      const target = byId.get(edge.to);
+      return {{
+        fromKind: source.kind,
+        fromName: source.name,
+        fromFile: source.file,
+        toKind: target.kind,
+        toName: target.name,
+        toFile: target.file,
+        relation: edge.relation,
+        viaMacro: (edge.via || []).map((id) => byId.get(id).name),
+        callKind: edge.callKind,
+        fromId: edge.from,
+        toId: edge.to
+      }};
+    }}).sort((a, b) => compareCode(a.fromFile, b.fromFile) || compareCode(a.fromId, b.fromId) || compareCode(a.toId, b.toId));
+  }}
+
+  function generatedGroupCsvRows() {{
+    return groups.map((group) => Object.assign({{}}, group, {{
+      parentId: group.parents,
+      parentTitle: group.parents.map((id) => groupById.get(id).title)
     }}));
   }}
 
@@ -8100,11 +9285,17 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     if (kind === "json") {{
       return JSON.stringify(data, null, 2) + "\\n";
     }}
-    if (kind === "functions-csv") {{
-      return csvText(FUNCTION_CSV_FIELDS, functions);
+    if (kind === "elements-csv") {{
+      return csvText(ELEMENT_CSV_FIELDS, reportElements);
+    }}
+    if (kind === "edges-csv") {{
+      return csvText(EDGE_CSV_FIELDS, generatedEdgeCsvRows());
+    }}
+    if (kind === "groups-csv") {{
+      return csvText(GROUP_CSV_FIELDS, generatedGroupCsvRows());
     }}
     if (kind === "files-csv") {{
-      return csvText(FILE_CSV_FIELDS, generatedFileCsvRows());
+      return csvText(FILE_CSV_FIELDS, files);
     }}
     return null;
   }}
@@ -8197,13 +9388,19 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
         }});
       }}),
       selectFile: (path) => selectFile(path),
-      selectFunction: (id) => selectFunction(id),
+      selectElement: (id) => selectElement(id),
       selectEdge: (id) => selectOverviewEdge(id),
-      fileEdgeIds: () => fileEdges.map((edge) => edge.id),
+      boxEdgeIds: () => overviewBoxModel().edges.map((edge) => edge.id),
+      selectGroup: (id) => selectGroup(id),
+      boxMode: () => boxMode(),
+      boxIds: () => (overviewCy ? overviewCy.nodes(".dep-box-node").map((node) => node.id()) : []),
+      elementIds: () => (overviewCy ? overviewCy.nodes(".dep-element-node").map((node) => node.id()) : []),
+      gridElementCount: () => OVERVIEW_GRID_ELEMENT_COUNT,
+      downloadText: (kind) => generatedDownloadText(kind),
       clearSelection: () => clearOverviewSelection(),
-      hideFile: (path) => hideOverviewFile(path),
-      revealAll: () => revealAllOverviewFiles(),
-      hiddenFiles: () => Array.from(hiddenOverviewFiles.keys()),
+      hideBox: (id) => hideOverviewBox(id),
+      revealAll: () => revealAllOverviewBoxes(),
+      hiddenBoxes: () => Array.from(hiddenOverviewBoxes.keys()),
       hiddenNoticeVisible: () => Boolean(overviewHiddenNotice && overviewHiddenNotice.classList.contains("visible")),
       hiddenNoticeRect: () => {{
         if (!overviewHiddenNotice) return null;
@@ -8212,23 +9409,24 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       }},
       resetGraph: () => resetOverviewGraphState(),
       setOverviewDepth: (kind, value) => setOverviewDepth(kind, value),
-      overviewDepthSettings: () => ({{ caller: overviewDepthAttrValue(overviewCallerDepth), callee: overviewDepthAttrValue(overviewCalleeDepth) }}),
+      overviewDepthSettings: () => ({{ user: overviewDepthAttrValue(overviewUserDepth), dependency: overviewDepthAttrValue(overviewDependencyDepth) }}),
       overviewDepthMenuChecked: () => {{
         if (!overviewGraphMenu) return null;
         applyOverviewGraphMenuScope("background");
-        const checkedOf = (selector) => {{
-          const el = overviewGraphMenu.querySelector(selector + ".checked");
-          return el ? el.getAttribute(selector.startsWith("[data-caller") ? "data-caller-depth" : "data-callee-depth") : null;
+        const checkedOf = (attribute) => {{
+          const item = overviewGraphMenu.querySelector("[" + attribute + "].checked");
+          return item ? item.getAttribute(attribute) : null;
         }};
-        return {{ caller: checkedOf("[data-caller-depth]"), callee: checkedOf("[data-callee-depth]") }};
+        return {{ user: checkedOf("data-user-depth"), dependency: checkedOf("data-dependency-depth") }};
       }},
       renderedSignature: () => overviewRenderedSelectionSignature,
       pendingSignature: () => overviewPendingSelectionSignature,
       currentSignature: () => overviewSelectionSignature(),
       viewport: () => overviewViewport(),
       lastClassUpdatePlan: () => overviewLastClassUpdatePlan,
-      activateFunctionList: () => activateTab("functionListPanel"),
+      activateElementList: () => activateTab("elementListPanel"),
       activateFileList: () => activateTab("fileListPanel"),
+      activateGroupList: () => activateTab("groupListPanel"),
       isRelayoutHidden: () => Boolean(overviewGraph && overviewGraph.classList.contains("layout-relayouting")),
       isPositionAnimationActive: () => Boolean(overviewPositionAnimation && overviewPositionAnimation.active),
       classesOf: (id) => {{

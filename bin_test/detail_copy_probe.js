@@ -1,11 +1,11 @@
 'use strict';
 
-// 詳細ペイン (関数一覧・ファイル一覧・全体マップ) の「コピー」ボタンを検証するプローブ。
+// 詳細ペイン (要素一覧・ファイル一覧・全体マップ) の「コピー」ボタンを検証するプローブ。
 //
 // 確認内容:
-//   1. 関数一覧タブで関数選択 -> コピー -> 表示内容 (関数名) と #tab=functions&fn=... の URL。
+//   1. 要素一覧タブで要素を選択 -> コピー -> 表示内容 (名前) と #tab=elements&el=... の URL。
 //   2. ファイル一覧タブでファイル選択 -> コピー -> ファイル パスと #tab=files&file=... の URL。
-//   3. 全体マップで関数選択 -> コピー -> #tab=overview&fn=... の URL。
+//   3. 全体マップで関数選択 -> コピー -> #tab=overview&el=... の URL。
 //
 // navigator.clipboard.writeText はスタブし、書き込まれた文字列を window.__copiedText に捕捉する。
 // argv: index.html パス、関数 id、ファイル パス。結果は "RESULT " 接頭辞付き JSON 1 行。
@@ -67,8 +67,8 @@ async function run(reportPath, functionId, filePath) {
       return out;
     });
 
-    // 1. 関数一覧タブで関数を選択してコピー
-    await page.evaluate((id) => window.depReportOverviewTestApi.selectFunction(id), functionId);
+    // 1. 要素一覧タブで関数を選択してコピー
+    await page.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), functionId);
     await sleep(200);
     const selectedDisabled = await page.evaluate(() => {
       const out = {};
@@ -88,7 +88,7 @@ async function run(reportPath, functionId, filePath) {
     // 3. 全体マップで関数を選択してコピー
     await page.evaluate(() => window.depReportOverviewTestApi.activateOverview());
     await waitOverviewReady(page);
-    await page.evaluate((id) => window.depReportOverviewTestApi.selectFunction(id), functionId);
+    await page.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), functionId);
     await waitOverviewReady(page);
     const overviewCopy = await copyFrom(page, 'overviewDetail');
 

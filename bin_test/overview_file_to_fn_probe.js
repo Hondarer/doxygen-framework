@@ -57,7 +57,7 @@ async function run(reportPath, filePath, functionId) {
     });
 
     // 2. 関数選択 -> Phase B (関数レイアウト) が発火すること
-    await page.evaluate((id) => window.depReportOverviewTestApi.selectFunction(id), functionId);
+    await page.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), functionId);
     await waitReady(page);
     const layoutRan = await page.evaluate(() => {
       clearInterval(window.__layoutWatch);

@@ -74,15 +74,15 @@ async function run(withPagePath, withoutPagePath, livedocsPagePath, functionId) 
     // 1-3, 5: page 対応レポート (ja 環境、localStorage 未保存の状態から開始)
     // 起動直後のブラウザーには保存値がないため、clearVariant を指定しない。
     const page = await newReportPage(browser, withPageUrl, errors, { language: 'ja-JP' });
-    await page.evaluate((id) => window.depReportOverviewTestApi.selectFunction(id), functionId);
+    await page.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), functionId);
     await sleep(200);
     const hrefJa = await pageLinkHref(page);
 
     // キャメルケース関数のアンカーは Pandoc auto identifier により小文字化される。
-    await page.evaluate(() => window.depReportOverviewTestApi.selectFunction('myCamelFn'));
+    await page.evaluate(() => window.depReportOverviewTestApi.selectElement('myCamelFn'));
     await sleep(200);
     const hrefCamel = await pageLinkHref(page);
-    await page.evaluate((id) => window.depReportOverviewTestApi.selectFunction(id), functionId);
+    await page.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), functionId);
     await sleep(200);
     const settingsVisible = await page.evaluate(() => {
       const section = document.getElementById('pageVariantSection');
@@ -116,7 +116,7 @@ async function run(withPagePath, withoutPagePath, livedocsPagePath, functionId) 
     // 3a. 同じページを再読み込みしても ja-details が維持される。
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => window.depReportOverviewTestApi, { timeout: 15000 });
-    await page.evaluate((id) => window.depReportOverviewTestApi.selectFunction(id), functionId);
+    await page.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), functionId);
     await page.waitForFunction(
       () => document.querySelector('#detail a[target="doxyfw-dependency-page"]'),
       { timeout: 15000 }
@@ -126,21 +126,21 @@ async function run(withPagePath, withoutPagePath, livedocsPagePath, functionId) 
     // 3b. ページを閉じた後、別ページで開いても ja-details が維持される。
     await page.close();
     const pageReopen = await newReportPage(browser, withPageUrl, errors, { language: 'ja-JP' });
-    await pageReopen.evaluate((id) => window.depReportOverviewTestApi.selectFunction(id), functionId);
+    await pageReopen.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), functionId);
     await sleep(200);
     const hrefAfterReopen = await pageLinkHref(pageReopen);
     await pageReopen.close();
 
     // 4. localStorage 未保存の en 環境では既定が en (通常)
     const pageEn = await newReportPage(browser, withPageUrl, errors, { language: 'en-US', clearVariant: true });
-    await pageEn.evaluate((id) => window.depReportOverviewTestApi.selectFunction(id), functionId);
+    await pageEn.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), functionId);
     await sleep(200);
     const hrefEnDefault = await pageLinkHref(pageEn);
     await pageEn.close();
 
     // 6. pageUrlTemplate なしのレポートでは page リンクと設定ボタンが出ない
     const pagePlain = await newReportPage(browser, reportUrl(withoutPagePath), errors, { language: 'ja-JP' });
-    await pagePlain.evaluate((id) => window.depReportOverviewTestApi.selectFunction(id), functionId);
+    await pagePlain.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), functionId);
     await sleep(200);
     const hrefWithoutTemplate = await pageLinkHref(pagePlain);
     const settingsVisibleWithout = await pagePlain.evaluate(() => {
@@ -154,7 +154,7 @@ async function run(withPagePath, withoutPagePath, livedocsPagePath, functionId) 
       language: 'ja-JP',
       clearVariant: true
     });
-    await pageLivedocs.evaluate((id) => window.depReportOverviewTestApi.selectFunction(id), functionId);
+    await pageLivedocs.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), functionId);
     await sleep(200);
     const hrefLivedocs = await pageLinkHref(pageLivedocs);
     const settingsVisibleLivedocs = await pageLivedocs.evaluate(() => {

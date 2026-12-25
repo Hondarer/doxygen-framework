@@ -6,8 +6,8 @@
 //
 // 検証観点 (3 フェーズ モデル):
 //   Phase A: ファイル ノードのクリックで、グループ化・関数ノードの追加・興味対象の強調
-//            (dep-selected-file) が同期的に即反映される。興味対象外のミュートは未適用。
-//   Phase C: 興味対象外の非強調 (dep-file-node-muted) はレイアウト後に最後に適用される。
+//            (dep-selected-box) が同期的に即反映される。興味対象外のミュートは未適用。
+//   Phase C: 興味対象外の非強調 (dep-box-node-muted) はレイアウト後に最後に適用される。
 //   実クリック: ファイル ノードを実マウスでクリック (grab/free を誘発) したとき、グループ内
 //               関数の位置補正 (Phase B) が効き、関数が初期配置 (seed) から移動すること。
 //
@@ -64,7 +64,7 @@ async function captureOverviewPositions(page) {
       currentSignature: api.currentSignature(),
       renderedSignature: api.renderedSignature(),
       selectedFileClasses: api.classesOf('src/file_a.c') || [],
-      fileCMuted: (api.classesOf('src/file_c.c') || []).indexOf('dep-file-node-muted') !== -1,
+      fileCMuted: (api.classesOf('src/file_c.c') || []).indexOf('dep-box-node-muted') !== -1,
       functionNodes: nodeIds.filter((id) => id.indexOf('/') === -1),
       positions: Object.fromEntries(nodeIds.map((id) => [id, api.positionOf(id)]))
     };
@@ -213,7 +213,7 @@ async function runStyleScenario(page) {
     };
   }, { outgoingEdge, edgeStyleNames });
 
-  await page.evaluate(() => window.depReportOverviewTestApi.selectFunction('d_cyc'));
+  await page.evaluate(() => window.depReportOverviewTestApi.selectElement('d_cyc'));
   await waitOverviewReady(page);
   const cycleFunction = await page.evaluate((args) => {
     const api = window.depReportOverviewTestApi;
@@ -225,7 +225,7 @@ async function runStyleScenario(page) {
     };
   }, { cycleEdgeA, cycleEdgeB, edgeStyleNames });
 
-  await page.evaluate(() => window.depReportOverviewTestApi.selectFunction('a_main'));
+  await page.evaluate(() => window.depReportOverviewTestApi.selectElement('a_main'));
   await waitOverviewReady(page);
   const functionRelation = await page.evaluate((args) => {
     const api = window.depReportOverviewTestApi;
@@ -491,7 +491,7 @@ async function runHiddenTabSelectionScenario(page, filePath) {
       animationActive: api.isPositionAnimationActive(),
       renderedMatchesCurrent: api.renderedSignature() === api.currentSignature(),
       selectedFileClasses: api.classesOf(args.filePath) || [],
-      fileCMuted: (api.classesOf('src/file_c.c') || []).indexOf('dep-file-node-muted') !== -1,
+      fileCMuted: (api.classesOf('src/file_c.c') || []).indexOf('dep-box-node-muted') !== -1,
       filePositions: Object.fromEntries(args.fileIds.map((id) => [id, api.positionOf(id)]))
     };
   }, { filePath, fileIds: beforeReturn.fileIds });
@@ -534,7 +534,7 @@ async function runSeedInterruptFunctionScenario(page, filePath) {
     };
     const fnIds = api.nodeIds().filter((id) => id.indexOf('/') === -1);
     const fnId = fnIds.length > 0 ? fnIds[0] : '';
-    if (fnId) api.selectFunction(fnId);
+    if (fnId) api.selectElement(fnId);
     return {
       fnId,
       mid,
@@ -548,8 +548,8 @@ async function runSeedInterruptFunctionScenario(page, filePath) {
     return {
       renderedMatchesCurrent: api.renderedSignature() === api.currentSignature(),
       currentSignature: api.currentSignature(),
-      fnIsCenter: (api.classesOf(args.fnId) || []).indexOf('dep-center-node') !== -1,
-      fileSelectedFile: (api.classesOf(args.filePath) || []).indexOf('dep-selected-file') !== -1,
+      fnIsCenter: (api.classesOf(args.fnId) || []).indexOf('dep-selected-element') !== -1,
+      fileSelectedFile: (api.classesOf(args.filePath) || []).indexOf('dep-selected-box') !== -1,
       functionNodeCount: api.nodeIds().filter((id) => id.indexOf('/') === -1).length
     };
   }, { fnId: interrupt.fnId, filePath });
@@ -884,7 +884,7 @@ async function runSeedInterruptClearScenario(page, filePath) {
       layoutRunning: api.isLayoutRunning(),
       pending: api.pendingSignature(),
       rendered: api.renderedSignature(),
-      fileSelectedFile: (api.classesOf(p) || []).indexOf('dep-selected-file') !== -1
+      fileSelectedFile: (api.classesOf(p) || []).indexOf('dep-selected-box') !== -1
     };
     api.clearSelection();
     return { mid, afterPending: api.pendingSignature() };
@@ -896,7 +896,7 @@ async function runSeedInterruptClearScenario(page, filePath) {
     return {
       renderedMatchesCurrent: api.renderedSignature() === api.currentSignature(),
       currentSignature: api.currentSignature(),
-      fileSelectedFile: (api.classesOf(p) || []).indexOf('dep-selected-file') !== -1,
+      fileSelectedFile: (api.classesOf(p) || []).indexOf('dep-selected-box') !== -1,
       functionNodeCount: api.nodeIds().filter((id) => id.indexOf('/') === -1).length
     };
   }, filePath);
@@ -911,8 +911,8 @@ async function runRapidSelectionScenario(page) {
     api.selectFile('src/file_c.c');
     return {
       selectedFileClasses: api.classesOf('src/file_c.c') || [],
-      fileAMutedImmediate: (api.classesOf('src/file_a.c') || []).indexOf('dep-file-node-muted') !== -1,
-      fileCMutedImmediate: (api.classesOf('src/file_c.c') || []).indexOf('dep-file-node-muted') !== -1,
+      fileAMutedImmediate: (api.classesOf('src/file_a.c') || []).indexOf('dep-box-node-muted') !== -1,
+      fileCMutedImmediate: (api.classesOf('src/file_c.c') || []).indexOf('dep-box-node-muted') !== -1,
       classPlan: api.lastClassUpdatePlan()
     };
   });
@@ -929,8 +929,8 @@ async function runRapidSelectionScenario(page) {
     return {
       renderedMatchesCurrent: api.renderedSignature() === api.currentSignature(),
       selectedFileClasses: api.classesOf('src/file_c.c') || [],
-      fileAMuted: (api.classesOf('src/file_a.c') || []).indexOf('dep-file-node-muted') !== -1,
-      fileCMuted: (api.classesOf('src/file_c.c') || []).indexOf('dep-file-node-muted') !== -1
+      fileAMuted: (api.classesOf('src/file_a.c') || []).indexOf('dep-box-node-muted') !== -1,
+      fileCMuted: (api.classesOf('src/file_c.c') || []).indexOf('dep-box-node-muted') !== -1
     };
   });
 
@@ -947,9 +947,9 @@ async function runHidePersistScenario(page) {
 
   const afterHide = await page.evaluate(() => {
     const api = window.depReportOverviewTestApi;
-    api.hideFile('src/file_c.c');
+    api.hideBox('src/file_c.c');
     return {
-      hiddenFiles: api.hiddenFiles(),
+      hiddenBoxes: api.hiddenBoxes(),
       noticeVisible: api.hiddenNoticeVisible(),
       fileCExists: api.nodeIds().indexOf('src/file_c.c') !== -1
     };
@@ -960,7 +960,7 @@ async function runHidePersistScenario(page) {
   await waitOverviewReady(page);
   const afterBgClear = await page.evaluate(() => {
     const api = window.depReportOverviewTestApi;
-    return { fileCExists: api.nodeIds().indexOf('src/file_c.c') !== -1, hiddenFiles: api.hiddenFiles() };
+    return { fileCExists: api.nodeIds().indexOf('src/file_c.c') !== -1, hiddenBoxes: api.hiddenBoxes() };
   });
 
   // 別ファイルを選択しても復活しない (関連扱いに留まる)。
@@ -968,7 +968,7 @@ async function runHidePersistScenario(page) {
   await waitOverviewReady(page);
   const afterOtherSelect = await page.evaluate(() => {
     const api = window.depReportOverviewTestApi;
-    return { fileCExists: api.nodeIds().indexOf('src/file_c.c') !== -1, hiddenFiles: api.hiddenFiles() };
+    return { fileCExists: api.nodeIds().indexOf('src/file_c.c') !== -1, hiddenBoxes: api.hiddenBoxes() };
   });
 
   // 初期化で全復活し、ラベルも消える。
@@ -978,7 +978,7 @@ async function runHidePersistScenario(page) {
     const api = window.depReportOverviewTestApi;
     return {
       fileCExists: api.nodeIds().indexOf('src/file_c.c') !== -1,
-      hiddenFiles: api.hiddenFiles(),
+      hiddenBoxes: api.hiddenBoxes(),
       noticeVisible: api.hiddenNoticeVisible()
     };
   });
@@ -994,7 +994,7 @@ async function runHideRestoreBySelectScenario(page) {
 
   await page.evaluate(() => window.depReportOverviewTestApi.selectFile('src/file_a.c'));
   await waitOverviewReady(page);
-  await page.evaluate(() => window.depReportOverviewTestApi.hideFile('src/file_c.c'));
+  await page.evaluate(() => window.depReportOverviewTestApi.hideBox('src/file_c.c'));
 
   await page.evaluate(() => window.depReportOverviewTestApi.selectFile('src/file_c.c'));
   await waitOverviewReady(page);
@@ -1002,7 +1002,7 @@ async function runHideRestoreBySelectScenario(page) {
     const api = window.depReportOverviewTestApi;
     return {
       fileCExists: api.nodeIds().indexOf('src/file_c.c') !== -1,
-      hiddenFiles: api.hiddenFiles(),
+      hiddenBoxes: api.hiddenBoxes(),
       noticeVisible: api.hiddenNoticeVisible(),
       position: api.positionOf('src/file_c.c')
     };
@@ -1015,26 +1015,26 @@ async function runHideRestoreBySelectScenario(page) {
 async function runHideRestoreByFunctionScenario(page) {
   await page.evaluate(() => window.depReportOverviewTestApi.resetGraph());
   await waitOverviewReady(page);
-  await page.evaluate(() => window.depReportOverviewTestApi.hideFile('src/file_b.c'));
+  await page.evaluate(() => window.depReportOverviewTestApi.hideBox('src/file_b.c'));
 
   // a_main (file_a, 非循環) は b_entry (file_b) を呼ぶが、関連先になっただけでは復活しない。
-  await page.evaluate(() => window.depReportOverviewTestApi.selectFunction('a_main'));
+  await page.evaluate(() => window.depReportOverviewTestApi.selectElement('a_main'));
   await waitOverviewReady(page);
   const afterRelated = await page.evaluate(() => {
     const api = window.depReportOverviewTestApi;
     return {
       fileBExists: api.nodeIds().indexOf('src/file_b.c') !== -1,
       bEntryExists: api.nodeIds().indexOf('b_entry') !== -1,
-      hiddenFiles: api.hiddenFiles()
+      hiddenBoxes: api.hiddenBoxes()
     };
   });
 
   // file_b 自身の関数 (b_entry) を選択すると復活する。
-  await page.evaluate(() => window.depReportOverviewTestApi.selectFunction('b_entry'));
+  await page.evaluate(() => window.depReportOverviewTestApi.selectElement('b_entry'));
   await waitOverviewReady(page);
   const afterOwn = await page.evaluate(() => {
     const api = window.depReportOverviewTestApi;
-    return { fileBExists: api.nodeIds().indexOf('src/file_b.c') !== -1, hiddenFiles: api.hiddenFiles() };
+    return { fileBExists: api.nodeIds().indexOf('src/file_b.c') !== -1, hiddenBoxes: api.hiddenBoxes() };
   });
 
   return { afterRelated, afterOwn };
@@ -1044,21 +1044,21 @@ async function runHideRestoreByFunctionScenario(page) {
 async function runHideRestoreByCycleScenario(page) {
   await page.evaluate(() => window.depReportOverviewTestApi.resetGraph());
   await waitOverviewReady(page);
-  await page.evaluate(() => window.depReportOverviewTestApi.hideFile('src/file_e.c'));
+  await page.evaluate(() => window.depReportOverviewTestApi.hideBox('src/file_e.c'));
   const afterHide = await page.evaluate(() => {
     const api = window.depReportOverviewTestApi;
-    return { fileEExists: api.nodeIds().indexOf('src/file_e.c') !== -1, hiddenFiles: api.hiddenFiles() };
+    return { fileEExists: api.nodeIds().indexOf('src/file_e.c') !== -1, hiddenBoxes: api.hiddenBoxes() };
   });
 
   // d_cyc (file_d) は e_cyc (file_e) と循環。循環関数選択で file_e を復活させる。
-  await page.evaluate(() => window.depReportOverviewTestApi.selectFunction('d_cyc'));
+  await page.evaluate(() => window.depReportOverviewTestApi.selectElement('d_cyc'));
   await waitOverviewReady(page);
   const afterCycleSelect = await page.evaluate(() => {
     const api = window.depReportOverviewTestApi;
     return {
       fileEExists: api.nodeIds().indexOf('src/file_e.c') !== -1,
       eCycExists: api.nodeIds().indexOf('e_cyc') !== -1,
-      hiddenFiles: api.hiddenFiles()
+      hiddenBoxes: api.hiddenBoxes()
     };
   });
   return { afterHide, afterCycleSelect };
@@ -1073,12 +1073,12 @@ async function runRevealAllScenario(page) {
 
   const afterHide = await page.evaluate(() => {
     const api = window.depReportOverviewTestApi;
-    api.hideFile('src/file_b.c');
-    api.hideFile('src/file_c.c');
+    api.hideBox('src/file_b.c');
+    api.hideBox('src/file_c.c');
     const notice = document.getElementById('overviewHiddenNotice');
     const style = notice ? window.getComputedStyle(notice) : null;
     return {
-      hiddenFiles: api.hiddenFiles(),
+      hiddenBoxes: api.hiddenBoxes(),
       noticeVisible: api.hiddenNoticeVisible(),
       noticeIsButton: Boolean(notice) && notice.tagName.toLowerCase() === 'button',
       noticeClickable: Boolean(style) && style.pointerEvents !== 'none',
@@ -1103,14 +1103,14 @@ async function runRevealAllScenario(page) {
     const fileBClasses = api.classesOf('src/file_b.c') || [];
     const fileCClasses = api.classesOf('src/file_c.c') || [];
     return {
-      hiddenFiles: api.hiddenFiles(),
+      hiddenBoxes: api.hiddenBoxes(),
       noticeVisible: api.hiddenNoticeVisible(),
       fileBExists: api.nodeIds().indexOf('src/file_b.c') !== -1,
       fileCExists: api.nodeIds().indexOf('src/file_c.c') !== -1,
-      fileBMuted: fileBClasses.indexOf('dep-file-node-muted') !== -1,
-      fileCMuted: fileCClasses.indexOf('dep-file-node-muted') !== -1,
+      fileBMuted: fileBClasses.indexOf('dep-box-node-muted') !== -1,
+      fileCMuted: fileCClasses.indexOf('dep-box-node-muted') !== -1,
       // 選択状態 (file_a) は変えない。
-      selectedFileStillA: (api.classesOf('src/file_a.c') || []).indexOf('dep-selected-file') !== -1,
+      selectedFileStillA: (api.classesOf('src/file_a.c') || []).indexOf('dep-selected-box') !== -1,
       currentSignature: api.currentSignature()
     };
   });
@@ -1128,21 +1128,21 @@ async function runRevealMutedNoFlashScenario(page) {
   await waitOverviewReady(page);
 
   // file_a 選択でミュートされる file_c を非表示にする。
-  await page.evaluate(() => window.depReportOverviewTestApi.hideFile('src/file_c.c'));
+  await page.evaluate(() => window.depReportOverviewTestApi.hideBox('src/file_c.c'));
   await waitOverviewReady(page);
 
   // revealAll を呼び、同一同期 (フレーム待機なし) で再表示ノードのクラスを取得する。
   // これは Phase A 完了直後の断面であり、修正後はこの時点でミュート済みであるべき。
   const sample = await page.evaluate(() => {
     const api = window.depReportOverviewTestApi;
-    const hiddenBefore = api.hiddenFiles();
+    const hiddenBefore = api.hiddenBoxes();
     api.revealAll();
     const immediateClasses = api.classesOf('src/file_c.c') || [];
     return {
       hiddenBefore,
       fileCExists: api.nodeIds().indexOf('src/file_c.c') !== -1,
-      immediateMuted: immediateClasses.indexOf('dep-file-node-muted') !== -1,
-      selectedStillA: (api.classesOf('src/file_a.c') || []).indexOf('dep-selected-file') !== -1
+      immediateMuted: immediateClasses.indexOf('dep-box-node-muted') !== -1,
+      selectedStillA: (api.classesOf('src/file_a.c') || []).indexOf('dep-selected-box') !== -1
     };
   });
 
@@ -1150,8 +1150,8 @@ async function runRevealMutedNoFlashScenario(page) {
   const final = await page.evaluate(() => {
     const api = window.depReportOverviewTestApi;
     return {
-      finalMuted: (api.classesOf('src/file_c.c') || []).indexOf('dep-file-node-muted') !== -1,
-      hiddenFiles: api.hiddenFiles()
+      finalMuted: (api.classesOf('src/file_c.c') || []).indexOf('dep-box-node-muted') !== -1,
+      hiddenBoxes: api.hiddenBoxes()
     };
   });
 
@@ -1164,7 +1164,7 @@ async function runSeedInterruptRevealScenario(page, filePath) {
   await page.evaluate(() => window.depReportOverviewTestApi.resetGraph());
   await waitOverviewReady(page);
   // 選択対象 (file_a) と無関係なファイルを 1 つ非表示にしておく (再表示の対象)。
-  await page.evaluate(() => window.depReportOverviewTestApi.hideFile('src/file_c.c'));
+  await page.evaluate(() => window.depReportOverviewTestApi.hideBox('src/file_c.c'));
   await waitOverviewReady(page);
 
   // ファイルを実マウスでクリックし、Phase B (cola) を seed から起動させる。
@@ -1190,7 +1190,7 @@ async function runSeedInterruptRevealScenario(page, filePath) {
     const api = window.depReportOverviewTestApi;
     return {
       children: api.childPositions(p),
-      hiddenFiles: api.hiddenFiles(),
+      hiddenBoxes: api.hiddenBoxes(),
       fileCExists: api.nodeIds().indexOf('src/file_c.c') !== -1,
       renderedMatchesCurrent: api.renderedSignature() === api.currentSignature(),
       isReady: api.isReady()
@@ -1203,7 +1203,7 @@ async function runSeedInterruptRevealScenario(page, filePath) {
     total: settled.children ? settled.children.length : 0,
     moved: countMoved(seedInfo.children, settled.children),
     fileCRevealed: settled.fileCExists,
-    hiddenCount: settled.hiddenFiles.length,
+    hiddenCount: settled.hiddenBoxes.length,
     renderedMatchesCurrent: settled.renderedMatchesCurrent,
     isReady: settled.isReady
   };
@@ -1227,7 +1227,7 @@ async function runSeedInterruptHideScenario(page, filePath) {
   const hideStarted = await page.evaluate(() => {
     const api = window.depReportOverviewTestApi;
     const before = api.isLayoutRunning();
-    api.hideFile('src/file_b.c');
+    api.hideBox('src/file_b.c');
     return { layoutRunningBeforeHide: before };
   });
   await sleep(3500);
@@ -1235,7 +1235,7 @@ async function runSeedInterruptHideScenario(page, filePath) {
     const api = window.depReportOverviewTestApi;
     return {
       children: api.childPositions(p),
-      hiddenFiles: api.hiddenFiles(),
+      hiddenBoxes: api.hiddenBoxes(),
       fileBExists: api.nodeIds().indexOf('src/file_b.c') !== -1,
       renderedMatchesCurrent: api.renderedSignature() === api.currentSignature(),
       isReady: api.isReady()
@@ -1248,7 +1248,7 @@ async function runSeedInterruptHideScenario(page, filePath) {
     total: settled.children ? settled.children.length : 0,
     moved: countMoved(seedInfo.children, settled.children),
     fileBHidden: !settled.fileBExists,
-    hiddenCount: settled.hiddenFiles.length,
+    hiddenCount: settled.hiddenBoxes.length,
     renderedMatchesCurrent: settled.renderedMatchesCurrent,
     isReady: settled.isReady
   };
@@ -1271,7 +1271,7 @@ async function run(reportPath) {
     await page.waitForFunction(() => window.depReportOverviewTestApi.isInitializing(), { timeout: 5000 });
     const initialTabInterrupt = await page.evaluate(() => {
       const api = window.depReportOverviewTestApi;
-      api.activateFunctionList();
+      api.activateElementList();
       return {
         initializing: api.isInitializing(),
         elementCount: api.elementCount(),
@@ -1307,7 +1307,7 @@ async function run(reportPath) {
       return {
         selectedFileClasses: api.classesOf('src/file_a.c') || [],
         functionNodes: api.nodeIds().filter((id) => id.indexOf('/') === -1),
-        fileCMuted: (api.classesOf('src/file_c.c') || []).indexOf('dep-file-node-muted') !== -1,
+        fileCMuted: (api.classesOf('src/file_c.c') || []).indexOf('dep-box-node-muted') !== -1,
         classPlan: api.lastClassUpdatePlan()
       };
     });
@@ -1318,8 +1318,8 @@ async function run(reportPath) {
       const api = window.depReportOverviewTestApi;
       return {
         renderedMatchesCurrent: api.renderedSignature() === api.currentSignature(),
-        fileCMuted: (api.classesOf('src/file_c.c') || []).indexOf('dep-file-node-muted') !== -1,
-        fileBMuted: (api.classesOf('src/file_b.c') || []).indexOf('dep-file-node-muted') !== -1,
+        fileCMuted: (api.classesOf('src/file_c.c') || []).indexOf('dep-box-node-muted') !== -1,
+        fileBMuted: (api.classesOf('src/file_b.c') || []).indexOf('dep-box-node-muted') !== -1,
         functionNodes: api.nodeIds().filter((id) => id.indexOf('/') === -1),
         classPlan: api.lastClassUpdatePlan()
       };
@@ -1334,7 +1334,7 @@ async function run(reportPath) {
       return {
         selectedFileClasses: api.classesOf('src/file_c.c') || [],
         // Phase C 並行化後も、新しく選択した file_c の強調は同期時点で反映される。
-        fileAMutedImmediate: (api.classesOf('src/file_a.c') || []).indexOf('dep-file-node-muted') !== -1,
+        fileAMutedImmediate: (api.classesOf('src/file_a.c') || []).indexOf('dep-box-node-muted') !== -1,
         classPlan: api.lastClassUpdatePlan()
       };
     });

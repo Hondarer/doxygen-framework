@@ -1,15 +1,15 @@
 'use strict';
 
-// 全体マップ背景メニューの呼び出し元/先 表示深さ設定 (非表示/1 つ先/すべて) を検証するプローブ。
+// 全体マップ背景メニューの使用元と使用先の表示深さ設定 (非表示/1 つ先/すべて) を検証するプローブ。
 //
 // 確認内容:
-//   1. 既定 (caller=1, callee=1) で選択関数の 1 段先が表示される。
-//   2. callee=all / caller=all で推移閉包に拡張される。
-//   3. caller=0 で呼び出し元側が消える。
-//   4. 選択関数の循環グループ全体は、caller/callee がともに 0 でも表示される。
+//   1. 既定 (user=1, dependency=1) で選択中の要素の 1 段先が表示される。
+//   2. dependency=all / user=all で推移閉包に拡張される。
+//   3. user=0 で使用元側が消える。
+//   4. 選択中の要素の循環グループ全体は、user と dependency がともに 0 でも表示される。
 //   5. メニューのチェック表示が現在値と一致する。
 //   6. 「初期化」で深さ設定が既定 (1, 1) に戻る。
-//   7. caller=all/callee=all で、展開経路上のエッジ (c_0->c_1 など、選択から 2 段以上離れた
+//   7. user=all、dependency=all で、展開経路上のエッジ (c_0->c_1 など、選択から 2 段以上離れた
 //      エッジも含む) はすべて強調され、両端が表示されていても展開経路に含まれない
 //      「ルート外」エッジ (c_0->c_3) は強調されない。
 //
@@ -37,7 +37,7 @@ function nodeIds(page) {
 
 function isEdgeEmphasized(page, edgeId) {
   return page.evaluate(
-    (id) => (window.depReportOverviewTestApi.classesOf(id) || []).includes('dep-function-edge'),
+    (id) => (window.depReportOverviewTestApi.classesOf(id) || []).includes('dep-route-edge'),
     edgeId
   );
 }
@@ -57,17 +57,17 @@ async function run(reportPath) {
     await waitReady(page);
 
     // 1. c_2 選択 (既定 1/1)
-    await page.evaluate(() => window.depReportOverviewTestApi.selectFunction('c_2'));
+    await page.evaluate(() => window.depReportOverviewTestApi.selectElement('c_2'));
     await waitReady(page);
     const defaultNodes = (await nodeIds(page)).sort();
 
-    // 2a. 呼び出し先 すべて
-    await page.evaluate(() => window.depReportOverviewTestApi.setOverviewDepth('callee', 'all'));
+    // 2a. 使用先 すべて
+    await page.evaluate(() => window.depReportOverviewTestApi.setOverviewDepth('dependency', 'all'));
     await waitReady(page);
-    const calleeAllNodes = (await nodeIds(page)).sort();
+    const dependencyAllNodes = (await nodeIds(page)).sort();
 
-    // 2b. 呼び出し元 すべて (呼び出し先 all を維持したまま)
-    await page.evaluate(() => window.depReportOverviewTestApi.setOverviewDepth('caller', 'all'));
+    // 2b. 使用元 すべて (使用先 all を維持したまま)
+    await page.evaluate(() => window.depReportOverviewTestApi.setOverviewDepth('user', 'all'));
     await waitReady(page);
     const bothAllNodes = (await nodeIds(page)).sort();
 
@@ -83,15 +83,15 @@ async function run(reportPath) {
     };
     const nonRouteEdgeEmphasized = await isEdgeEmphasized(page, 'c_0->c_3');
 
-    // 3. 呼び出し元 非表示
-    await page.evaluate(() => window.depReportOverviewTestApi.setOverviewDepth('caller', '0'));
+    // 3. 使用元 非表示
+    await page.evaluate(() => window.depReportOverviewTestApi.setOverviewDepth('user', '0'));
     await waitReady(page);
-    const callerHiddenNodes = (await nodeIds(page)).sort();
+    const userHiddenNodes = (await nodeIds(page)).sort();
 
-    // 4. 循環メンバー選択、caller/callee ともに非表示でも循環グループは表示される
-    await page.evaluate(() => window.depReportOverviewTestApi.setOverviewDepth('caller', '0'));
-    await page.evaluate(() => window.depReportOverviewTestApi.setOverviewDepth('callee', '0'));
-    await page.evaluate(() => window.depReportOverviewTestApi.selectFunction('x_1'));
+    // 4. 循環メンバー選択、user と dependency ともに非表示でも循環グループは表示される
+    await page.evaluate(() => window.depReportOverviewTestApi.setOverviewDepth('user', '0'));
+    await page.evaluate(() => window.depReportOverviewTestApi.setOverviewDepth('dependency', '0'));
+    await page.evaluate(() => window.depReportOverviewTestApi.selectElement('x_1'));
     await waitReady(page);
     const cycleHiddenNodes = (await nodeIds(page)).sort();
 
@@ -106,9 +106,9 @@ async function run(reportPath) {
     return {
       pageErrors: errors,
       defaultNodes,
-      calleeAllNodes,
+      dependencyAllNodes,
       bothAllNodes,
-      callerHiddenNodes,
+      userHiddenNodes,
       cycleHiddenNodes,
       checkedAfterCycle,
       settingsAfterReset,

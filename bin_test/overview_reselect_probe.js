@@ -8,7 +8,7 @@
 //   2. selectFile("src/big_file.c") で Phase B (cola) 開始。
 //   3. isLayoutRunning() が true になるまでポーリングし、seed 窓 (cola 計算中) を捉える。
 //      この時点の layoutRunCount と big_file の子 seed 座標を記録。
-//   4. 関数ノード f_01 を実マウスでクリック (grab -> tap(selectFunction) -> free を発火)。
+//   4. 関数ノード f_01 を実マウスでクリック (grab -> tap(selectElement) -> free を発火)。
 //      これで可視集合が {f_00, f_01} に縮小し、両方とも既存ノードのため diff は空になる。
 //   5. レイアウト完了を待つ。
 //
@@ -102,7 +102,7 @@ async function run(reportPath, filePath, functionId) {
       };
     }, { filePath, functionId });
 
-    // 4. 関数ノードを実マウスでクリック (grab -> tap(selectFunction) -> free)。
+    // 4. 関数ノードを実マウスでクリック (grab -> tap(selectElement) -> free)。
     let clicked = false;
     const clickedFunctionId = beforeClick.target ? beforeClick.target.id : "";
     if (beforeClick.target) {
@@ -124,7 +124,7 @@ async function run(reportPath, filePath, functionId) {
         renderedMatchesCurrent: api.renderedSignature() === api.currentSignature(),
         currentSignature: api.currentSignature(),
         selectedFunctionId,
-        fnIsCenter: (api.classesOf(selectedFunctionId) || []).indexOf('dep-center-node') !== -1,
+        fnIsCenter: (api.classesOf(selectedFunctionId) || []).indexOf('dep-selected-element') !== -1,
         // 割り込み後の可視関数ノード (f_00 + 選択関数が残る)。座標が seed から動いたかを測る。
         remainingChildren: (() => {
           const ids = api.nodeIds().filter((id) => id.indexOf('/') === -1 && id.indexOf('pull-') !== 0);

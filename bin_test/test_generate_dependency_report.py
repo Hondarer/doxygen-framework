@@ -319,59 +319,50 @@ class GenerateDependencyReportTest(unittest.TestCase):
             index_html = (output_dir / "index.html").read_text(encoding="utf-8")
             self.assertIn('<span class="dep-meta">対象: sample</span></h1>', index_html)
             self.assertNotIn('<p class="dep-meta">', index_html)
-            self.assertIn("関数一覧", index_html)
-            self.assertIn("ファイル一覧", index_html)
+            for label in ("要素一覧", "ファイル一覧", "グループ一覧", "全体マップ"):
+                self.assertIn(">{}</button>".format(label), index_html)
             self.assertIn('<div class="dep-download-menu">', index_html)
-            self.assertIn(
-                '<button type="button" class="dep-download-menu-button" aria-expanded="false" title="関数一覧の CSV をダウンロード">関数 CSV</button>',
-                index_html,
-            )
-            self.assertIn(
-                '<button type="button" class="dep-download-menu-button" aria-expanded="false" title="ファイル一覧の CSV をダウンロード">ファイル CSV</button>',
-                index_html,
-            )
+            for label in ("要素", "依存", "グループ", "ファイル"):
+                self.assertIn(
+                    '<button type="button" class="dep-download-menu-button" aria-expanded="false"'
+                    ' title="{0}の一覧の CSV をダウンロード">{0} CSV</button>'.format(label),
+                    index_html,
+                )
             self.assertIn(".dep-download-menu-items .dep-download", index_html)
             self.assertIn(".dep-download-menu-items .dep-download:hover", index_html)
             self.assertIn("border-color: transparent;", index_html)
             self.assertIn('function closeDownloadMenus(exceptMenu)', index_html)
             self.assertIn('if (event.target.closest(".dep-download-menu")) return;', index_html)
-            self.assertIn('href="dependency-functions-utf8-bom.csv"', index_html)
-            self.assertIn('href="dependency-functions.csv"', index_html)
-            self.assertIn('href="dependency-files-utf8-bom.csv"', index_html)
-            self.assertIn('href="dependency-files.csv"', index_html)
-            self.assertLess(
-                index_html.index('href="dependency-functions-utf8-bom.csv"'),
-                index_html.index('href="dependency-functions.csv"'),
-            )
-            self.assertLess(
-                index_html.index('href="dependency-files-utf8-bom.csv"'),
-                index_html.index('href="dependency-files.csv"'),
-            )
             self.assertIn('data-download-kind="json"', index_html)
-            self.assertIn('data-download-kind="functions-csv" data-download-bom="true"', index_html)
-            self.assertIn('data-download-kind="functions-csv"', index_html)
-            self.assertIn('data-download-kind="files-csv" data-download-bom="true"', index_html)
-            self.assertIn('data-download-kind="files-csv"', index_html)
-            self.assertIn("const FUNCTION_CSV_FIELDS = [", index_html)
-            self.assertIn("const FILE_CSV_FIELDS = [", index_html)
+            for base_name in ("elements", "edges", "groups", "files"):
+                with_bom = 'href="dependency-{}-utf8-bom.csv"'.format(base_name)
+                without_bom = 'href="dependency-{}.csv"'.format(base_name)
+                self.assertLess(index_html.index(with_bom), index_html.index(without_bom))
+                self.assertIn('data-download-kind="{}-csv" data-download-bom="true"'.format(base_name), index_html)
+                self.assertIn('data-download-kind="{}-csv" title='.format(base_name), index_html)
+            for name in ("ELEMENT", "EDGE", "GROUP", "FILE"):
+                self.assertIn("const {}_CSV_FIELDS = [".format(name), index_html)
             self.assertIn("function csvCell(value)", index_html)
             self.assertIn("function generatedDownloadBlob(link)", index_html)
             self.assertIn("function triggerBlobDownload(blob, name)", index_html)
             self.assertIn('if (window.location.protocol !== "http:" && window.location.protocol !== "https:") {\n        fallbackDownload();', index_html)
             self.assertIn('text = "\\ufeff" + text;', index_html)
-            self.assertIn('id="functionListPanel"', index_html)
+            self.assertIn('id="elementListPanel"', index_html)
             self.assertIn('id="fileListPanel"', index_html)
             self.assertIn('id="fileRows"', index_html)
             self.assertIn('id="fileDetail"', index_html)
             self.assertIn('id="fileSearch"', index_html)
-            self.assertIn('id="clearHiddenFunctionFilters"', index_html)
+            self.assertIn('id="clearHiddenElementFilters"', index_html)
             self.assertIn('id="clearHiddenFileFilters"', index_html)
-            self.assertIn("function clearFunctionFilters()", index_html)
+            self.assertIn("function clearElementFilters()", index_html)
             self.assertIn("function clearFileListFilters()", index_html)
             self.assertIn('data-file-sort-key="path"', index_html)
             self.assertIn("function renderFileRows(opts)", index_html)
             self.assertIn("function syncSelectedFileRowScroll(forceScroll)", index_html)
-            self.assertIn("function renderFileDetail(filePath)", index_html)
+            self.assertIn("function elementDetailHtml(element)", index_html)
+            self.assertIn("function fileDetailHtml(filePath, elements)", index_html)
+            self.assertIn("function groupDetailHtml(groupId)", index_html)
+            self.assertIn("function boxEdgeDetailHtml(edgeKey)", index_html)
             self.assertIn("function activateTab(tabId)", index_html)
             self.assertIn('content: "初期化しています...";', index_html)
             self.assertIn('content: "レイアウトしています...";', index_html)
@@ -454,7 +445,7 @@ class GenerateDependencyReportTest(unittest.TestCase):
             )
             self.assertIn("const finishImmediateRefresh = () =>", index_html)
             self.assertIn("requestFrame(() => requestFrame(refresh));", index_html)
-            self.assertIn("activateFunctionList", index_html)
+            self.assertIn("activateElementList", index_html)
             self.assertIn("activateFileList", index_html)
             self.assertIn('id="overviewGraphMenu"', index_html)
             active_index_html = re.sub(r"<!--.*?-->", "", index_html, flags=re.DOTALL)
@@ -493,9 +484,9 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn("function overviewNodeDragIds(node)", index_html)
             self.assertIn("function isOverviewNodeDragging(nodeOrId)", index_html)
             self.assertIn("function hasOverviewDraggingNodes()", index_html)
-            self.assertIn("let overviewFunctionGrabInterruptedLayout = false;", index_html)
+            self.assertIn("let overviewElementGrabInterruptedLayout = false;", index_html)
             self.assertIn("let overviewDeferredPositionAnimation = null;", index_html)
-            self.assertIn("function markOverviewFunctionLayoutInterrupted(node)", index_html)
+            self.assertIn("function markOverviewElementLayoutInterrupted(node)", index_html)
             self.assertIn("parent.children().nodes().forEach((child) => overviewPendingRelayoutNodeIds.add(child.id()));", index_html)
             self.assertIn('node.data("parent")', index_html)
             self.assertIn("function rememberOverviewUserMovedPositions(node)", index_html)
@@ -536,9 +527,9 @@ class GenerateDependencyReportTest(unittest.TestCase):
                 index_html,
             )
             # compound 親のドラッグで伝播する子イベントは関数操作と区別して無視する。
-            self.assertIn("function isOverviewChildOfGrabbedFile(node)", index_html)
-            self.assertIn("if (isOverviewChildOfGrabbedFile(node)) return;", index_html)
-            self.assertIn("if (overviewFunctionGrabInterruptedLayout) {", index_html)
+            self.assertIn("function isOverviewChildOfGrabbedBox(node)", index_html)
+            self.assertIn("if (isOverviewChildOfGrabbedBox(node)) return;", index_html)
+            self.assertIn("if (overviewElementGrabInterruptedLayout) {", index_html)
             self.assertIn("if (hasOverviewDraggingNodes()) {", index_html)
             self.assertIn("overviewDeferredPositionAnimation = {", index_html)
             self.assertIn("controls-inert", index_html)
@@ -563,9 +554,8 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn("overviewCy.autoungrabify(true);", index_html)
             self.assertIn("overviewCy.boxSelectionEnabled(false);", index_html)
             self.assertIn("overviewCy.panningEnabled(overviewInteractionStateBeforeLayout.panningEnabled);", index_html)
-            self.assertIn("function overviewFileEdgeLength(edge, maxLength, minLength)", index_html)
-            self.assertIn("const fileEdges = (data.fileEdges && data.fileEdges.length > 0) ? data.fileEdges : buildFileEdges(edges);", index_html)
-            self.assertIn("function buildFileEdges(sourceEdges)", index_html)
+            self.assertIn("function overviewBoxEdgeLength(edge, maxLength, minLength)", index_html)
+            self.assertIn("function overviewBoxModel()", index_html)
             self.assertNotIn("LARGE_GRAPH_FILE_LIMIT", index_html)
             self.assertNotIn("LARGE_GRAPH_EDGE_LIMIT", index_html)
             self.assertNotIn("largeGraphMode", index_html)
@@ -616,7 +606,7 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn("overviewRenderedSelectionSignature = null;", index_html)
             self.assertIn("const completed = syncOverviewElementsCore(", index_html)
             self.assertIn("await nextOverviewFrame();", index_html)
-            self.assertIn("const initializeUnselectedFirst = Boolean(opts && opts.initializeUnselectedFirst && selectionSignatureHasSelection(overviewSelectionSignature()));", index_html)
+            self.assertIn("const initializeUnselectedFirst = Boolean(opts && opts.initializeUnselectedFirst && hasBoxes && selectionSignatureHasSelection(overviewSelectionSignature()));", index_html)
             self.assertIn("const initialSelection = initializeUnselectedFirst ? overviewEmptySelection() : null;", index_html)
             self.assertIn("const elements = await buildOverviewElementsAsync(token, initialSelection);", index_html)
             self.assertIn("finishOverviewInitialLayout(token, initializeUnselectedFirst);", index_html)
@@ -640,7 +630,7 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn("anchorCenters.set(element.data.id, previousPositions.get(element.data.id));", index_html)
             # 直前状態は「状態クラス適用済み署名」を参照する (rendered は Phase B/C 完了まで
             # 更新されず seed 窓中の選択解除でフェードが失われ、pending は適用前から目標を指す)。
-            self.assertIn("const previousSelectionSignature = overviewVisualStateSignature || overviewRenderedSelectionSignature || JSON.stringify([\"\", \"\", \"\"]);", index_html)
+            self.assertIn("const previousSelectionSignature = overviewVisualStateSignature || overviewRenderedSelectionSignature || JSON.stringify([\"\", \"\", \"\", \"\", \"\"]);", index_html)
             self.assertIn("const deferStateClassChanges = previousHasSelection !== nextHasSelection;", index_html)
             self.assertIn("let overviewLastClassUpdatePlan = null;", index_html)
             self.assertIn("const deferredClassTargets = [];", index_html)
@@ -656,7 +646,7 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn("const OVERVIEW_FADE_MS = 215;", index_html)
             self.assertIn('const fadeMode = (opts && opts.fadeMode) || "muted";', index_html)
             self.assertIn('"transition-property": "background-color, border-color, color",', index_html)
-            self.assertIn('"transition-property": "line-color, target-arrow-color, color",', index_html)
+            self.assertIn('"transition-property": "line-color, target-arrow-color, source-arrow-color, color",', index_html)
             self.assertIn('"transition-duration": transitionMs,', index_html)
             self.assertIn('selector: "node.dep-overview-fade",', index_html)
             self.assertIn('selector: "edge.dep-overview-fade",', index_html)
@@ -664,19 +654,18 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn("const clearingSelection = !suppressFade && previousHasSelection && !nextHasSelection;", index_html)
             self.assertIn("scheduleOverviewFadeClassCleanup();", index_html)
             self.assertIn("suppressFade: true", index_html)
-            # 背景右クリック メニューの呼び出し元関数/呼び出し先関数 表示深さ設定。選択関数の循環グループ全体は
+            # 背景右クリック メニューの使用元/使用先 表示深さ設定。選択中の要素の循環グループ全体は
             # 深さ設定に関わらず常に表示し、初期化で既定 (1, 1) に戻る。
-            self.assertIn("let overviewCallerDepth = 1;", index_html)
-            self.assertIn("let overviewCalleeDepth = 1;", index_html)
-            self.assertIn("function relatedFunctionIdsForSelection(selectedId) {", index_html)
-            self.assertIn("for (const c of cycleGroupFunctionIds(selectedFn)) ids.add(c);", index_html)
-            self.assertIn('collectOverviewRelatedIds(selectedId, callers, overviewCallerDepth, "caller", ids, routeEdgeIds);', index_html)
-            self.assertIn('collectOverviewRelatedIds(selectedId, callees, overviewCalleeDepth, "callee", ids, routeEdgeIds);', index_html)
+            self.assertIn("let overviewUserDepth = 1;", index_html)
+            self.assertIn("let overviewDependencyDepth = 1;", index_html)
+            self.assertIn("function relatedElementIdsForSelection(selectedId) {", index_html)
+            self.assertIn('collectOverviewRelatedIds(selectedId, overviewUserDepth, "user", ids, routeEdgeIds);', index_html)
+            self.assertIn('collectOverviewRelatedIds(selectedId, overviewDependencyDepth, "dependency", ids, routeEdgeIds);', index_html)
             self.assertIn("function setOverviewDepth(kind, value) {", index_html)
-            self.assertIn("overviewCallerDepth = 1;", index_html)
-            self.assertIn("overviewCalleeDepth = 1;", index_html)
-            self.assertIn('data-caller-depth="all"', index_html)
-            self.assertIn('data-callee-depth="all"', index_html)
+            self.assertIn("overviewUserDepth = 1;", index_html)
+            self.assertIn("overviewDependencyDepth = 1;", index_html)
+            self.assertIn('data-user-depth="all"', index_html)
+            self.assertIn('data-dependency-depth="all"', index_html)
             self.assertIn('id="overviewFit">表示範囲にフィット</button>', index_html)
             self.assertIn('data-action="fit">表示範囲にフィット</button>', index_html)
             # 詳細ペインの「コピー」ボタン: 3 ペインとも本文 (dep-detail-body) と分離した
@@ -695,8 +684,8 @@ class GenerateDependencyReportTest(unittest.TestCase):
             # 詳細ペインの第 3 リンク「page」(make docs 発行のシングルページ md HTML) と
             # 設定メニュー (ページ種別)。pageUrlTemplate が空なら双方とも無効。
             self.assertIn("function pageUrlForFile(filePath) {", index_html)
-            self.assertIn("function pageUrlForFunction(fn) {", index_html)
-            self.assertIn('return fileUrl + "#" + String(fn.name || "").toLowerCase();', index_html)
+            self.assertIn("function pageUrlForElement(element) {", index_html)
+            self.assertIn('return fileUrl + "#" + heading.toLowerCase();', index_html)
             self.assertIn('id="pageSettingsMenu"', index_html)
             self.assertIn('id="pageVariantSection" hidden', index_html)
             # テーマは設定メニューの「テーマ」サブメニュー (システムの設定/ダーク/ライト)。
@@ -709,8 +698,8 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn('const PAGE_VARIANT_STORAGE_KEY = "doxyfw-dependency-page-variant";', index_html)
             # エッジ強調は展開経路 (routeEdgeIds) を辿ったエッジ、または選択関数の循環グループ
             # 内のエッジ (selectedCycleIds) に限定し、表示中でも経路外のエッジは強調しない。
-            self.assertIn("function overviewFunctionEdgeClasses(edge, selectedCycleIds, routeEdgeIds, selection) {", index_html)
-            self.assertIn('routeEdgeIds.has(edge.caller + "->" + edge.callee)', index_html)
+            self.assertIn("function overviewElementEdgeClasses(edge, selectedCycleIds, routeEdgeIds) {", index_html)
+            self.assertIn('routeEdgeIds.has(edge.from + "->" + edge.to)', index_html)
             # Phase C はチャンク分割せず、描画完了後 (二重 rAF) に全量を単一 batch で反映する。
             self.assertIn("for (const target of deferredClassTargets) {", index_html)
             self.assertIn("const schedulePhaseCAfterPaint = () =>", index_html)
@@ -753,9 +742,9 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertNotIn("structureResult.positionDeferred", index_html)
             self.assertNotIn("element.position(target.position);", index_html)
             self.assertIn("overviewSyncAfterDrag = true;", index_html)
-            self.assertIn("overviewFunctionGrabInterruptedLayout = true;", index_html)
-            self.assertIn("markOverviewFunctionLayoutInterrupted(node);", index_html)
-            self.assertIn('if (node && node.length && node.data("parent") && (overviewActiveLayout || overviewFunctionGrabInterruptedLayout)) {', index_html)
+            self.assertIn("overviewElementGrabInterruptedLayout = true;", index_html)
+            self.assertIn("markOverviewElementLayoutInterrupted(node);", index_html)
+            self.assertIn('if (node && node.length && node.data("parent") && (overviewActiveLayout || overviewElementGrabInterruptedLayout)) {', index_html)
             self.assertIn("stopOverviewActiveLayout();", index_html)
             # 中止レイアウトの pending 再投入は割り込み種別に依らず全 sync で行い、生存ノードを
             # 再投入し、stale な id は pending から取り除く (seed 表示中の選択変更でも再発火させる)。
@@ -767,24 +756,22 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn("runLatestOverviewSync({ relayoutPending: true }, buildOverviewElements());", index_html)
             self.assertIn("const fragment = document.createDocumentFragment();", index_html)
             self.assertIn("function debounce(callback, delayMs)", index_html)
-            self.assertIn('tr.setAttribute("data-function-row-id", fn.id);', index_html)
+            self.assertIn('tr.setAttribute("data-element-row-id", element.id);', index_html)
             self.assertIn('tr.setAttribute("data-file-row-path", file.path);', index_html)
-            self.assertIn("function ensureFunctionRowSelectionRendered()", index_html)
+            self.assertIn("function ensureElementRowSelectionRendered()", index_html)
             self.assertIn("function ensureFileRowSelectionRendered()", index_html)
             self.assertIn("const rowSelectEventName = window.PointerEvent ? \"pointerdown\" : \"mousedown\";", index_html)
             self.assertIn("rows.addEventListener(rowSelectEventName", index_html)
             self.assertIn("fileRows.addEventListener(rowSelectEventName", index_html)
             self.assertIn("debounced.cancel = () =>", index_html)
-            self.assertIn("if (scheduleRenderRows) scheduleRenderRows.cancel();", index_html)
-            self.assertIn("if (scheduleRenderFileRows) scheduleRenderFileRows.cancel();", index_html)
-            self.assertIn("ensureFunctionRowSelectionRendered();", index_html)
+            self.assertIn("ensureElementRowSelectionRendered();", index_html)
             self.assertIn("ensureFileRowSelectionRendered();", index_html)
             self.assertNotIn('tr.addEventListener("click", () => {', index_html)
             self.assertIn("const scheduleRenderRows = debounce(() => renderRows(), 80);", index_html)
-            self.assertIn('edgeLength: function (edge) { return overviewFileEdgeLength(edge, 140, 128); }', index_html)
-            self.assertIn('idealEdgeLength: function (edge) { return overviewFileEdgeLength(edge, 128, 116); }', index_html)
-            self.assertIn("function overviewSelectionState(edgeMap, selection)", index_html)
-            self.assertIn("dep-file-node-muted", index_html)
+            self.assertIn('edgeLength: function (edge) { return overviewBoxEdgeLength(edge, 140, 128); }', index_html)
+            self.assertIn('idealEdgeLength: function (edge) { return overviewBoxEdgeLength(edge, 128, 116); }', index_html)
+            self.assertIn("function overviewSelectionState(selection)", index_html)
+            self.assertIn("dep-box-node-muted", index_html)
             self.assertIn("dep-emphasis-edge", index_html)
             self.assertIn("--dep-graph-muted-file-bg", index_html)
             self.assertIn("--dep-graph-muted-library-bg", index_html)
@@ -794,7 +781,7 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn("--dep-graph-muted-library-border: #2a3134;", index_html)
             self.assertIn("--dep-graph-muted-source-bg: #211f22;", index_html)
             self.assertIn("--dep-graph-muted-source-border: #2e282e;", index_html)
-            self.assertIn("emphasisFileEdges", index_html)
+            self.assertIn("emphasisBoxEdges", index_html)
             self.assertIn("function overviewSvgOrderedElements()", index_html)
             self.assertIn("styleOf: (id, names) =>", index_html)
             self.assertIn("svgDrawOrder: () => overviewSvgOrderedElements().map((element) => element.id()),", index_html)
@@ -815,32 +802,31 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn(".dep-graph-toolbar button:hover {\n      background: color-mix(in srgb, var(--dep-accent) 12%, var(--dep-bg));", index_html)
             self.assertIn('overviewGraph.addEventListener("auxclick"', index_html)
             self.assertIn("function applyTheme(theme, persist)", index_html)
-            self.assertIn("const sccById = new Map(sccs.map((scc) => [scc.id, scc]));", index_html)
-            self.assertIn("function cycleGroupFunctionIds(fn)", index_html)
-            self.assertIn("function cycleGroupSection(fn)", index_html)
-            self.assertIn("for (const c of cycleGroupFunctionIds(selectedFn)) ids.add(c);", index_html)
+            self.assertIn("const cycleById = new Map(cycles.map((cycle) => [cycle.id, cycle]));", index_html)
+            self.assertIn("function cycleElementIds(element)", index_html)
+            self.assertIn("function cycleGroupSection(element)", index_html)
             # ファイル非表示 (右クリック) 機能の埋め込み確認。
-            self.assertIn("function hideOverviewFile(filePath)", index_html)
-            self.assertIn("function reconcileHiddenOverviewFiles()", index_html)
+            self.assertIn("function hideOverviewBox(boxId)", index_html)
+            self.assertIn("function reconcileHiddenOverviewBoxes()", index_html)
             self.assertIn("function updateOverviewHiddenNotice()", index_html)
-            self.assertIn('overviewCy.on("cxttap", "node.dep-file-node"', index_html)
-            self.assertIn('data-action="hide-file"', index_html)
+            self.assertIn('overviewCy.on("cxttap", "node.dep-box-node"', index_html)
+            self.assertIn('data-action="hide-box"', index_html)
             # 非表示ファイルの再表示ボタン (押せるボタンとして全件復活する)。
             self.assertIn('<button type="button" id="overviewHiddenNotice"', index_html)
-            self.assertIn("非表示ファイルの再表示", index_html)
+            self.assertIn("非表示の箱の再表示", index_html)
             self.assertIn(".dep-graph-hidden-notice", index_html)
-            self.assertIn("function revealAllOverviewFiles()", index_html)
-            self.assertIn("revealAll: () => revealAllOverviewFiles(),", index_html)
+            self.assertIn("function revealAllOverviewBoxes()", index_html)
+            self.assertIn("revealAll: () => revealAllOverviewBoxes(),", index_html)
             self.assertIn("function suppressOverviewBackgroundTap()", index_html)
             self.assertIn("function isOverviewBackgroundTapSuppressed()", index_html)
-            self.assertIn("revealAllOverviewFiles();", index_html)
+            self.assertIn("revealAllOverviewBoxes();", index_html)
             self.assertIn("event.stopPropagation();", index_html)
             self.assertIn("if (isOverviewBackgroundTapSuppressed()) return;", index_html)
-            # 非表示ファイルは要素生成から除外する。
-            self.assertIn("if (hiddenOverviewFiles.has(file.path)) continue;", index_html)
-            self.assertIn(".filter((fn) => !hiddenOverviewFiles.has(fn.file))", index_html)
+            # 非表示の箱と、その中の要素は、マップに出さない。
+            self.assertIn("return boxIds.filter((boxId) => !hiddenOverviewBoxes.has(boxId));", index_html)
+            self.assertIn(".filter((element) => boxIdSet.has(boxIdOf(element)))", index_html)
             # 初期化で全復活。
-            self.assertIn("hiddenOverviewFiles.clear();", index_html)
+            self.assertIn("hiddenOverviewBoxes.clear();", index_html)
 
     def test_cycle_detection(self):
         with tempfile.TemporaryDirectory() as temp_dir_text:
@@ -1768,8 +1754,8 @@ class GenerateDependencyReportTest(unittest.TestCase):
 
         Doxygen が標準ライブラリ関数などを呼び出し箇所を location とした phantom な
         memberdef として生成した場合 (bodyfile なし)、その関数は外部関数として扱われ:
-        - 関数一覧表 (functions) に含まれない
-        - 呼び出し元関数の externalCallees に名前が現れる
+        - 要素の一覧 (elements) に含まれない
+        - 呼び出し元の関数の externalCallees に名前が現れる
         - edges にエッジが生成されない
         - Warning: reverse-boundary-caller が出力されない
         """
@@ -3092,6 +3078,10 @@ OVERVIEW_DEPTH_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_depth_
 OVERVIEW_CONTEXT_MENU_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_context_menu_probe.js"
 PAGE_LINK_PROBE_SCRIPT = Path(__file__).resolve().parent / "page_link_probe.js"
 DETAIL_COPY_PROBE_SCRIPT = Path(__file__).resolve().parent / "detail_copy_probe.js"
+KINDS_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_kinds_probe.js"
+GROUPS_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_groups_probe.js"
+LEGEND_PROBE_SCRIPT = Path(__file__).resolve().parent / "legend_probe.js"
+ELEMENT_DETAIL_PROBE_SCRIPT = Path(__file__).resolve().parent / "element_detail_probe.js"
 RESOLVE_PUPPETEER_SCRIPT = Path(__file__).resolve().parent / "resolve-puppeteer.js"
 
 
@@ -3143,6 +3133,16 @@ def _style_color_luminance(value):
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
 
 
+# 最初の表示条件 (関数だけ、すべての範囲、ファイルの箱) の URL の項目と、選択の署名に付く値。
+DEFAULT_VIEW_HASH = "box=file&kinds=function&scopes=public,app,module,file"
+DEFAULT_VIEW_SIGNATURE = "file|function|public,app,module,file"
+
+
+def _signature(element="", file="", group="", edge="", view=DEFAULT_VIEW_SIGNATURE):
+    """全体マップが反映している選択と表示条件の署名 (overviewSelectionSignature と同じ形)。"""
+    return json.dumps([element, file, group, edge, view], ensure_ascii=False, separators=(",", ":"))
+
+
 # file_a -> file_b への呼び出しがあり、file_c はどこともつながらない 3 ファイル構成。
 # ファイル選択時に file_b は興味対象 (非ミュート)、file_c は興味対象外 (ミュート) になる。
 OVERVIEW_FIXTURE = {
@@ -3151,7 +3151,7 @@ OVERVIEW_FIXTURE = {
   <compounddef id="file__a_8c" kind="file">
     <compoundname>file_a.c</compoundname>
     <sectiondef>
-      <memberdef kind="function" id="a_helper" static="yes">
+      <memberdef kind="function" id="a_helper" static="no">
         <name>a_helper</name>
         <location file="src/file_a.c" line="10" bodyfile="src/file_a.c" bodystart="10"/>
       </memberdef>
@@ -3353,7 +3353,7 @@ class OverviewInteractionTest(unittest.TestCase):
   <compounddef id="other__{index}_8c" kind="file">
     <compoundname>other_{index}.c</compoundname>
     <sectiondef>
-      <memberdef kind="function" id="o_{index}" static="yes">
+      <memberdef kind="function" id="o_{index}" static="no">
         <name>other_{index}</name>
         <location file="src/other_{index}.c" line="10" bodyfile="src/other_{index}.c" bodystart="10"/>
       </memberdef>
@@ -3565,7 +3565,7 @@ class OverviewInteractionTest(unittest.TestCase):
         return json.loads(line[len("RESULT "):])
 
     def _generate_depth_report(self, temp_dir, page_template=""):
-        # 呼び出し元/先 表示深さ設定の検証用フィクスチャ。
+        # 使用元と使用先の表示深さ設定の検証用フィクスチャ。
         # chain.c: c_0 -> c_1 -> c_2 -> c_3 -> c_4 の呼び出し連鎖 (c_2 は cycle.c の x_1 も呼ぶ)。
         # cycle.c: x_1 <-> x_2 の相互呼び出し (循環グループ)。
         # c_0 -> c_3 は「ルート外」エッジ (両端は表示されうるが、選択の展開経路には含まれない)。
@@ -3611,7 +3611,7 @@ class OverviewInteractionTest(unittest.TestCase):
   <compounddef id="cycle_8c" kind="file">
     <compoundname>cycle.c</compoundname>
     <sectiondef>
-      <memberdef kind="function" id="x_1" static="yes">
+      <memberdef kind="function" id="x_1" static="no">
         <name>x_1</name>
         <references refid="x_2" compoundref="cycle_8c">x_2</references>
         <location file="src/cycle.c" line="10" bodyfile="src/cycle.c" bodystart="10"/>
@@ -3694,9 +3694,9 @@ class OverviewInteractionTest(unittest.TestCase):
         return json.loads(line[len("RESULT "):])
 
     def test_overview_caller_callee_depth_settings(self):
-        # 背景右クリック メニューの呼び出し元/先 表示深さ設定 (非表示/1 つ先/すべて) を検証する。
+        # 背景右クリック メニューの使用元と使用先の表示深さ設定 (非表示/1 つ先/すべて) を検証する。
         # 選択関数の循環グループ全体は深さ設定に関わらず常に表示され、初期化で設定は
-        # 既定 (caller=1, callee=1) に戻る。
+        # 既定 (user=1, dependency=1) に戻る。
         with tempfile.TemporaryDirectory() as temp_dir_text:
             index_html = self._generate_depth_report(Path(temp_dir_text))
             data = self._run_overview_depth_probe(index_html)
@@ -3704,18 +3704,18 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertEqual(data["pageErrors"], [], msg=str(data))
             # 既定 (1/1): 選択関数 c_2 の 1 段先 (c_1, c_3) + 循環グループ (x_1)。
             self.assertEqual(data["defaultNodes"], ["c_1", "c_2", "c_3", "x_1"], msg=str(data))
-            # 呼び出し先 すべて: c_4 と x_1 経由の x_2 も含む推移閉包。
-            self.assertEqual(data["calleeAllNodes"], ["c_1", "c_2", "c_3", "c_4", "x_1", "x_2"], msg=str(data))
-            # 呼び出し元 すべて (呼び出し先 all 維持): c_0 も追加される。
+            # 使用先 すべて: c_4 と x_1 経由の x_2 も含む推移閉包。
+            self.assertEqual(data["dependencyAllNodes"], ["c_1", "c_2", "c_3", "c_4", "x_1", "x_2"], msg=str(data))
+            # 使用元 すべて (使用先 all 維持): c_0 も追加される。
             self.assertEqual(data["bothAllNodes"], ["c_0", "c_1", "c_2", "c_3", "c_4", "x_1", "x_2"], msg=str(data))
-            # 呼び出し元 非表示: c_0, c_1 が消え、呼び出し先側は維持される。
-            self.assertEqual(data["callerHiddenNodes"], ["c_2", "c_3", "c_4", "x_1", "x_2"], msg=str(data))
+            # 使用元 非表示: c_0, c_1 が消え、使用先側は維持される。
+            self.assertEqual(data["userHiddenNodes"], ["c_2", "c_3", "c_4", "x_1", "x_2"], msg=str(data))
             # 循環メンバー選択、caller/callee がともに非表示でも循環グループ全体は表示される。
             self.assertEqual(data["cycleHiddenNodes"], ["x_1", "x_2"], msg=str(data))
             # メニューのチェック表示が現在値 (0, 0) と一致する。
-            self.assertEqual(data["checkedAfterCycle"], {"caller": "0", "callee": "0"}, msg=str(data))
+            self.assertEqual(data["checkedAfterCycle"], {"user": "0", "dependency": "0"}, msg=str(data))
             # 初期化で深さ設定が既定 (1, 1) に戻る。
-            self.assertEqual(data["settingsAfterReset"], {"caller": "1", "callee": "1"}, msg=str(data))
+            self.assertEqual(data["settingsAfterReset"], {"user": "1", "dependency": "1"}, msg=str(data))
             # 展開経路 (2 段以上離れた c_0->c_1 を含む) 上のエッジはすべて強調される。
             route = data["routeEdgesEmphasized"]
             self.assertTrue(route["c0_c1"], msg=str(data))
@@ -3839,7 +3839,7 @@ class OverviewInteractionTest(unittest.TestCase):
             )
 
     def test_detail_copy_button(self):
-        # 3 つの詳細ペイン (関数一覧・ファイル一覧・全体マップ) の「コピー」ボタンで、
+        # 詳細ペイン (要素一覧・ファイル一覧・全体マップ) の「コピー」ボタンで、
         # 表示内容 (プレーン テキスト) と現在のタブ・選択状態を表す URL がコピーされることを
         # 検証する。クリップボードはプローブ側でスタブして捕捉する。
         with tempfile.TemporaryDirectory() as temp_dir_text:
@@ -3847,53 +3847,55 @@ class OverviewInteractionTest(unittest.TestCase):
             data = self._run_detail_copy_probe(index_html)
 
             self.assertEqual(data["pageErrors"], [], msg=str(data))
-            # 非選択状態では 3 ペインともコピー ボタンが非活性。関数選択後はすべて活性化する
-            # (関数選択は所属ファイルの詳細も表示するため fileDetail も活性)。
+            # 非選択状態では 4 ペインともコピー ボタンが非活性。要素を選択すると、グループ一覧を除いて
+            # 活性化する (所属ファイルの詳細も表示するため fileDetail も活性。グループには属さない)。
             self.assertEqual(
                 data["initialDisabled"],
-                {"detail": True, "fileDetail": True, "overviewDetail": True},
+                {"detail": True, "fileDetail": True, "groupDetail": True, "overviewDetail": True},
                 msg=str(data),
             )
             self.assertEqual(
                 data["selectedDisabled"],
-                {"detail": False, "fileDetail": False, "overviewDetail": False},
+                {"detail": False, "fileDetail": False, "groupDetail": True, "overviewDetail": False},
                 msg=str(data),
             )
-            # 関数一覧: Markdown 形式の本文 + #tab=functions&fn=... の URL (末尾改行付き)。
+            # 要素一覧: Markdown 形式の本文 + #tab=elements&...&el=... の URL (末尾改行付き)。
             fn_copy = data["functionCopy"]
             self.assertTrue(fn_copy["clicked"], msg=str(fn_copy))
             # brief がない場合、H1 見出しとリストの間の空行は 1 行。
             self.assertTrue(fn_copy["text"].startswith("# c_2\n\n- "), msg=str(fn_copy))
-            # 関数タブ内のファイル名リンクは、ファイル タブを開く md リンクになる。
+            # 要素一覧のファイル名のリンクは、ファイル タブを開く md リンクになる。
             self.assertIn("- ファイル: [src/chain.c](", fn_copy["text"], msg=str(fn_copy))
             self.assertIn("#tab=files&file=src%2Fchain.c)", fn_copy["text"], msg=str(fn_copy))
-            # 見出し行の後には 1 行の空行が入り、関数リンクは関数タブを開く md リンクになる。
-            self.assertIn("\n## 呼び出し元\n\n- [c_1](", fn_copy["text"], msg=str(fn_copy))
-            self.assertIn("#tab=functions&fn=c_1) src/chain.c", fn_copy["text"], msg=str(fn_copy))
+            # 見出し行の後には 1 行の空行が入り、要素のリンクは要素一覧を開く md リンクになる。
+            self.assertIn("\n## 使用元 (呼び出し)\n\n- [c_1](", fn_copy["text"], msg=str(fn_copy))
+            self.assertIn("#tab=elements&el=c_1) src/chain.c", fn_copy["text"], msg=str(fn_copy))
             # リンク欄は Markdown リンク表現になる。
             self.assertIn("- リンク: [Doxygen](", fn_copy["text"], msg=str(fn_copy))
             # 末尾は「## 依存関係レポートへのリンク」見出し + 空行 + <URL> + 改行。
             self.assertIn("\n## 依存関係レポートへのリンク\n\n<file://", fn_copy["text"], msg=str(fn_copy))
-            self.assertTrue(fn_copy["text"].endswith("#tab=functions&fn=c_2>\n"), msg=str(fn_copy))
+            self.assertTrue(fn_copy["text"].endswith("#tab=elements&" + DEFAULT_VIEW_HASH + "&el=c_2>\n"), msg=str(fn_copy))
             # ファイル一覧: Markdown 形式の本文 + #tab=files&file=... の URL (末尾改行付き)。
             file_copy = data["fileCopy"]
             self.assertTrue(file_copy["clicked"], msg=str(file_copy))
             self.assertTrue(file_copy["text"].startswith("# chain.c\n\n- "), msg=str(file_copy))
             self.assertIn("- ファイル: src/chain.c", file_copy["text"], msg=str(file_copy))
-            # ファイル タブ内の関数名リンクは、関数タブを開く md リンクになる。
+            # ファイル一覧の要素のリンクは、要素一覧を開く md リンクになる。
             self.assertIn("\n## 関数\n\n- [c_4](", file_copy["text"], msg=str(file_copy))
-            self.assertIn("#tab=functions&fn=c_4) leaf-static", file_copy["text"], msg=str(file_copy))
-            self.assertTrue(file_copy["text"].endswith("#tab=files&file=src%2Fchain.c>\n"), msg=str(file_copy))
-            # 全体マップ: Markdown 形式の本文 + #tab=overview&fn=... の URL (末尾改行付き)。
-            # 全体マップからのコピーでは、関数・ファイル リンクとも全体マップ タブを指す。
+            self.assertIn("#tab=elements&el=c_4) leaf-static", file_copy["text"], msg=str(file_copy))
+            self.assertTrue(
+                file_copy["text"].endswith("#tab=files&" + DEFAULT_VIEW_HASH + "&file=src%2Fchain.c>\n"), msg=str(file_copy)
+            )
+            # 全体マップ: Markdown 形式の本文 + #tab=overview&...&el=... の URL (末尾改行付き)。
+            # 全体マップからのコピーでは、どのリンクも全体マップ タブを指す。
             overview_copy = data["overviewCopy"]
             self.assertTrue(overview_copy["clicked"], msg=str(overview_copy))
             self.assertTrue(overview_copy["text"].startswith("# c_2\n\n"), msg=str(overview_copy))
-            self.assertIn("#tab=overview&fn=c_1) src/chain.c", overview_copy["text"], msg=str(overview_copy))
+            self.assertIn("#tab=overview&el=c_1) src/chain.c", overview_copy["text"], msg=str(overview_copy))
             self.assertIn("#tab=overview&file=src%2Fchain.c)", overview_copy["text"], msg=str(overview_copy))
-            self.assertNotIn("#tab=functions", overview_copy["text"], msg=str(overview_copy))
+            self.assertNotIn("#tab=elements", overview_copy["text"], msg=str(overview_copy))
             self.assertNotIn("#tab=files", overview_copy["text"], msg=str(overview_copy))
-            self.assertTrue(overview_copy["text"].endswith("#tab=overview&fn=c_2>\n"), msg=str(overview_copy))
+            self.assertTrue(overview_copy["text"].endswith("#tab=overview&" + DEFAULT_VIEW_HASH + "&el=c_2>\n"), msg=str(overview_copy))
 
     def test_overview_context_menu_suppression(self):
         # 独自メニューがカーソル位置に補正されて表示されても、右クリックでブラウザー標準
@@ -3953,22 +3955,22 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertTrue(data["renderedCurrent"], msg=str(data))
 
     def test_url_hash_state_restore_and_track(self):
-        # URL ハッシュ (#tab=...&fn=... / &file=...) によるタブ・選択状態の復元と、
+        # URL ハッシュ (#tab=...&el=... / &file=...) によるタブ・選択状態の復元と、
         # 操作 (選択・タブ切り替え・hashchange) に応じたハッシュの追従更新を検証する。
         with tempfile.TemporaryDirectory() as temp_dir_text:
             index_html = self._generate_large_layout_report(Path(temp_dir_text), cross_single_callees=True)
             data = self._run_url_state_probe(index_html)
 
             self.assertEqual(data["pageErrors"], [], msg=str(data["pageErrors"]))
-            # 1. #tab=overview&fn=f_05 で開く -> 全体マップ + 関数選択が復元される。
-            fn_scenario = data["fnScenario"]
-            self.assertEqual(fn_scenario["activePanel"], "overviewPanel", msg=str(fn_scenario))
-            self.assertEqual(fn_scenario["selectedId"], "f_05", msg=str(fn_scenario))
-            self.assertEqual(fn_scenario["hash"], "#tab=overview&fn=f_05", msg=str(fn_scenario))
+            # 1. #tab=overview&el=f_05 で開く -> 全体マップ + 要素の選択が復元される。
+            element_scenario = data["elementScenario"]
+            self.assertEqual(element_scenario["activePanel"], "overviewPanel", msg=str(element_scenario))
+            self.assertEqual(element_scenario["selectedId"], "f_05", msg=str(element_scenario))
+            self.assertEqual(element_scenario["hash"], "#tab=overview&" + DEFAULT_VIEW_HASH + "&el=f_05", msg=str(element_scenario))
             self.assertEqual(
-                fn_scenario["title"],
+                element_scenario["title"],
                 "依存関係レポート - 全体マップ - src/big_file.c@func_05",
-                msg=str(fn_scenario),
+                msg=str(element_scenario),
             )
             # 2. #tab=files&file=... で開く -> ファイル一覧 + ファイル選択が復元される。
             file_scenario = data["fileScenario"]
@@ -3988,7 +3990,7 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertEqual(edge_scenario["selectedEdgeKey"], edge_key, msg=str(edge_scenario))
             self.assertEqual(
                 edge_scenario["hash"],
-                "#tab=overview&edge=src%2Fbig_file.c~src%2Fother_1.c",
+                "#tab=overview&" + DEFAULT_VIEW_HASH + "&edge=src%2Fbig_file.c~src%2Fother_1.c",
                 msg=str(edge_scenario),
             )
             self.assertEqual(
@@ -3996,29 +3998,29 @@ class OverviewInteractionTest(unittest.TestCase):
                 "依存関係レポート - 全体マップ - src/big_file.c ~ src/other_1.c",
                 msg=str(edge_scenario),
             )
-            function_edge_scenario = data["functionEdgeScenario"]
-            self.assertEqual(function_edge_scenario["activePanel"], "functionListPanel", msg=str(function_edge_scenario))
-            self.assertEqual(function_edge_scenario["selectedId"], "", msg=str(function_edge_scenario))
-            self.assertEqual(function_edge_scenario["selectedFilePath"], "", msg=str(function_edge_scenario))
-            self.assertEqual(function_edge_scenario["selectedEdgeKey"], edge_key, msg=str(function_edge_scenario))
+            element_list_edge_scenario = data["elementListEdgeScenario"]
+            self.assertEqual(element_list_edge_scenario["activePanel"], "elementListPanel", msg=str(element_list_edge_scenario))
+            self.assertEqual(element_list_edge_scenario["selectedId"], "", msg=str(element_list_edge_scenario))
+            self.assertEqual(element_list_edge_scenario["selectedFilePath"], "", msg=str(element_list_edge_scenario))
+            self.assertEqual(element_list_edge_scenario["selectedEdgeKey"], edge_key, msg=str(element_list_edge_scenario))
             self.assertEqual(
-                function_edge_scenario["hash"],
-                "#tab=functions&edge=src%2Fbig_file.c~src%2Fother_1.c",
-                msg=str(function_edge_scenario),
+                element_list_edge_scenario["hash"],
+                "#tab=elements&" + DEFAULT_VIEW_HASH + "&edge=src%2Fbig_file.c~src%2Fother_1.c",
+                msg=str(element_list_edge_scenario),
             )
             self.assertEqual(
-                function_edge_scenario["title"],
-                "依存関係レポート - 関数一覧 - src/big_file.c ~ src/other_1.c",
-                msg=str(function_edge_scenario),
+                element_list_edge_scenario["title"],
+                "依存関係レポート - 要素一覧 - src/big_file.c ~ src/other_1.c",
+                msg=str(element_list_edge_scenario),
             )
-            # 3. ハッシュなしで開く -> 従来どおり関数一覧タブで、ハッシュは書き込まれない。
+            # 3. ハッシュなしで開く -> 要素一覧タブで、ハッシュは書き込まれない。
             plain_scenario = data["plainScenario"]
-            self.assertEqual(plain_scenario["activePanel"], "functionListPanel", msg=str(plain_scenario))
+            self.assertEqual(plain_scenario["activePanel"], "elementListPanel", msg=str(plain_scenario))
             self.assertEqual(plain_scenario["hash"], "", msg=str(plain_scenario))
-            self.assertEqual(plain_scenario["title"], "依存関係レポート - 関数一覧", msg=str(plain_scenario))
+            self.assertEqual(plain_scenario["title"], "依存関係レポート - 要素一覧", msg=str(plain_scenario))
             # 4. 関数選択 + 全体マップへの切り替えでハッシュが追従する。
             after_interaction = data["afterInteraction"]
-            self.assertEqual(after_interaction["hash"], "#tab=overview&fn=f_05", msg=str(after_interaction))
+            self.assertEqual(after_interaction["hash"], "#tab=overview&" + DEFAULT_VIEW_HASH + "&el=f_05", msg=str(after_interaction))
             self.assertEqual(
                 after_interaction["title"],
                 "依存関係レポート - 全体マップ - src/big_file.c@func_05",
@@ -4040,7 +4042,7 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertEqual(after_edge_interaction["selectedEdgeKey"], edge_key, msg=str(after_edge_interaction))
             self.assertEqual(
                 after_edge_interaction["hash"],
-                "#tab=files&edge=src%2Fbig_file.c~src%2Fother_1.c",
+                "#tab=files&" + DEFAULT_VIEW_HASH + "&edge=src%2Fbig_file.c~src%2Fother_1.c",
                 msg=str(after_edge_interaction),
             )
             self.assertEqual(
@@ -4212,9 +4214,8 @@ class OverviewInteractionTest(unittest.TestCase):
                 measure["scoped"]["nodeCount"], measure["full"]["nodeCount"], msg=str(measure)
             )
             self.assertLessEqual(measure["scoped"]["nodeCount"], hub_functions + 2, msg=str(measure))
-            self.assertGreaterEqual(
-                measure["full"]["nodeCount"], collapsed_count + hub_functions + 1, msg=str(measure)
-            )
+            # 全グラフ経路は、最後にすべての箱の配置を計算する。
+            self.assertEqual(measure["full"]["nodeCount"], collapsed_count + 1, msg=str(measure))
 
     def test_overview_large_file_function_layout(self):
         with tempfile.TemporaryDirectory() as temp_dir_text:
@@ -4337,7 +4338,7 @@ class OverviewInteractionTest(unittest.TestCase):
             initial_hidden_selection = data["initialHiddenSelection"]
             self.assertEqual(
                 initial_hidden_selection["beforeActivate"]["currentSignature"],
-                json.dumps(["", "src/file_a.c", ""], separators=(",", ":")),
+                _signature(file="src/file_a.c"),
             )
             self.assertEqual(initial_hidden_selection["beforeActivate"]["elementCount"], 0)
             self.assertTrue(initial_hidden_selection["afterActivate"]["initializing"])
@@ -4348,9 +4349,9 @@ class OverviewInteractionTest(unittest.TestCase):
             )
             self.assertEqual(
                 initial_hidden_selection["hiddenFirst"]["renderedSignature"],
-                json.dumps(["", "src/file_a.c", ""], separators=(",", ":")),
+                _signature(file="src/file_a.c"),
             )
-            self.assertIn("dep-selected-file", initial_hidden_selection["hiddenFirst"]["selectedFileClasses"])
+            self.assertIn("dep-selected-box", initial_hidden_selection["hiddenFirst"]["selectedFileClasses"])
             self.assertTrue(initial_hidden_selection["hiddenFirst"]["fileCMuted"])
             self.assertEqual(sorted(initial_hidden_selection["hiddenFirst"]["functionNodes"]), file_a_functions)
             self.assertLessEqual(
@@ -4365,11 +4366,11 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertIn("dep-emphasis-edge", light_style["incomingClasses"])
             self.assertNotIn("dep-base-edge-muted", light_style["incomingClasses"])
             self.assertIn("dep-base-edge-muted", light_style["mutedEdgeClasses"])
-            self.assertIn("dep-file-node-muted", light_style["sourceMutedClasses"])
+            self.assertIn("dep-box-node-muted", light_style["sourceMutedClasses"])
             self.assertIn("dep-file-source-node", light_style["sourceMutedClasses"])
-            self.assertIn("dep-file-node-muted", light_style["libraryMutedClasses"])
+            self.assertIn("dep-box-node-muted", light_style["libraryMutedClasses"])
             self.assertIn("dep-file-library-node", light_style["libraryMutedClasses"])
-            self.assertIn("dep-file-node-muted", light_style["defaultMutedClasses"])
+            self.assertIn("dep-box-node-muted", light_style["defaultMutedClasses"])
             self.assertNotIn("dep-file-source-node", light_style["defaultMutedClasses"])
             self.assertNotIn("dep-file-library-node", light_style["defaultMutedClasses"])
 
@@ -4421,8 +4422,8 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertEqual(selected_edge["style"]["target-arrow-color"], selected_edge["style"]["line-color"])
 
             cycle_function = style_state["cycleFunction"]
-            self.assertIn("dep-function-edge", cycle_function["edgeAClasses"])
-            self.assertIn("dep-function-edge", cycle_function["edgeBClasses"])
+            self.assertIn("dep-route-edge", cycle_function["edgeAClasses"])
+            self.assertIn("dep-route-edge", cycle_function["edgeBClasses"])
             self.assertEqual(cycle_function["edgeAStyle"]["line-color"], outgoing_edge_style["line-color"])
             self.assertEqual(cycle_function["edgeBStyle"]["line-color"], outgoing_edge_style["line-color"])
             self.assertEqual(cycle_function["edgeAStyle"]["color"], cycle_function["edgeAStyle"]["line-color"])
@@ -4430,8 +4431,8 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertLess(_style_number(source_muted_style, "z-index"), _style_number(cycle_function["edgeAStyle"], "z-index"))
 
             function_relation = style_state["functionRelation"]
-            self.assertIn("dep-function-edge", function_relation["selectedEdgeClasses"])
-            self.assertNotIn("dep-function-edge", function_relation["relatedEdgeClasses"])
+            self.assertIn("dep-route-edge", function_relation["selectedEdgeClasses"])
+            self.assertNotIn("dep-route-edge", function_relation["relatedEdgeClasses"])
             self.assertEqual(function_relation["selectedEdgeStyle"]["line-color"], outgoing_edge_style["line-color"])
             self.assertEqual(function_relation["selectedEdgeStyle"]["color"], function_relation["selectedEdgeStyle"]["line-color"])
             self.assertEqual(function_relation["relatedEdgeStyle"]["color"], function_relation["relatedEdgeStyle"]["line-color"])
@@ -4459,7 +4460,7 @@ class OverviewInteractionTest(unittest.TestCase):
             # --- Phase A: クリック同期完了直後 ---
             sync = data["sync"]
             # 無選択から選択への境界でも、選択ファイルの active class は Phase A で即時反映する。
-            self.assertIn("dep-selected-file", sync["selectedFileClasses"])
+            self.assertIn("dep-selected-box", sync["selectedFileClasses"])
             self.assertTrue(sync["classPlan"]["deferStateClassChanges"])
             self.assertGreater(sync["classPlan"]["phaseA"], 0)
             self.assertGreater(sync["classPlan"]["phaseC"], 0)
@@ -4479,16 +4480,16 @@ class OverviewInteractionTest(unittest.TestCase):
 
             # --- timing: active は同期、muted は後続フレームで反映 ---
             phase_timing = data["phaseTiming"]
-            self.assertIn("dep-selected-file", phase_timing["samples"]["immediate"]["selectedFileClasses"])
-            self.assertNotIn("dep-file-node-muted", phase_timing["samples"]["immediate"]["mutedFileClasses"])
-            self.assertIn("dep-selected-file", phase_timing["samples"]["afterFrame"]["selectedFileClasses"])
+            self.assertIn("dep-selected-box", phase_timing["samples"]["immediate"]["selectedFileClasses"])
+            self.assertNotIn("dep-box-node-muted", phase_timing["samples"]["immediate"]["mutedFileClasses"])
+            self.assertIn("dep-selected-box", phase_timing["samples"]["afterFrame"]["selectedFileClasses"])
             self.assertTrue(phase_timing["samples"]["afterFrame"]["layoutRunning"])
             self.assertTrue(phase_timing["final"]["renderedMatchesCurrent"])
-            self.assertIn("dep-file-node-muted", phase_timing["final"]["mutedFileClasses"])
+            self.assertIn("dep-box-node-muted", phase_timing["final"]["mutedFileClasses"])
 
             # --- 別ファイルへ選択切替: 選択中同士の変更は Phase A で同期反映 ---
             switch_sync = data["switchSync"]
-            self.assertIn("dep-selected-file", switch_sync["selectedFileClasses"])
+            self.assertIn("dep-selected-box", switch_sync["selectedFileClasses"])
             self.assertFalse(switch_sync["classPlan"]["deferStateClassChanges"])
             self.assertGreater(switch_sync["classPlan"]["phaseA"], 0)
             self.assertEqual(switch_sync["classPlan"]["phaseC"], 0)
@@ -4498,9 +4499,9 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertTrue(clear_selection["classPlan"]["deferStateClassChanges"])
             self.assertGreater(clear_selection["classPlan"]["phaseA"], 0)
             self.assertGreater(clear_selection["classPlan"]["phaseC"], 0)
-            self.assertNotIn("dep-selected-file", clear_selection["fileCClasses"])
-            self.assertNotIn("dep-selected-file", clear_selection["final"]["fileCClasses"])
-            self.assertNotIn("dep-file-node-muted", clear_selection["final"]["fileAClasses"])
+            self.assertNotIn("dep-selected-box", clear_selection["fileCClasses"])
+            self.assertNotIn("dep-selected-box", clear_selection["final"]["fileCClasses"])
+            self.assertNotIn("dep-box-node-muted", clear_selection["final"]["fileAClasses"])
 
             # --- 初期化済みマップから別タブで選択変更後に戻る: 最終断面まで非表示で反映 ---
             # 初期化済みの場合は初期化用 immediate を通さないが、一覧表から戻る間は
@@ -4512,7 +4513,7 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertFalse(hidden_tab_selection["final"]["hidden"])
             self.assertFalse(hidden_tab_selection["final"]["animationActive"])
             self.assertTrue(hidden_tab_selection["final"]["renderedMatchesCurrent"])
-            self.assertIn("dep-selected-file", hidden_tab_selection["final"]["selectedFileClasses"])
+            self.assertIn("dep-selected-box", hidden_tab_selection["final"]["selectedFileClasses"])
             self.assertTrue(hidden_tab_selection["final"]["fileCMuted"])
             # この修正の中核: 復帰前後で非選択ファイル ノードが動かない。
             self.assertEqual(
@@ -4525,10 +4526,10 @@ class OverviewInteractionTest(unittest.TestCase):
             # 1 回だけ走り、待機後に操作ロック / inert が解除され、再度 relayout を起動できる。
             relayout_double_click = data["relayoutDoubleClick"]
             self.assertTrue(relayout_double_click["available"])
-            self.assertEqual(relayout_double_click["selectionBefore"], '["","src/file_a.c",""]')
+            self.assertEqual(relayout_double_click["selectionBefore"], _signature(file="src/file_a.c"))
             # 連打中も選択は外れない (貫通による背景タップが起きない)。
             self.assertEqual(
-                relayout_double_click["afterDblClick"]["current"], '["","src/file_a.c",""]'
+                relayout_double_click["afterDblClick"]["current"], _signature(file="src/file_a.c")
             )
             # 固着せず収束する。
             self.assertTrue(relayout_double_click["settled"])
@@ -4537,7 +4538,7 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertFalse(after_settle["controlsInert"])
             self.assertTrue(after_settle["panningEnabled"])
             self.assertFalse(after_settle["autoungrabify"])
-            self.assertEqual(after_settle["current"], '["","src/file_a.c",""]')
+            self.assertEqual(after_settle["current"], _signature(file="src/file_a.c"))
             self.assertTrue(relayout_double_click["relayoutWorksAfter"])
 
             # ボタン -> 背景: 背景クリックなので選択解除は正しい挙動。固着せず復帰する。
@@ -4548,23 +4549,23 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertFalse(bg_settle["controlsInert"])
             self.assertTrue(bg_settle["panningEnabled"])
             self.assertFalse(bg_settle["autoungrabify"])
-            self.assertEqual(bg_settle["current"], '["","",""]')
+            self.assertEqual(bg_settle["current"], _signature())
             self.assertTrue(relayout_then_background["relayoutWorksAfter"])
 
             # --- Phase B 中の連続選択: 古い Phase C が最新選択へ反映されない ---
             rapid_selection = data["rapidSelection"]
-            self.assertIn("dep-selected-file", rapid_selection["immediate"]["selectedFileClasses"])
+            self.assertIn("dep-selected-box", rapid_selection["immediate"]["selectedFileClasses"])
             self.assertFalse(rapid_selection["immediate"]["fileAMutedImmediate"])
             self.assertFalse(rapid_selection["immediate"]["fileCMutedImmediate"])
             self.assertTrue(rapid_selection["immediate"]["classPlan"]["deferStateClassChanges"])
             self.assertGreater(rapid_selection["immediate"]["classPlan"]["phaseC"], 0)
             self.assertTrue(rapid_selection["final"]["renderedMatchesCurrent"])
-            self.assertIn("dep-selected-file", rapid_selection["final"]["selectedFileClasses"])
+            self.assertIn("dep-selected-box", rapid_selection["final"]["selectedFileClasses"])
             self.assertTrue(rapid_selection["final"]["fileAMuted"])
             self.assertFalse(rapid_selection["final"]["fileCMuted"])
 
             # --- seed 窓内で関数選択へ割り込み: 進行中レイアウトを破棄し関数選択へ整定 ---
-            # selectFile 直後 (Phase B 進行中) に selectFunction で割り込む。修正前は停止されない
+            # selectFile 直後 (Phase B 進行中) に selectElement で割り込む。修正前は停止されない
             # 旧 cola が走り続け全体が暴れたが、修正後は新しい選択へ clean に整定する。
             seed_fn = data["seedInterruptFunction"]
             self.assertTrue(
@@ -4574,7 +4575,7 @@ class OverviewInteractionTest(unittest.TestCase):
             fn_id = seed_fn["interrupt"]["fnId"]
             self.assertTrue(fn_id, msg="file_a の関数ノードが取得できていない")
             self.assertTrue(seed_fn["final"]["renderedMatchesCurrent"])
-            expected_fn_sig = json.dumps([fn_id, "src/file_a.c", ""], separators=(",", ":"))
+            expected_fn_sig = _signature(fn_id, file="src/file_a.c")
             self.assertEqual(seed_fn["final"]["currentSignature"], expected_fn_sig)
             # 選択した関数が中心ノードとして強調され、ファイル選択強調は外れている。
             # 関数選択ビューは選択関数とその呼び出し関係に絞り込まれるため、ファイル全関数では
@@ -4642,7 +4643,7 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertTrue(seed_clear["final"]["renderedMatchesCurrent"])
             self.assertEqual(
                 seed_clear["final"]["currentSignature"],
-                json.dumps(["", "", ""], separators=(",", ":")),
+                _signature(),
             )
             # マップ側も無選択へ整定: ファイル選択強調が外れ、関数ノードも消えていること。
             self.assertFalse(seed_clear["final"]["fileSelectedFile"])
@@ -4669,23 +4670,23 @@ class OverviewInteractionTest(unittest.TestCase):
             hide_persist = data["hidePersist"]
             # 非表示直後: ノードが消え、非表示集合とラベルに反映される。
             self.assertFalse(hide_persist["afterHide"]["fileCExists"])
-            self.assertEqual(hide_persist["afterHide"]["hiddenFiles"], ["src/file_c.c"])
+            self.assertEqual(hide_persist["afterHide"]["hiddenBoxes"], ["src/file_c.c"])
             self.assertTrue(hide_persist["afterHide"]["noticeVisible"])
             # 背景クリック相当の無選択化では復活しない (要件どおり維持)。
             self.assertFalse(hide_persist["afterBgClear"]["fileCExists"])
-            self.assertEqual(hide_persist["afterBgClear"]["hiddenFiles"], ["src/file_c.c"])
+            self.assertEqual(hide_persist["afterBgClear"]["hiddenBoxes"], ["src/file_c.c"])
             # 別ファイル選択でも復活しない (関連扱いに留まる)。
             self.assertFalse(hide_persist["afterOtherSelect"]["fileCExists"])
-            self.assertEqual(hide_persist["afterOtherSelect"]["hiddenFiles"], ["src/file_c.c"])
+            self.assertEqual(hide_persist["afterOtherSelect"]["hiddenBoxes"], ["src/file_c.c"])
             # 初期化で全復活し、ラベルも消える。
             self.assertTrue(hide_persist["afterReset"]["fileCExists"])
-            self.assertEqual(hide_persist["afterReset"]["hiddenFiles"], [])
+            self.assertEqual(hide_persist["afterReset"]["hiddenBoxes"], [])
             self.assertFalse(hide_persist["afterReset"]["noticeVisible"])
 
             # --- 非表示ファイル自身の選択で復活し、元の位置近傍へ再表示 ---
             restore_select = data["hideRestoreBySelect"]
             self.assertTrue(restore_select["restored"]["fileCExists"])
-            self.assertEqual(restore_select["restored"]["hiddenFiles"], [])
+            self.assertEqual(restore_select["restored"]["hiddenBoxes"], [])
             self.assertFalse(restore_select["restored"]["noticeVisible"])
             self.assertIsNotNone(restore_select["beforeHide"])
             self.assertIsNotNone(restore_select["restoreDrift"])
@@ -4697,18 +4698,18 @@ class OverviewInteractionTest(unittest.TestCase):
             # a_main は b_entry を呼ぶが、関連先になっただけでは file_b は復活しない。
             self.assertFalse(restore_fn["afterRelated"]["fileBExists"])
             self.assertFalse(restore_fn["afterRelated"]["bEntryExists"])
-            self.assertEqual(restore_fn["afterRelated"]["hiddenFiles"], ["src/file_b.c"])
+            self.assertEqual(restore_fn["afterRelated"]["hiddenBoxes"], ["src/file_b.c"])
             # file_b 自身の関数 (b_entry) を選択すると復活する。
             self.assertTrue(restore_fn["afterOwn"]["fileBExists"])
-            self.assertEqual(restore_fn["afterOwn"]["hiddenFiles"], [])
+            self.assertEqual(restore_fn["afterOwn"]["hiddenBoxes"], [])
 
             # --- 循環参照の例外: 循環関数選択で循環相手の所属ファイルを復活 ---
             restore_cycle = data["hideRestoreByCycle"]
             self.assertFalse(restore_cycle["afterHide"]["fileEExists"])
-            self.assertEqual(restore_cycle["afterHide"]["hiddenFiles"], ["src/file_e.c"])
+            self.assertEqual(restore_cycle["afterHide"]["hiddenBoxes"], ["src/file_e.c"])
             self.assertTrue(restore_cycle["afterCycleSelect"]["fileEExists"])
             self.assertTrue(restore_cycle["afterCycleSelect"]["eCycExists"])
-            self.assertEqual(restore_cycle["afterCycleSelect"]["hiddenFiles"], [])
+            self.assertEqual(restore_cycle["afterCycleSelect"]["hiddenBoxes"], [])
 
             # --- 「非表示ファイルの再表示」ボタン: 選択を変えず全件復活 ---
             reveal_all = data["revealAll"]
@@ -4717,13 +4718,13 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertTrue(reveal_all["afterHide"]["noticeClickable"])
             self.assertTrue(reveal_all["afterHide"]["noticeVisible"])
             self.assertEqual(
-                sorted(reveal_all["afterHide"]["hiddenFiles"]),
+                sorted(reveal_all["afterHide"]["hiddenBoxes"]),
                 ["src/file_b.c", "src/file_c.c"],
             )
             self.assertFalse(reveal_all["afterHide"]["fileBExists"])
             self.assertFalse(reveal_all["afterHide"]["fileCExists"])
             # クリックで全件復活し、ラベルも消える。
-            self.assertEqual(reveal_all["afterReveal"]["hiddenFiles"], [])
+            self.assertEqual(reveal_all["afterReveal"]["hiddenBoxes"], [])
             self.assertFalse(reveal_all["afterReveal"]["noticeVisible"])
             self.assertTrue(reveal_all["afterReveal"]["fileBExists"])
             self.assertTrue(reveal_all["afterReveal"]["fileCExists"])
@@ -4734,7 +4735,7 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertTrue(reveal_all["afterReveal"]["selectedFileStillA"])
             self.assertEqual(
                 reveal_all["afterReveal"]["currentSignature"],
-                json.dumps(["", "src/file_a.c", ""], separators=(",", ":")),
+                _signature(file="src/file_a.c"),
             )
 
             # --- 再表示時ちらつき防止: ミュート対象は生成直後 (Phase A 断面) からすでにミュート ---
@@ -4749,7 +4750,7 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertTrue(reveal_no_flash["sample"]["selectedStillA"])
             # 整定後もミュートのまま。
             self.assertTrue(reveal_no_flash["final"]["finalMuted"])
-            self.assertEqual(reveal_no_flash["final"]["hiddenFiles"], [])
+            self.assertEqual(reveal_no_flash["final"]["hiddenBoxes"], [])
 
             # --- seed 窓内で再表示に割り込み: 中止された関数レイアウトをやり直す ---
             # 非表示ファイルがある状態で表示中ファイルを選択し、seed の cola 計算中に再表示すると、
@@ -4781,6 +4782,438 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertTrue(seed_hide["renderedMatchesCurrent"])
             self.assertTrue(seed_hide["isReady"])
             self.assertGreater(seed_hide["moved"], len(file_a_functions) // 2)
+
+
+def write_kinds_report(output_dir, with_groups=True):
+    """7 種類の要素、4 つの範囲、4 種類の関係、中継のマクロ、親子のグループを持つレポートを作る。"""
+    api, internal, core, other = "include/api.h", "include_internal/int.h", "libsrc/core.c", "libsrc/other.c"
+    local = "libsrc/local.h"
+    group_title = "<title>{}</title><sectiondef>{}</sectiondef>"
+    documents = [
+        file_xml(
+            api,
+            member_xml("function", "open_decl", "api_open", (api, 5), (core, 20, 29), (api, 5)),
+            lines=[line_xml(12, "  int values[", ("API_MAX", "API_MAX"), "];")],
+        ),
+        file_xml(internal, member_xml("function", "abort_decl", "abort_at", (internal, 3), (other, 1, 4), (internal, 3))),
+        file_xml(local, member_xml("define", "LOCAL_SIZE", "LOCAL_SIZE", (local, 1), (local, 1))),
+        file_xml(
+            core,
+            member_xml(
+                "function", "open_def", "api_open", (core, 20), (core, 20, 29),
+                inner=references_xml(("helper", "helper"), ("API_ABORT", "API_ABORT"), ("mode_a", "MODE_A"),
+                                     ("LOCAL_SIZE", "LOCAL_SIZE"), ("external", "printf"))
+                + "<param><type>{} *</type></param><briefdescription><para>開きます。</para></briefdescription>".format(
+                    ref_xml("structctx", "ctx")),
+            ),
+            member_xml("function", "helper", "helper", (core, 40), (core, 40, 44), static="yes",
+                       inner=references_xml(("API_ABORT", "API_ABORT"), ("mode_a", "MODE_A"))),
+            member_xml("variable", "table", "table", (core, 50), (core, 50, 53), static="yes",
+                       inner="<type>const {}</type><initializer>{}</initializer>".format(
+                           ref_xml("callback", "callback"), ref_xml("helper", "helper"))),
+            member_xml("variable", "counter", "counter", (core, 55), (core, 55), inner="<type>int</type>"),
+            member_xml("function", "external", "printf", ("", 1)).replace('<location file="" line="1"/>', ""),
+        ),
+        file_xml(other, member_xml("function", "abort_def", "abort_at", (other, 1), (other, 1, 4))),
+        ("structctx.xml", compound_xml("struct", "structctx", "ctx", "<sectiondef>{}</sectiondef>".format(
+            member_xml("variable", "ctx_mode", "mode", (api, 11), (api, 11), inner="<type>{}</type>".format(ref_xml("mode", "mode")))),
+            (api, 10), (api, 10, 13))),
+        ("structnode__a.xml", compound_xml("struct", "structnode__a", "ns::node_a", "<sectiondef>{}</sectiondef>".format(
+            member_xml("variable", "a_b", "b", (other, 11), (other, 11), inner="<type>{} *</type>".format(ref_xml("structnode__b", "node_b")))),
+            (other, 10), (other, 10, 12))),
+        ("structnode__b.xml", compound_xml("struct", "structnode__b", "node_b", "<sectiondef>{}</sectiondef>".format(
+            member_xml("variable", "b_a", "a", (other, 15), (other, 15), inner="<type>{} *</type>".format(ref_xml("structnode__a", "node_a")))),
+            (other, 14), (other, 14, 16))),
+    ]
+    grouped = (
+        member_xml("function", "open_decl", "api_open", (api, 5), (core, 20, 29), (api, 5))
+        + member_xml("define", "API_MAX", "API_MAX", (api, 1), (api, 1))
+        + member_xml("define", "API_ABORT", "API_ABORT", (api, 2), (api, 2),
+                     inner="<initializer>{}(__FILE__)</initializer>".format(ref_xml("abort_decl", "abort_at")))
+        + member_xml("enum", "mode", "mode", (api, 6), (api, 6, 8),
+                     inner='<enumvalue id="mode_a"><name>MODE_A</name><initializer>= 1</initializer></enumvalue>'
+                           '<enumvalue id="mode_b"><name>MODE_B</name></enumvalue>')
+        + member_xml("typedef", "callback", "callback", (api, 9), (api, 9),
+                     inner="<type>void(*</type><argsstring>)(void)</argsstring>")
+    )
+    if with_groups:
+        documents += [
+            ("group__TOP.xml", compound_xml("group", "group__TOP", "TOP", "<title>公開 API</title>"
+                                            '<innergroup refid="group__CORE">x</innergroup><innergroup refid="group__EMPTY">x</innergroup>')),
+            ("group__CORE.xml", compound_xml("group", "group__CORE", "CORE", '<innerclass refid="structctx">ctx</innerclass>'
+                                             + group_title.format("中核", grouped))),
+            ("group__EMPTY.xml", compound_xml("group", "group__EMPTY", "EMPTY", "<title>空</title>")),
+        ]
+    else:
+        documents.append(("api__members_8h.xml", compound_xml("file", "api__members_8h", api, group_title.format("", grouped), api)))
+    xml_dir = output_dir.parent / (output_dir.name + "-xml")
+    xml_dir.mkdir()
+    for name, content in documents:
+        write_xml(xml_dir, name, content)
+    with contextlib.redirect_stderr(io.StringIO()):
+        data = generate_dependency_report.generate_report(
+            xml_dir, output_dir, "kinds", None, "../../../{variant}/html/kinds", ["ja"]
+        )
+    return output_dir / "index.html", {row["name"]: row["id"] for row in data["elements"]}
+
+
+ALL_KINDS = "function,macro,constant,variable,enum,type,alias"
+ALL_SCOPES = "public,app,module,file"
+
+
+@unittest.skipUnless(_node_binary(), "node が見つからないため Puppeteer テストをスキップ")
+@unittest.skipUnless(_puppeteer_available(), "puppeteer が見つからないため Puppeteer テストをスキップ")
+class ReportScreenTest(unittest.TestCase):
+    """種類と範囲のボタン、グループ、凡例、詳細の欄を Puppeteer で検証する。"""
+
+    maxDiff = None
+
+    @classmethod
+    def setUpClass(cls):
+        temp_dir = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp_dir.cleanup)
+        cls.report, cls.ids = write_kinds_report(Path(temp_dir.name) / "report")
+        cls.report_without_groups, _ = write_kinds_report(Path(temp_dir.name) / "report2", with_groups=False)
+
+    def _run_probe(self, script, *args):
+        result = subprocess.run(
+            [_node_binary(), str(script), *[str(arg) for arg in args]],
+            capture_output=True, text=True, encoding="utf-8", timeout=180,
+        )
+        self.assertEqual(result.returncode, 0, msg="probe failed:\n{}\n{}".format(result.stdout, result.stderr))
+        line = next((ln for ln in result.stdout.splitlines() if ln.startswith("RESULT ")), None)
+        self.assertIsNotNone(line, msg="RESULT 行が見つからない:\n{}".format(result.stdout))
+        data = json.loads(line[len("RESULT "):])
+        self.assertEqual(data["pageErrors"], [], msg=str(data["pageErrors"]))
+        return data
+
+    def _names(self, ids):
+        names = {element_id: name for name, element_id in self.ids.items()}
+        return sorted(names.get(element_id, element_id) for element_id in ids)
+
+    def _edges(self, edges):
+        names = {element_id: name for name, element_id in self.ids.items()}
+        return sorted(tuple(names[part] for part in edge.split("->")) for edge in edges)
+
+    def test_kinds_and_scopes(self):
+        data = self._run_probe(KINDS_PROBE_SCRIPT, self.report, json.dumps(self.ids))
+
+        with self.subTest("最初は関数だけを表示する"):
+            first = data["first"]
+            self.assertEqual((first["kinds"], first["scopes"]), ("function", ALL_SCOPES))
+            self.assertEqual(first["counts"], {
+                "function": "3", "macro": "3", "constant": "1", "variable": "1", "enum": "1", "type": "3", "alias": "1",
+                "public": "6", "app": "2", "module": "1", "file": "4",
+            })
+            self.assertEqual(first["metrics"], ["3 / 13 要素", "3 / 14 依存", "4 ファイル", "3 グループ", "1 循環グループ"])
+            self.assertEqual(first["elementRows"], ["helper", "abort_at", "api_open"])
+            self.assertEqual(first["fileRows"], [["libsrc/core.c", "2 (関数 2)"], ["libsrc/other.c", "1 (関数 1)"]])
+            self.assertEqual(first["groupRows"], [["公開 API TOP", "0"], ["中核 CORE", "1 (関数 1)"]])
+            self.assertEqual(first["hash"], "")
+
+        with self.subTest("種類を押すと、一覧と箱と線が変わる"):
+            macros = data["withMacros"]
+            self.assertEqual(macros["metrics"][:2], ["6 / 13 要素", "5 / 14 依存"])
+            self.assertEqual(macros["elementRows"], ["helper", "LOCAL_SIZE", "abort_at", "API_MAX", "API_ABORT", "api_open"])
+            self.assertEqual(macros["kindCells"]["API_ABORT"], "マクロ (中継)")
+            self.assertEqual(macros["fileRows"], [
+                ["include/api.h", "2 (マクロ 2)"], ["libsrc/core.c", "2 (関数 2)"],
+                ["libsrc/local.h", "1 (マクロ 1)"], ["libsrc/other.c", "1 (関数 1)"],
+            ])
+            self.assertEqual(macros["groupRows"], [["公開 API TOP", "0"], ["中核 CORE", "3 (関数 1、マクロ 2)"]])
+            self.assertEqual(macros["stored"], {"kinds": "function,macro", "scopes": None, "box": None})
+            self.assertIn("&kinds=function,macro&scopes=" + ALL_SCOPES, macros["hash"])
+
+        with self.subTest("範囲を外すと、その範囲の要素が消える"):
+            self.assertEqual(data["withoutFileScope"]["elementRows"], ["LOCAL_SIZE", "abort_at", "API_MAX", "API_ABORT", "api_open"])
+            self.assertEqual(data["withoutFileScope"]["stored"]["scopes"], "public,app,module")
+
+        with self.subTest("マクロを表示すると、直接の線がマクロを通る線に替わる"):
+            hidden, shown, again = data["mapMacrosHidden"], data["mapMacrosShown"], data["mapMacrosHiddenAgain"]
+            self.assertEqual(hidden["boxes"], ["libsrc/core.c", "libsrc/other.c"])
+            self.assertEqual(hidden["boxEdges"], [["libsrc/core.c", "libsrc/other.c", "2"]])
+            self.assertEqual(self._names(hidden["elements"]), ["abort_at", "api_open", "helper"])
+            self.assertEqual(self._edges(hidden["elementEdges"]), [("api_open", "abort_at"), ("api_open", "helper"), ("helper", "abort_at")])
+            self.assertEqual(shown["boxes"], ["include/api.h", "libsrc/core.c", "libsrc/local.h", "libsrc/other.c"])
+            self.assertEqual(self._names(shown["elements"]), ["API_ABORT", "LOCAL_SIZE", "api_open", "helper"])
+            self.assertEqual(self._edges(shown["elementEdges"]), [
+                ("api_open", "API_ABORT"), ("api_open", "LOCAL_SIZE"), ("api_open", "helper"), ("helper", "API_ABORT")])
+            self.assertEqual(shown["relayLabel"], "⇢ API_ABORT")
+            for key in ("boxes", "boxEdges", "elements", "elementEdges"):
+                self.assertEqual(again[key], hidden[key], msg=key)
+
+        with self.subTest("1 つも押していないときの案内"):
+            message = "表示する要素がありません。種類と範囲のボタンを確認してください。"
+            self.assertEqual(data["nothingShown"]["listMessages"], [message] * 3)
+            self.assertEqual(data["nothingShown"]["mapMessage"], message)
+            self.assertEqual(data["nothingShown"]["boxes"], [])
+            self.assertEqual(data["shownAgain"]["boxes"], ["libsrc/core.c", "libsrc/other.c"])
+            self.assertEqual(data["shownAgain"]["mapMessage"], "")
+
+        with self.subTest("開き直すと、前回の選択に戻る"):
+            self.assertEqual(data["reopened"]["kinds"], "function,enum,type")
+            self.assertEqual(data["reopened"]["scopes"], "public,app,file")
+            self.assertEqual(data["reopened"]["box"], "group")
+
+        with self.subTest("URL の表示条件を優先し、ボタンを押すまで保存しない"):
+            self.assertEqual((data["fromUrl"]["kinds"], data["fromUrl"]["scopes"], data["fromUrl"]["box"]), ("macro", "public", "file"))
+            self.assertEqual(data["fromUrl"]["stored"], {"kinds": "function,enum,type", "scopes": "public,app,file", "box": "group"})
+            self.assertEqual(data["afterUrlClick"]["stored"], {"kinds": "macro,alias", "scopes": "public,app,file", "box": "group"})
+            self.assertEqual(data["unknownValues"]["kinds"], "function")
+            self.assertEqual(data["unknownValues"]["scopes"], "public")
+
+        with self.subTest("変更前の URL では、何も選択しない"):
+            self.assertEqual(data["oldUrl"]["selection"], ["", "", "", ""])
+            self.assertEqual(data["oldUrl"]["activePanel"], "elementListPanel")
+
+        with self.subTest("選択中の要素は、種類を隠してもマップに残る"):
+            kept = data["selectedKindHidden"]
+            self.assertIn(self.ids["API_ABORT"], kept["elements"])
+            self.assertEqual(self._edges(kept["elementEdges"]), [
+                ("API_ABORT", "abort_at"), ("api_open", "API_ABORT"), ("api_open", "abort_at"), ("api_open", "helper"),
+                ("helper", "API_ABORT"), ("helper", "abort_at")])
+            self.assertEqual(kept["notice"], "選択中の要素は、表示条件に合いません。")
+            self.assertIn("include/api.h", kept["boxes"])
+            self.assertEqual(data["selectedKindShown"]["notice"], "")
+            row = data["hiddenRow"]
+            self.assertEqual(row["notice"], "現在の表示条件では、選択中の行は非表示です。")
+            self.assertEqual((row["afterClear"]["kinds"], row["afterClear"]["notice"]), ("function,macro", ""))
+            self.assertEqual(row["afterClear"]["selectedRow"], "API_ABORT")
+
+        with self.subTest("範囲の枠線、選択の輪郭線、関係の線、種類の形"):
+            styles = data["styles"]
+            self.assertEqual(styles["borders"], {"public": 5, "app": 3, "module": 2, "file": 1})
+            self.assertEqual(styles["outline"], {"width": 3, "offset": 3})
+            self.assertEqual(styles["outlineOfOthers"], 0)
+            self.assertEqual(styles["relations"], {
+                "call": ["solid", "none", "triangle"], "use": ["dashed", "none", "triangle"],
+                "contain": ["solid", "diamond", "triangle"], "define": ["dotted", "none", "triangle"],
+            })
+            self.assertEqual(styles["shapes"], {
+                "function": "ellipse", "macro": "hexagon", "constant": "rectangle", "variable": "round-rectangle",
+                "enum": "octagon", "type": "barrel", "alias": "rhomboid",
+            })
+            self.assertEqual(styles["cycleColor"], styles["dangerColor"])
+
+        with self.subTest("画面から保存した CSV は、生成した CSV と同じになる"):
+            for base_name in ("elements", "edges", "groups", "files"):
+                generated = (self.report.parent / "dependency-{}.csv".format(base_name)).read_bytes().decode("utf-8")
+                self.assertEqual(data["csv"][base_name], generated, msg=base_name)
+
+    def test_groups(self):
+        data = self._run_probe(GROUPS_PROBE_SCRIPT, self.report, self.report_without_groups, json.dumps(self.ids))
+
+        with self.subTest("分け方の切り替えで箱が入れ替わる"):
+            self.assertEqual(data["fileMode"]["boxes"], ["include/api.h", "libsrc/core.c", "libsrc/local.h", "libsrc/other.c"])
+            mode = data["groupMode"]
+            # 要素のない親は表示し、要素も子孫の要素もないグループは表示しない。属さない要素はファイルの箱に入る。
+            self.assertEqual(mode["boxes"], ["group__CORE", "group__TOP", "libsrc/core.c", "libsrc/local.h", "libsrc/other.c"])
+            self.assertEqual(mode["parentEdges"], [["group__TOP", "group__CORE"]])
+            self.assertEqual(mode["parentEdgeStyle"], {"line-style": "dashed", "target-arrow-shape": "none", "width": 4})
+            self.assertEqual(mode["boxShapes"]["group__CORE"], "round-rectangle")
+            self.assertEqual(mode["labels"]["group__CORE"], "中核")
+            self.assertEqual(mode["stored"], "group")
+            self.assertEqual(sum(int(edge[2]) for edge in mode["boxEdges"]), 6)
+
+        with self.subTest("要素の選択を維持し、箱の選択は同じ箱があるときだけ維持する"):
+            self.assertEqual(data["elementKept"]["selection"][0], self.ids["api_open"])
+            self.assertEqual(data["elementKept"]["parent"], "group__CORE")
+            self.assertEqual(data["boxKept"]["selection"][1], "libsrc/core.c")
+            self.assertEqual(data["boxCleared"]["selection"], ["", "", "", ""])
+            self.assertEqual(data["edgeCleared"]["selection"], ["", "", "", ""])
+
+        with self.subTest("一覧で選択してマップへ移ると、分け方が変わる"):
+            self.assertEqual(data["fromGroupList"]["box"], "group")
+            self.assertEqual(data["fromGroupList"]["selection"][2], "group__CORE")
+            self.assertEqual(self._names(data["fromGroupList"]["elements"]), ["API_ABORT", "API_MAX", "api_open", "callback", "ctx", "mode"])
+            self.assertEqual(data["fromFileList"]["box"], "file")
+            self.assertEqual(data["fromFileList"]["selection"][1], "include/api.h")
+            # 自動で切り替えた分け方は保存しない。
+            self.assertEqual(data["fromFileList"]["stored"], "group")
+
+        with self.subTest("グループの詳細と、右クリックのメニュー"):
+            detail = data["groupDetail"]
+            self.assertEqual(detail["title"], "中核")
+            self.assertEqual(detail["items"]["親のグループ"], "公開 API")
+            self.assertEqual(detail["items"]["グループ名"], "CORE")
+            self.assertEqual(detail["items"]["要素"], "6 (関数 1、マクロ 2、enum 1、型 1、型の別名 1)")
+            self.assertEqual(detail["items"]["リンク"], "Doxygen")
+            self.assertEqual(detail["sections"], ["ファイル", "関数", "マクロ", "enum", "型", "型の別名"])
+            self.assertEqual(data["parentDetail"]["items"]["子のグループ"], "中核、空")
+            self.assertEqual(data["menuLabels"], {"group": "このグループを非表示", "file": "このファイルを非表示"})
+            self.assertEqual(data["hidden"]["boxes"], ["group__TOP", "libsrc/core.c", "libsrc/local.h", "libsrc/other.c"])
+            self.assertEqual(data["hidden"]["button"], "非表示の箱の再表示")
+            self.assertIn("group__CORE", data["revealed"]["boxes"])
+
+        with self.subTest("箱の間の線の詳細"):
+            self.assertEqual(data["edgeDetail"]["title"], "箱の間の依存")
+            self.assertEqual(data["edgeDetail"]["items"]["件数"], "3 (使用 3)")
+            self.assertEqual(data["edgeDetail"]["sections"], ["使用"])
+
+        with self.subTest("グループがないレポート"):
+            without = data["withoutGroups"]
+            self.assertTrue(without["groupButtonDisabled"])
+            self.assertEqual(without["box"], "file")
+            self.assertEqual(without["listMessage"], "グループはありません。")
+            self.assertEqual(without["stored"], "group")
+
+    def test_legend(self):
+        data = self._run_probe(LEGEND_PROBE_SCRIPT, self.report)
+
+        self.assertTrue(data["initial"]["hidden"])
+        opened = data["opened"]
+        self.assertFalse(opened["hidden"])
+        self.assertEqual(opened["pressed"], "true")
+        # マップの右上に開く。
+        self.assertAlmostEqual(opened["rect"]["right"], opened["map"]["right"] - 10, delta=1)
+        self.assertAlmostEqual(opened["rect"]["top"], opened["map"]["top"] + 10, delta=1)
+        self.assertEqual(opened["headings"], [
+            "要素の種類", "関数の色 (呼び出しの分類)", "循環", "影響しうる範囲 (枠線の太さ)", "要素の間の線", "箱の間の線", "そのほか"])
+        self.assertEqual(opened["itemCount"], opened["figureCount"])
+        self.assertEqual(opened["scopeWidths"], ["1", "2", "3", "5"])
+        self.assertAlmostEqual(data["dragged"]["rect"]["left"], opened["rect"]["left"] - 200, delta=1)
+        self.assertAlmostEqual(data["dragged"]["rect"]["top"], opened["rect"]["top"] + 50, delta=1)
+        for name in ("draggedOutTopLeft", "draggedOutBottomRight", "afterResize"):
+            rect, window = data[name]["rect"], data[name]["window"]
+            self.assertGreaterEqual(rect["left"], 0, msg=name)
+            self.assertGreaterEqual(rect["top"], 0, msg=name)
+            self.assertLessEqual(rect["right"], window["width"], msg=name)
+            self.assertLessEqual(rect["bottom"], window["height"], msg=name)
+        self.assertEqual(data["collapsed"]["bodyHeight"], 0)
+        self.assertEqual(data["collapsed"]["expanded"], "false")
+        self.assertGreater(data["expandedAgain"]["bodyHeight"], 0)
+        self.assertNotEqual(data["dark"]["macroFill"], data["light"]["macroFill"])
+        self.assertEqual((data["light"]["macroFill"], data["dark"]["macroFill"]), ("#ccfbf1", "#134e4a"))
+        self.assertTrue(data["closed"]["hidden"])
+
+    def test_element_detail(self):
+        data = self._run_probe(ELEMENT_DETAIL_PROBE_SCRIPT, self.report, json.dumps(self.ids))
+        common = ["種類", "範囲", "level", "深さ", "使用元", "間接使用元", "影響ファイル"]
+        place = ["領域", "ファイル", "行", "static", "リンク"]
+        expected_items = {
+            "api_open": common + ["呼び出しの分類", "呼び出し種別", "グループ"] + place,
+            "helper": common + ["呼び出しの分類", "呼び出し種別"] + place,
+            "API_ABORT": common + ["グループ"] + place,
+            "table": common + place,
+            "counter": common + place,
+            "mode": common + ["グループ"] + place,
+            "ctx": common + ["グループ"] + place,
+            "callback": common + ["グループ"] + place,
+        }
+        for name, items in expected_items.items():
+            with self.subTest(name=name):
+                self.assertEqual(list(data["elements"][name]["items"]), items)
+        items = {name: value["items"] for name, value in data["elements"].items()}
+        self.assertEqual(
+            {name: values["種類"] for name, values in items.items()},
+            {"api_open": "関数", "helper": "関数", "API_ABORT": "マクロ (中継)", "table": "定数", "counter": "変数",
+             "mode": "enum", "ctx": "struct", "callback": "型の別名", "node_a": "struct"},
+        )
+        self.assertEqual(items["api_open"]["範囲"], "公開 (宣言: include/api.h)")
+        self.assertEqual(items["helper"]["範囲"], "ファイル内")
+        self.assertEqual((items["mode"]["使用元"], items["mode"]["深さ"]), ("3", "0"))
+        self.assertEqual(items["node_a"]["全体の名前"], "ns::node_a")
+        self.assertEqual({values["リンク"] for values in items.values()}, {"Page / Doxygen / Source"})
+        page = "../../../ja/html/kinds/Files/"
+        self.assertEqual(
+            {name: data["elements"][name]["pageHref"] for name in ("API_ABORT", "ctx", "node_a")},
+            {"API_ABORT": page + "include/api.h.html#api_abort", "ctx": page + "include/api.h.html#ctx",
+             "node_a": page + "libsrc/other.c.html#nsnode_a"},
+        )
+
+        sections = {name: value["sections"] for name, value in data["elements"].items()}
+        with self.subTest("関係の種類ごとの一覧 (すべての種類を表示)"):
+            self.assertEqual(sections["api_open"], {
+                "使用先 (呼び出し)": ["helper"],
+                "使用先 (使用)": ["API_ABORT", "ctx", "mode", "LOCAL_SIZE"],
+                "呼び出し先 (外部)": ["printf"],
+                "使用元": [],
+            })
+            self.assertEqual(sections["table"], {"使用先 (使用)": ["callback"], "使用先 (定義)": ["helper"], "使用元": []})
+            self.assertEqual(sections["ctx"], {"使用先 (内包)": ["mode"], "使用先 (定義)": ["API_MAX"], "使用元 (使用)": ["api_open"]})
+            self.assertEqual(sections["node_a"], {
+                "使用先 (内包)": ["node_b"], "使用元 (内包)": ["node_b"], "循環グループ": ["node_a", "node_b"]})
+
+        with self.subTest("enum の値ごとの使用元と、中継の一覧は、表示条件によらない"):
+            for view in ("elements", "functionsOnly"):
+                self.assertEqual(data[view]["mode"]["values"], [["MODE_A = 1", ["api_open", "helper"]], ["MODE_B", []]], msg=view)
+            relay = data["functionsOnly"]["API_ABORT"]["sections"]
+            self.assertEqual(relay["中継 (このマクロを通って呼び出している関数)"], ["api_open", "helper"])
+            self.assertEqual(relay["中継 (呼び出される関数)"], ["abort_at"])
+
+        with self.subTest("マクロを隠すと、マクロの先を直接の使用先とし、隠した要素の数を示す"):
+            only = data["functionsOnly"]["api_open"]
+            self.assertEqual(only["sections"]["使用先 (呼び出し)"], ["helper", "abort_at"])
+            self.assertEqual(only["hiddenNotes"], ["ほかに、非表示の要素が 4 個 (マクロ 2、enum 1、型 1)"])
+            self.assertEqual(data["functionsOnly"]["counter"]["hiddenNotes"], [])
+
+        with self.subTest("詳細の要素、ファイル、グループを押すと、選択が移る"):
+            self.assertEqual(data["clickElement"], {"selection": [self.ids["helper"], "libsrc/core.c", "", ""], "panel": "elementListPanel"})
+            self.assertEqual(data["clickGroup"], {"selection": ["", "", "group__CORE", ""], "panel": "groupListPanel"})
+            self.assertEqual(data["clickFile"], {"selection": ["", "libsrc/core.c", "", ""], "panel": "fileListPanel"})
+
+        with self.subTest("値ごとの使用元をコピーすると、字下げした一覧になる"):
+            self.assertIn("\n## 値\n\n- MODE_A = 1 使用元 2\n  - [api_open](", data["enumCopy"])
+            self.assertIn("\n- MODE_B 使用元 0\n", data["enumCopy"])
+
+    def test_grid_layout_for_many_elements(self):
+        """要素が 300 個を超えると、配置の計算をせず、箱ごとに重ならずに並ぶ。"""
+        with tempfile.TemporaryDirectory() as temp_dir_text:
+            xml_dir, output_dir = Path(temp_dir_text) / "xml", Path(temp_dir_text) / "report"
+            xml_dir.mkdir()
+            documents = [file_xml(
+                "libsrc/hub.c",
+                member_xml("function", "many", "many", ("libsrc/hub.c", 1), ("libsrc/hub.c", 1, 2)),
+                member_xml("function", "few", "few", ("libsrc/hub.c", 5), ("libsrc/hub.c", 5, 6)),
+            )]
+            for file_index in range(4):
+                path = "libsrc/user_{}.c".format(file_index)
+                members = []
+                for index in range(80):
+                    name = "user_{}_{:02d}".format(file_index, index)
+                    # few の使用元は 299 個で、自分を含めて、ちょうど 300 個になる。
+                    targets = [("many", "many")] + ([("few", "few")] if file_index * 80 + index < 299 else [])
+                    members.append(member_xml("function", name, name, (path, index * 5 + 1), (path, index * 5 + 1, index * 5 + 3),
+                                              inner=references_xml(*targets)))
+                documents.append(file_xml(path, *members))
+            for name, content in documents:
+                write_xml(xml_dir, name, content)
+            generate_dependency_report.generate_report(xml_dir, output_dir, "grid")
+            data = self._run_probe(LARGE_LAYOUT_PROBE_SCRIPT, output_dir / "index.html", "--grid", "many", "few")
+
+        self.assertEqual(data["gridElementCount"], 300)
+        many = data["many"]
+        self.assertEqual((many["elementCount"], many["layoutRuns"], many["elementOverlaps"]), (321, 0, 0), msg=str(many))
+        self.assertEqual(sorted(many["columnCounts"]), [1, 9, 9, 9, 9], msg=str(many))
+        # 「レイアウト再実行」では、箱だけの配置を 1 回計算し、箱どうしも離す。
+        relayout = data["relayout"]
+        self.assertEqual((relayout["layoutRuns"], relayout["lastLayoutNodeCount"], relayout["boxCount"]), (1, 5, 5), msg=str(relayout))
+        self.assertEqual((relayout["elementOverlaps"], relayout["boxOverlaps"]), (0, 0), msg=str(relayout))
+        few = data["few"]
+        self.assertEqual((few["elementCount"], few["layoutRuns"]), (300, 1), msg=str(few))
+
+    def test_text_contrast(self):
+        """文字と地の色の比が 4.5 以上、枠線と背景の比が 3 以上になる。"""
+        html_text = self.report.read_text(encoding="utf-8")
+        light, dark = (
+            dict(re.findall(r"(--dep-[\w-]+): (#[0-9a-f]{6});", block))
+            for block in re.findall(r":root(?:\[data-theme=\"dark\"\])? \{(.*?)\n    \}", html_text, re.DOTALL)
+        )
+
+        def ratio(first, second):
+            def luminance(color):
+                channels = [int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
+                values = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in channels]
+                return 0.2126 * values[0] + 0.7152 * values[1] + 0.0722 * values[2]
+            high, low = sorted((luminance(first), luminance(second)), reverse=True)
+            return (high + 0.05) / (low + 0.05)
+
+        names = ("leaf", "local", "caller", "danger", "macro", "value", "enum", "type", "group")
+        for theme, colors in (("light", light), ("dark", dark)):
+            for name in names:
+                with self.subTest(theme=theme, name=name):
+                    self.assertGreaterEqual(ratio(colors["--dep-graph-text"], colors["--dep-graph-{}-bg".format(name)]), 4.5)
+                    self.assertGreaterEqual(ratio(colors["--dep-graph-{}-border".format(name)], colors["--dep-graph-bg"]), 3)
 
 
 if __name__ == "__main__":

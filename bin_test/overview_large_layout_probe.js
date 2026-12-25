@@ -230,14 +230,106 @@ async function run(reportPath, filePath) {
   }
 }
 
+// 要素の数が境の値を超えると、配置の計算をせずに、箱ごとに格子状に並べることを確認するシナリオ。
+//   - manyId: 境の値を超える数の要素を表示する選択。cola を起動せず、箱の中の要素が重ならないこと。
+//   - fewId: 境の値と同じ数の要素を表示する選択。これまでどおり cola を起動すること。
+//   - 「レイアウト再実行」では、箱の配置だけを計算し、箱どうしも重ならないこと。
+async function runGrid(reportPath, manyId, fewId) {
+  const browser = await resolvePuppeteer().launch({ args: ['--no-sandbox'] });
+  try {
+    const page = await browser.newPage();
+    await page.setViewport({ width: 1600, height: 1100 });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(String(e)));
+    await page.evaluateOnNewDocument(() => { window.__DEP_REPORT_TEST__ = true; });
+    await page.goto('file://' + reportPath, { waitUntil: 'load' });
+    await page.evaluate(() => window.depReportOverviewTestApi.activateOverview());
+    await waitOverviewReady(page);
+    const readState = () => page.evaluate(() => {
+      const api = window.depReportOverviewTestApi;
+      const sizeOf = (id) => {
+        const style = api.styleOf(id, ['width', 'height']);
+        return { width: parseFloat(style.width), height: parseFloat(style.height) };
+      };
+      return {
+        layoutRunCount: api.layoutRunCount(),
+        lastLayoutNodeCount: api.lastLayoutNodeCount(),
+        boxCount: api.boxIds().length,
+        elementCount: api.elementIds().length,
+        boxes: api.boxIds().map((id) => ({
+          id,
+          children: (api.childPositions(id) || []).map((child) => Object.assign(child, sizeOf(child.id)))
+        })).filter((box) => box.children.length > 0)
+      };
+    });
+    const overlaps = (items) => {
+      let count = 0;
+      for (let i = 0; i < items.length; i++) {
+        for (let j = i + 1; j < items.length; j++) {
+          const a = items[i];
+          const b = items[j];
+          if (Math.abs(a.x - b.x) < (a.width + b.width) / 2 && Math.abs(a.y - b.y) < (a.height + b.height) / 2) count += 1;
+        }
+      }
+      return count;
+    };
+    const extentOf = (box) => {
+      const edges = (axis, size) => box.children.map((child) => [child[axis] - child[size] / 2, child[axis] + child[size] / 2]);
+      const xs = edges('x', 'width');
+      const ys = edges('y', 'height');
+      const left = Math.min(...xs.map((edge) => edge[0]));
+      const right = Math.max(...xs.map((edge) => edge[1]));
+      const top = Math.min(...ys.map((edge) => edge[0]));
+      const bottom = Math.max(...ys.map((edge) => edge[1]));
+      return { x: (left + right) / 2, y: (top + bottom) / 2, width: right - left, height: bottom - top };
+    };
+    const summary = (before, after) => ({
+      layoutRuns: after.layoutRunCount - before.layoutRunCount,
+      lastLayoutNodeCount: after.lastLayoutNodeCount,
+      boxCount: after.boxCount,
+      elementCount: after.elementCount,
+      elementOverlaps: after.boxes.reduce((sum, box) => sum + overlaps(box.children), 0),
+      boxOverlaps: overlaps(after.boxes.map(extentOf)),
+      columnCounts: after.boxes.map((box) => new Set(box.children.map((child) => child.x)).size)
+    });
+
+    const initial = await readState();
+    await page.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), manyId);
+    await waitOverviewReady(page);
+    const many = await readState();
+    await page.evaluate(() => document.getElementById('overviewRelayout').click());
+    await sleep(100);
+    await waitOverviewReady(page);
+    const relayout = await readState();
+    await page.evaluate(() => window.depReportOverviewTestApi.clearSelection());
+    await waitOverviewReady(page);
+    const cleared = await readState();
+    await page.evaluate((id) => window.depReportOverviewTestApi.selectElement(id), fewId);
+    await waitOverviewReady(page);
+    const few = await readState();
+    return {
+      pageErrors: errors,
+      gridElementCount: await page.evaluate(() => window.depReportOverviewTestApi.gridElementCount()),
+      many: summary(initial, many),
+      relayout: summary(many, relayout),
+      few: summary(cleared, few)
+    };
+  } finally {
+    await browser.close();
+  }
+}
+
 if (require.main === module) {
   const reportPath = process.argv[2];
   const filePath = process.argv[3] || 'src/big_file.c';
   if (!reportPath) {
-    console.error('usage: node overview_large_layout_probe.js <index.html path> [file path]');
+    console.error('usage: node overview_large_layout_probe.js <index.html path> [file path | --grid <element id> <element id>]');
     process.exit(2);
   }
-  run(path.resolve(reportPath), filePath)
+  const probe = filePath === '--grid'
+    ? runGrid(path.resolve(reportPath), process.argv[4], process.argv[5])
+    : run(path.resolve(reportPath), filePath);
+  probe
     .then((result) => {
       console.log('RESULT ' + JSON.stringify(result));
     })
