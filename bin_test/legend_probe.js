@@ -6,7 +6,7 @@
 //   1. ボタンで開閉し、マップの右上に開く。
 //   2. 見出しをドラッグすると動き、ウィンドウの外へ出ない。ウィンドウを小さくしても外へ出ない。
 //   3. 折りたためる。
-//   4. テーマを切り替えると、図の色が変わる。
+//   4. テーマを切り替えると、図の色が変わる。件数の文字は、どちらのテーマでも読み取れる色になる。
 //
 // argv: index.html パス。結果は "RESULT " 接頭辞付き JSON 1 行。
 
@@ -50,6 +50,7 @@ async function readLegend(page) {
     const widthsOf = (heading) => Array.from(heading.nextElementSibling.querySelectorAll('ellipse')).map((item) => item.getAttribute('stroke-width'));
     const scopeHeading = sections.find((heading) => heading.textContent.indexOf('範囲') !== -1);
     const macro = body.querySelector('polygon');
+    const count = body.querySelector('svg line ~ text');
     return {
       hidden: legend.hidden,
       pressed: document.getElementById('overviewLegendToggle').getAttribute('aria-pressed'),
@@ -62,7 +63,10 @@ async function readLegend(page) {
       itemCount: body.querySelectorAll('li').length,
       figureCount: body.querySelectorAll('li > svg').length,
       scopeWidths: scopeHeading ? widthsOf(scopeHeading) : [],
-      macroFill: macro ? macro.getAttribute('fill') : ''
+      macroFill: macro ? macro.getAttribute('fill') : '',
+      countText: count ? count.textContent : '',
+      countFill: count ? count.getAttribute('fill') : '',
+      countBackground: count ? count.previousElementSibling.getAttribute('fill') : ''
     };
   });
 }

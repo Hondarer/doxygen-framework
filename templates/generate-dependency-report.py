@@ -5014,11 +5014,12 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     //     色を即時確定するために使う。
     const fadeMode = (opts && opts.fadeMode) || "muted";
     const transitionMs = fadeMode === "none" ? "0ms" : OVERVIEW_FADE_MS + "ms";
+    // 件数の文字は線の色にせず、読み取れる濃さの通常の文字の色にする。薄くした線だけは、文字も薄くする。
     const edgeColor = (color) => ({{
       "line-color": color,
       "target-arrow-color": color,
       "source-arrow-color": color,
-      "color": color
+      "color": colors.text
     }});
     const nodeColor = (background, border) => ({{ "background-color": background, "border-color": border }});
     // 選択は枠の外側の輪郭線で示す。枠線の太さは範囲 (影響しうる範囲) を示すために使う。
@@ -5054,7 +5055,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       "opacity": 1,
       "width": 1,
       "font-size": 10,
-      "color": colors.edge,
+      "color": colors.text,
       "text-background-color": colors.labelBackground,
       "text-background-opacity": 0.85,
       "text-background-padding": 2,
@@ -5533,7 +5534,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       (options.diamond ? "<polygon points=\\"2,12 8,8 14,12 8,16\\" fill=\\"" + escapeXml(color) + "\\"/>" : "") +
       (options.arrow ? "<polygon points=\\"62,12 53,7 53,17\\" fill=\\"" + escapeXml(color) + "\\"/>" : "") +
       (options.label
-        ? "<rect x=\\"22\\" y=\\"4\\" width=\\"16\\" height=\\"16\\" fill=\\"" + escapeXml(graphColors().labelBackground) + "\\"/>" + svgText(options.label, 30, 13, 11, color, "middle")
+        ? "<rect x=\\"22\\" y=\\"4\\" width=\\"16\\" height=\\"16\\" fill=\\"" + escapeXml(graphColors().labelBackground) + "\\"/>" + svgText(options.label, 30, 13, 11, graphColors().text, "middle")
         : "") + "</svg>";
   }}
 

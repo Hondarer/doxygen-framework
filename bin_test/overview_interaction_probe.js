@@ -156,7 +156,8 @@ async function runInitialHiddenSelectionScenario(browser, reportPath, errors, fi
 }
 
 async function runStyleScenario(page) {
-  const edgeStyleNames = ['line-color', 'target-arrow-color', 'color', 'opacity', 'z-index', 'z-index-compare', 'z-compound-depth'];
+  const edgeStyleNames = ['line-color', 'target-arrow-color', 'color', 'text-background-color', 'text-background-opacity',
+    'opacity', 'z-index', 'z-index-compare', 'z-compound-depth'];
   const nodeStyleNames = ['background-color', 'border-color', 'color', 'opacity', 'z-index', 'z-index-compare', 'z-compound-depth'];
   const outgoingEdge = 'src/file_a.c\nsrc/file_b.c';
   const incomingEdge = 'src/file_b.c\nsrc/file_a.c';
@@ -173,9 +174,23 @@ async function runStyleScenario(page) {
       api.resetGraph();
     }, theme);
     await waitOverviewReady(page);
+    // 選択を解除した線は、色が徐々に戻る。戻り終えてから読む。
+    await page.waitForFunction((id) => {
+      const classes = window.depReportOverviewTestApi.classesOf(id);
+      return classes && !classes.includes('dep-overview-fade') && !classes.includes('dep-base-edge-muted');
+    }, { timeout: 20000 }, outgoingEdge);
+    const unselectedEdge = await page.evaluate((args) => {
+      const css = getComputedStyle(document.documentElement);
+      return {
+        label: window.depReportOverviewTestApi.styleOf(args.outgoingEdge, ['label']).label,
+        graphBackground: css.getPropertyValue('--dep-graph-bg').trim(),
+        graphText: css.getPropertyValue('--dep-graph-text').trim(),
+        style: window.depReportOverviewTestApi.styleOf(args.outgoingEdge, args.edgeStyleNames)
+      };
+    }, { outgoingEdge, edgeStyleNames });
     await page.evaluate(() => window.depReportOverviewTestApi.selectFile('src/file_a.c'));
     await waitOverviewReady(page);
-    return page.evaluate((args) => {
+    const selected = await page.evaluate((args) => {
       const api = window.depReportOverviewTestApi;
       return {
         outgoingClasses: api.classesOf(args.outgoingEdge) || [],
@@ -199,6 +214,7 @@ async function runStyleScenario(page) {
         svgOrder: api.svgDrawOrder()
       };
     }, { outgoingEdge, incomingEdge, mutedEdge, edgeStyleNames, nodeStyleNames });
+    return Object.assign(selected, { unselectedEdge });
   }
 
   const light = await fileSelectionSnapshot('light');

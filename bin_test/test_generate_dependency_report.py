@@ -3117,20 +3117,48 @@ def _style_number(style, key):
     return float(style[key])
 
 
-def _style_color_luminance(value):
+def _color_channels(value):
+    """#rrggbb か rgb(r, g, b) の色を、0 から 255 の 3 つの値にする。"""
     text_value = str(value).strip()
     if text_value.startswith("#") and len(text_value) == 7:
-        red = int(text_value[1:3], 16)
-        green = int(text_value[3:5], 16)
-        blue = int(text_value[5:7], 16)
-    else:
-        match = re.match(r"rgba?\((\d+),\s*(\d+),\s*(\d+)", text_value)
-        if not match:
-            raise AssertionError("色を解析できません: {}".format(value))
-        red = int(match.group(1))
-        green = int(match.group(2))
-        blue = int(match.group(3))
+        return tuple(int(text_value[index:index + 2], 16) for index in (1, 3, 5))
+    match = re.match(r"rgba?\((\d+),\s*(\d+),\s*(\d+)", text_value)
+    if not match:
+        raise AssertionError("色を解析できません: {}".format(value))
+    return tuple(int(channel) for channel in match.groups())
+
+
+def _style_color_luminance(value):
+    red, green, blue = _color_channels(value)
     return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+
+def _contrast_ratio(first, second):
+    """2 つの色のコントラスト比 (1 から 21)。色は、文字列か、0 から 255 の 3 つの値で渡す。"""
+    # see: https://www.w3.org/TR/WCAG21/#dfn-contrast-ratio
+    def luminance(color):
+        channels = [channel / 255 for channel in (_color_channels(color) if isinstance(color, str) else color)]
+        values = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in channels]
+        return 0.2126 * values[0] + 0.7152 * values[1] + 0.0722 * values[2]
+
+    high, low = sorted((luminance(first), luminance(second)), reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def _edge_count_contrast(style, graph_background):
+    """箱の間の線の件数の文字と、その地の色のコントラスト比。
+
+    地は半透明で、後ろの線かマップの背景が透ける。比が小さい方を返す。
+    """
+    opacity = float(style["text-background-opacity"])
+    label_background = _color_channels(style["text-background-color"])
+    return min(
+        _contrast_ratio(style["color"], tuple(
+            front * opacity + back * (1 - opacity)
+            for front, back in zip(label_background, _color_channels(behind))
+        ))
+        for behind in (style["line-color"], graph_background)
+    )
 
 
 # 最初の表示条件 (関数だけ、すべての範囲、ファイルの箱) の URL の項目と、選択の署名に付く値。
@@ -4381,9 +4409,23 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertAlmostEqual(_style_number(outgoing_edge_style, "opacity"), 1.0)
             self.assertAlmostEqual(_style_number(incoming_edge_style, "opacity"), 1.0)
             self.assertAlmostEqual(_style_number(muted_edge_style, "opacity"), 1.0)
-            self.assertEqual(outgoing_edge_style["color"], outgoing_edge_style["line-color"])
-            self.assertEqual(incoming_edge_style["color"], incoming_edge_style["line-color"])
+            # 件数の文字は、線の色によらず通常の文字の色にする。関係がない線だけは、文字も薄くする。
             self.assertEqual(muted_edge_style["color"], muted_edge_style["line-color"])
+            for theme in ("light", "dark"):
+                unselected = style_state[theme]["unselectedEdge"]
+                self.assertEqual(unselected["label"], "1")
+                count_styles = {
+                    "選択なし": unselected["style"],
+                    "選択した箱からの線": style_state[theme]["edgeStyles"]["outgoing"],
+                    "選択した箱への線": style_state[theme]["edgeStyles"]["incoming"],
+                }
+                if theme == "light":
+                    count_styles["選択した線"] = style_state["selectedEdge"]["style"]
+                for name, style in count_styles.items():
+                    with self.subTest("件数の文字のコントラスト比", theme=theme, name=name):
+                        self.assertGreaterEqual(_edge_count_contrast(style, unselected["graphBackground"]), 4.5)
+                    with self.subTest("件数の文字の色", theme=theme, name=name):
+                        self.assertEqual(_color_channels(style["color"]), _color_channels(unselected["graphText"]))
             # 矢印を線と同じ見た目にする本修正の要: 矢印色は線色と一致する。
             self.assertEqual(outgoing_edge_style["target-arrow-color"], outgoing_edge_style["line-color"])
             self.assertEqual(incoming_edge_style["target-arrow-color"], incoming_edge_style["line-color"])
@@ -4418,7 +4460,6 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertIn("dep-selected-edge", selected_edge["classes"])
             self.assertAlmostEqual(_style_number(selected_edge["style"], "opacity"), 1.0)
             self.assertEqual(selected_edge["style"]["line-color"], outgoing_edge_style["line-color"])
-            self.assertEqual(selected_edge["style"]["color"], selected_edge["style"]["line-color"])
             self.assertEqual(selected_edge["style"]["target-arrow-color"], selected_edge["style"]["line-color"])
 
             cycle_function = style_state["cycleFunction"]
@@ -4426,16 +4467,12 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertIn("dep-route-edge", cycle_function["edgeBClasses"])
             self.assertEqual(cycle_function["edgeAStyle"]["line-color"], outgoing_edge_style["line-color"])
             self.assertEqual(cycle_function["edgeBStyle"]["line-color"], outgoing_edge_style["line-color"])
-            self.assertEqual(cycle_function["edgeAStyle"]["color"], cycle_function["edgeAStyle"]["line-color"])
-            self.assertEqual(cycle_function["edgeBStyle"]["color"], cycle_function["edgeBStyle"]["line-color"])
             self.assertLess(_style_number(source_muted_style, "z-index"), _style_number(cycle_function["edgeAStyle"], "z-index"))
 
             function_relation = style_state["functionRelation"]
             self.assertIn("dep-route-edge", function_relation["selectedEdgeClasses"])
             self.assertNotIn("dep-route-edge", function_relation["relatedEdgeClasses"])
             self.assertEqual(function_relation["selectedEdgeStyle"]["line-color"], outgoing_edge_style["line-color"])
-            self.assertEqual(function_relation["selectedEdgeStyle"]["color"], function_relation["selectedEdgeStyle"]["line-color"])
-            self.assertEqual(function_relation["relatedEdgeStyle"]["color"], function_relation["relatedEdgeStyle"]["line-color"])
             self.assertNotEqual(function_relation["relatedEdgeStyle"]["line-color"], function_relation["selectedEdgeStyle"]["line-color"])
             self.assertLess(_style_number(function_relation["relatedEdgeStyle"], "z-index"), _style_number(related_node_style, "z-index"))
             self.assertLess(
@@ -5084,6 +5121,10 @@ class ReportScreenTest(unittest.TestCase):
         self.assertGreater(data["expandedAgain"]["bodyHeight"], 0)
         self.assertNotEqual(data["dark"]["macroFill"], data["light"]["macroFill"])
         self.assertEqual((data["light"]["macroFill"], data["dark"]["macroFill"]), ("#ccfbf1", "#134e4a"))
+        for theme in ("light", "dark"):
+            with self.subTest("件数の文字のコントラスト比", theme=theme):
+                self.assertEqual(data[theme]["countText"], "3")
+                self.assertGreaterEqual(_contrast_ratio(data[theme]["countFill"], data[theme]["countBackground"]), 4.5)
         self.assertTrue(data["closed"]["hidden"])
 
     def test_element_detail(self):
@@ -5304,20 +5345,14 @@ class ReportScreenTest(unittest.TestCase):
             for block in re.findall(r":root(?:\[data-theme=\"dark\"\])? \{(.*?)\n    \}", html_text, re.DOTALL)
         )
 
-        def ratio(first, second):
-            def luminance(color):
-                channels = [int(color[index:index + 2], 16) / 255 for index in (1, 3, 5)]
-                values = [value / 12.92 if value <= 0.04045 else ((value + 0.055) / 1.055) ** 2.4 for value in channels]
-                return 0.2126 * values[0] + 0.7152 * values[1] + 0.0722 * values[2]
-            high, low = sorted((luminance(first), luminance(second)), reverse=True)
-            return (high + 0.05) / (low + 0.05)
-
         names = ("leaf", "local", "caller", "danger", "macro", "value", "enum", "type", "group")
         for theme, colors in (("light", light), ("dark", dark)):
             for name in names:
                 with self.subTest(theme=theme, name=name):
-                    self.assertGreaterEqual(ratio(colors["--dep-graph-text"], colors["--dep-graph-{}-bg".format(name)]), 4.5)
-                    self.assertGreaterEqual(ratio(colors["--dep-graph-{}-border".format(name)], colors["--dep-graph-bg"]), 3)
+                    self.assertGreaterEqual(
+                        _contrast_ratio(colors["--dep-graph-text"], colors["--dep-graph-{}-bg".format(name)]), 4.5)
+                    self.assertGreaterEqual(
+                        _contrast_ratio(colors["--dep-graph-{}-border".format(name)], colors["--dep-graph-bg"]), 3)
 
 
 if __name__ == "__main__":
