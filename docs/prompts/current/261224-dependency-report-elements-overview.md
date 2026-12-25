@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-25 16:00:30 JST
+最終更新日時: 2026-12-25 16:15:26 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 下流文書: `261224-dependency-report-elements-discussion.md`、`261224-dependency-report-elements-lightadr.md`、`261224-dependency-report-elements-design.md`、`261224-dependency-report-elements-backlog.md` (未作成・削除あり)
@@ -41,7 +41,7 @@
     - ✅ 3.2. 受入条件と整合性の確認
     - ✅ 3.3. 最終仕様の承認の受付 (第 2 ゲート)
 - 🔁️ 4. 承認された最終仕様に従った作業の実施
-    - ⚠️ 4.0. 文書の生成の設定 (`Doxyfile` の `INCLUDE_PATH`、`bin_internal/input-filter.py` の OS の条件の変換、cplat のコメントの重複の修正) と、全 app の文書の差分の確認 (WSL で成功。未確認: Windows のビルドとテスト、全 app の文書の差分と警告。確認方法: この版を含む CI の結果と、文書の成果物を比べる)
+    - ✅ 4.0. 文書の生成の設定 (`Doxyfile` の `INCLUDE_PATH`、`bin_internal/input-filter.py` の OS の条件の変換、cplat のコメントの重複の修正) と、全 app の文書の差分の確認 (両 OS で成功)
     - ✅ 4.1. データの生成 (`templates/generate-dependency-report.py` の要素、グループ、依存の収集) の変更
     - ✅ 4.2. 画面 (同じファイルの HTML と JavaScript) の変更
     - ✅ 4.3. テスト (`bin_test/test_generate_dependency_report.py` と、画面を動かして確かめる `bin_test/*_probe.js`) の追加と変更
@@ -179,6 +179,7 @@ Table: 調査で数えた件数 (内部向けの設定での XML)
 | 2026-12-25 15:17 | Q-039 と Q-040 の回答の確認と検討用 Markdown の版 12 | どちらも A で、補足はなかった (2026-12-25 15:16:43 JST 保存)。複製での実装と同じ内容のため、作り直しはない。LADR-008 と最終仕様の「全体マップの操作」に加えた。未回答の質問はない。改訂部分の承認を依頼する |
 | 2026-12-25 15:55 | 最終仕様の改訂部分の承認 | 版 12 の改訂部分 (並べ直した状態の 4 つの動作) を、対話で承認した。差分を作業ツリーへ反映し、`bin_test` を実行する |
 | 2026-12-25 16:00 | 箱の並べ直しの反映 | 作業ツリーへ反映し、`bin_test` の 219 件が成功することを自分でも確かめてコミットした (c270e0b)。速さは、負荷の平均が 8 から 9 の状態でも、すべての操作が目標内だったため、機械が空いた状態での測り直しは行わない。Windows は、次の CI で確かめる |
+| 2026-12-25 16:15 | 文書の生成の設定の、両 OS での確認と公開 | CI 51708242092 (ルート 146f8bc8、porter 6891948、cplat e3d0499、doxyfw bfe2d57) が成功した。porter は Linux の 3 種で各 2,583 件、Windows で 2,440 件、cplat は Linux で各 3,249 件、Windows で 3,226 件で、失敗は 0 件。警告のまとめはなく、注釈は既知の 1 件 (文書の発行物の大きさ) だけだった。Windows と Linux のスクリプトのテストも成功した。GitHub Pages へ送る量は、1.32 GB から 1.68 GB に増えたが、公開は成功した (5 分 36 秒。設定を変える前は 4 分 14 秒)。受入条件の 18 項目の根拠を、反映後の版で集めている |
 
 ## 反映と検証の記録
 
