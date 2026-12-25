@@ -1,16 +1,25 @@
 #!/usr/bin/env python3
 """
-Doxygen コメント内の末尾が奇数個のバックスラッシュで終わるコード スパン検出ツール
+Doxygen コメント内の、バックスラッシュのために表示が崩れるコード スパンの検出ツール
 
 機能:
   - Doxygen コメント (/** ... */, /*! ... */, ///, //!) の中のインライン コード スパンを走査
   - 末尾のバックスラッシュが奇数個のコード スパンを検出し、行番号つきで報告
+  - バックスラッシュの直後に引用符 (") があり、後ろの引用符までの文を取り込むコード スパンを検出し、
+    行番号つきで報告
   - 検出された場合は終了コード 1 を返す
 
 背景:
   Doxygen 1.12.0 以降では、コード スパンの末尾へ内部コマンド \\endiskip を挿入する。
   コード スパンの末尾が奇数個のバックスラッシュだと、直後の \\endiskip の先頭の \\ と
   結合してエスケープされたバックスラッシュと文字列 endiskip として出力へ漏れる。
+
+  MARKDOWN_STRICT が YES (既定値) の Doxygen は、コード スパンの中の引用符をエスケープする。
+  ただし、直前がバックスラッシュの引用符はエスケープしない。残った引用符は、後ろにある次の引用符までを
+  ひとまとまりの引用文として読む処理の対象になり、間にある文と、コード スパンの閉じタグを取り込む。
+  後ろに引用符がなければ、正しく表示される。
+  see: https://github.com/doxygen/doxygen/blob/Release_1_17_0/src/markdown.cpp (escapeSpecialChars)
+  see: https://github.com/doxygen/doxygen/blob/Release_1_17_0/src/doctokenizer.l (WORD1)
 """
 
 import argparse
@@ -50,6 +59,14 @@ BLOCK_VERBATIM_START_RE = re.compile(
     r"^\s*([@\\])(code|verbatim|mermaid|startuml)(?![A-Za-z0-9_])"
 )
 FENCE_RE = re.compile(r"^\s*(~~~+|```+)")
+COMMAND_RE = re.compile(r"^\s*[@\\]([A-Za-z]+)")
+# 行の先頭にあっても、要約 (@brief) の段落を終わらせないコマンド。
+INLINE_COMMANDS = {"a", "anchor", "b", "c", "cite", "e", "em", "emoji", "link", "n", "p", "ref"}
+# JAVADOC_AUTOBRIEF が YES の場合、要約は、最初のピリオドと空白で終わる。
+BRIEF_END_RE = re.compile(r"\.(?=\s|$)")
+
+ODD_TRAILING_BACKSLASHES = "コード スパンの末尾のバックスラッシュが奇数個です"
+QUOTE_AFTER_BACKSLASH = "バックスラッシュの直後の引用符が、後ろの引用符までの文を取り込みます"
 
 
 @dataclass(frozen=True)
@@ -58,6 +75,7 @@ class Issue:
 
     line_number: int
     code_span: str
+    reason: str = ODD_TRAILING_BACKSLASHES
 
 
 def is_source_file(path):
@@ -315,14 +333,61 @@ def has_odd_trailing_backslashes(content):
     return (trailing % 2) == 1
 
 
-def scan_paragraph(chars_with_lines):
-    """1 つの段落 (文字と行番号の並び) から不正なコード スパンを検出します。"""
+def find_brief_range(block):
+    """要約の範囲を ((行の添字, 桁), (行の添字, 桁)) で返します。要約がなければ None を返します。
+
+    Doxygen は要約と本文を別々に処理するため、要約の中の引用符は、本文の引用符と組になりません。
+    """
+    commands = [match.group(1) if match else "" for match in (COMMAND_RE.match(text) for _, text in block)]
+    start = next((index for index, command in enumerate(commands) if command in ("brief", "short")), None)
+    if start is None:
+        start = next((index for index, (_, text) in enumerate(block) if text.strip()), None)
+        if start is None or (commands[start] and commands[start] not in INLINE_COMMANDS):
+            return None
+
+    for index in range(start, len(block)):
+        text = block[index][1]
+        if index > start and (text.strip() == "" or (commands[index] and commands[index] not in INLINE_COMMANDS)):
+            return (start, 0), (index, 0)
+        end = BRIEF_END_RE.search(text)
+        if end:
+            return (start, 0), (index, end.end())
+    return (start, 0), (len(block), 0)
+
+
+def has_later_quote(block, brief_range, position):
+    """position の引用符より後ろに、Doxygen が同じ説明として処理する引用符があるかどうかを返します。
+
+    表のセルは 1 つずつ処理されるため、同じセルの中の引用符だけが対象です。
+    """
+    def is_brief(target):
+        return brief_range is not None and brief_range[0] <= target < brief_range[1]
+
+    line_index, column = position
+    if block[line_index][1].lstrip().startswith("|"):
+        return '"' in block[line_index][1][column + 1:].split("|", 1)[0]
+    for index in range(line_index, len(block)):
+        text = block[index][1]
+        found = text.find('"', column + 1 if index == line_index else 0)
+        while found != -1:
+            if is_brief((index, found)) == is_brief(position):
+                return True
+            found = text.find('"', found + 1)
+    return False
+
+
+def scan_paragraph(chars_with_lines, is_quote_open):
+    """1 つの段落 (文字、行番号、位置の並び) から不正なコード スパンを検出します。
+
+    is_quote_open は、バックスラッシュの直後の引用符の位置を受け取り、後ろに組になる引用符があるかどうかを
+    返す関数です。
+    """
     issues = []
     n = len(chars_with_lines)
     i = 0
 
     while i < n:
-        ch, start_line = chars_with_lines[i]
+        ch, start_line, _ = chars_with_lines[i]
         if ch == "\\":
             if i + 1 < n and chars_with_lines[i + 1][0] in ("\\", "`"):
                 i += 2
@@ -351,11 +416,17 @@ def scan_paragraph(chars_with_lines):
             while m < n and chars_with_lines[m][0] == "`":
                 m += 1
             if (m - k) == delim_len:
-                raw_content = "".join(c for c, _ in chars_with_lines[j:k])
+                raw_content = "".join(c for c, _, _ in chars_with_lines[j:k])
                 content = normalize_code_span_content(raw_content, delim_len)
+                span_text = ("`" * delim_len) + raw_content + ("`" * delim_len)
                 if has_odd_trailing_backslashes(content):
-                    span_text = ("`" * delim_len) + raw_content + ("`" * delim_len)
                     issues.append(Issue(line_number=start_line, code_span=span_text))
+                quotes = [
+                    chars_with_lines[index][2] for index in range(j + 1, k)
+                    if chars_with_lines[index][0] == '"' and chars_with_lines[index - 1][0] == "\\"
+                ]
+                if any(is_quote_open(position) for position in quotes):
+                    issues.append(Issue(line_number=start_line, code_span=span_text, reason=QUOTE_AFTER_BACKSLASH))
                 i = m
                 found_close = True
                 break
@@ -372,23 +443,25 @@ def scan_text(text):
     issues = []
     for block in extract_doxygen_blocks(text):
         prose_lines = filter_non_prose_lines(block)
+        brief_range = find_brief_range(block)
         paragraph_chars = []
 
         def flush_paragraph():
             nonlocal paragraph_chars
             if paragraph_chars:
-                issues.extend(scan_paragraph(paragraph_chars))
+                issues.extend(scan_paragraph(
+                    paragraph_chars, lambda position: has_later_quote(block, brief_range, position)))
                 paragraph_chars = []
 
-        for line_no, line_text in prose_lines:
+        for line_index, (line_no, line_text) in enumerate(prose_lines):
             stripped = line_text.strip()
             if stripped == "":
                 flush_paragraph()
                 continue
             if paragraph_chars:
-                paragraph_chars.append((" ", line_no))
-            for ch in line_text:
-                paragraph_chars.append((ch, line_no))
+                paragraph_chars.append((" ", line_no, (line_index, -1)))
+            for column, ch in enumerate(line_text):
+                paragraph_chars.append((ch, line_no, (line_index, column)))
 
         flush_paragraph()
 
@@ -407,7 +480,7 @@ def read_text(path):
 def parse_args():
     """コマンド ライン引数を解析します。"""
     parser = argparse.ArgumentParser(
-        description="Doxygen コメント内で末尾のバックスラッシュが奇数個のコード スパンを検出します。"
+        description="Doxygen コメント内で、バックスラッシュのために表示が崩れるコード スパンを検出します。"
     )
     parser.add_argument(
         "--check",
@@ -447,13 +520,13 @@ def main():
         for issue in issues:
             print(
                 f"{path}:{issue.line_number}: 検出: "
-                f"コード スパンの末尾のバックスラッシュが奇数個です ({issue.code_span})"
+                f"{issue.reason} ({issue.code_span})"
             )
             total += 1
 
     if total == 0:
         print(
-            f"OK: {len(files)} ファイルを検査し、末尾のバックスラッシュが奇数個のコード スパンはありません。"
+            f"OK: {len(files)} ファイルを検査し、バックスラッシュのために崩れるコード スパンはありません。"
         )
         return 0
 

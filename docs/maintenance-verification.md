@@ -95,4 +95,4 @@ Table: `framework/doxyfw/bin/` の検査コマンド一覧
 | --- | --- | --- |
 | `check-doxygen-indent.py` | コメント ブロックと図ブロックの字下げ統一 | [Doxygen コメント字下げレベル チェック・修正コマンド](check-doxygen-indent.md) |
 | `check-doxygen-separators.py` | `@file` 以外の Doxygen コメントのセパレータ行検出 | - |
-| `check-doxygen-code-span-backslash.py` | 末尾のバックスラッシュが奇数個のコード スパン検出 | [Doxygen コード スパン末尾バックスラッシュ検査コマンド](check-doxygen-code-span-backslash.md) |
+| `check-doxygen-code-span-backslash.py` | バックスラッシュのために表示が崩れるコード スパン検出 | [Doxygen コード スパンのバックスラッシュ検査コマンド](check-doxygen-code-span-backslash.md) |

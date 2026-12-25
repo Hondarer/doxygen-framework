@@ -427,9 +427,8 @@ class GenerateDependencyReportTest(unittest.TestCase):
                 index_html,
             )
             # 復活発生時 (revealed) はスキップせず再 sync を強制する。
-            self.assertIn("if (!revealed && immediate && isOverviewSelectionPendingOrRendered())", index_html)
+            self.assertIn("if (!revealed && isOverviewSelectionPendingOrRendered())", index_html)
             self.assertIn("if (!(opts && opts.force) && isOverviewSelectionPendingOrRendered()) {\n      return false;\n    }", index_html)
-            self.assertIn("if (!revealed && immediate && isOverviewSelectionPendingOrRendered()) {\n        return;\n      }", index_html)
             # reveal 待ちは完了 (rendered) を待つ必要があるため rendered ベースのまま。
             self.assertIn("function isOverviewRenderedSelectionCurrent()", index_html)
             # 進行中レイアウトの実停止 (旧 cola の churn を止める)。
@@ -584,7 +583,6 @@ class GenerateDependencyReportTest(unittest.TestCase):
             # クリック反映は 3 フェーズの同期オーケストレーターに集約 (クラス分離・同期ヘルパーを伴う)。
             self.assertIn("function syncOverviewElementsCore(targetElements, opts, token)", index_html)
             self.assertIn("function anchorOverviewChildPositions(targetElements, anchorCenters)", index_html)
-            self.assertIn("function overviewStateClasses(classes)", index_html)
             self.assertIn("const OVERVIEW_DEFERRED_STATE_CLASSES = new Set([", index_html)
             self.assertIn("function overviewImmediateStateClasses(classes)", index_html)
             self.assertIn("function overviewDeferredStateClasses(classes)", index_html)
@@ -2462,6 +2460,44 @@ class DependencyElementsTest(unittest.TestCase):
         self.assertEqual([row["line"] for row in macros], [5])
         self.assertEqual({target for source_id, target in self.edges if source_id == macros[0]["id"]}, {"high2", "low2"})
 
+    def test_sources_whose_name_starts_with_index(self):
+        """index.c のように、XML の名前が目次と同じ index で始まるソースも、ほかのソースと同じく扱う。"""
+        def function(member_id, name, line, *targets, **attributes):
+            return member_xml("function", member_id, name, ("src/index.c", line), ("src/index.c", line, line + 1),
+                              inner=references_xml(*targets), **attributes)
+
+        documents = [
+            ("index_8c.xml", file_xml(
+                "src/index.c",
+                function("index_usage", "usage", 1, static="yes"),
+                function("index_main", "main", 5, ("other_usage", "usage"), ("index_find", "find_field")),
+            )[1]),
+            ("index__internal_8h.xml", file_xml(
+                "include_internal/index_internal.h",
+                member_xml("function", "index_find", "find_field", ("include_internal/index_internal.h", 3), ("src/index.c", 9, 10)),
+            )[1]),
+            file_xml("src/other.c", member_xml("function", "other_usage", "usage", ("src/other.c", 1), ("src/other.c", 1, 2), static="yes")),
+            # 目次の 2 つは、要素の定義ではないため読まない。
+            ("index.xml", '<doxygenindex><compound refid="index_8c" kind="file"><name>index.c</name></compound></doxygenindex>'),
+            ("indexpage.xml", compound_xml("page", "indexpage", "index", "<sectiondef>{}</sectiondef>".format(
+                function("page_function", "page_function", 20)))),
+        ]
+        self.generate(*documents)
+        self.assertEqual(sorted(self.by_id), ["index_find", "index_main", "index_usage", "other_usage"])
+        self.assertEqual({row["file"] for row in self.data["elements"]}, {"src/index.c", "src/other.c"})
+        self.assertIn(("index_main", "index_find"), self.edges)
+
+        # 呼び出し先が、ほかのファイルの同じ名前の static の関数になる参照の補正も、index.c に行う。
+        with tempfile.TemporaryDirectory() as temp_dir_text:
+            xml_dir = Path(temp_dir_text)
+            for name, content in documents:
+                write_xml(xml_dir, name, content)
+            stderr = io.StringIO()
+            with contextlib.redirect_stderr(stderr):
+                normalize_function_references.normalize_xml_dir(str(xml_dir))
+            self.assertIn("Info: static-cross-file-reference remapped", stderr.getvalue())
+            self.assertIn('refid="index_usage"', (xml_dir / "index_8c.xml").read_text(encoding="utf-8"))
+
     def test_struct_split_by_platform_keeps_dependencies(self):
         linux, windows = "libsrc/map_linux.c", "libsrc/map_windows.c"
         self.generate(
@@ -2967,6 +3003,17 @@ class DependencyElementsTest(unittest.TestCase):
             (source, "3", '{"function":2,"macro":1}', '{"app":1,"file":2}', "1", "2"),
         )
 
+    def test_screen_script_has_no_unused_functions(self):
+        """画面のスクリプトに、定義だけで使われていない関数がない。"""
+        self.generate(file_xml("src/a.c", member_xml("function", "a", "a", ("src/a.c", 1), ("src/a.c", 1, 2))))
+        index_html = (self.output_dir / "index.html").read_text(encoding="utf-8")
+        script = "\n".join(re.findall(r"<script>(.*?)</script>", index_html, re.DOTALL))
+        # コメントに名前が残っているだけの関数も見つけるため、コメントの行を除く。
+        script = re.sub(r"^\s*//.*$", "", script, flags=re.MULTILINE)
+        names = re.findall(r"\bfunction\s+(\w+)\s*\(", script)
+        self.assertGreater(len(names), 200)
+        self.assertEqual([name for name in names if len(re.findall(r"\b{}\b".format(name), script)) == 1], [])
+
     def test_output_does_not_depend_on_hash_seed(self):
         """集合の順序に左右されず、同じ XML から同じデータを作る。"""
         source = "libsrc/a.c"
@@ -3068,6 +3115,7 @@ class IsDefinitionReferenceLineTest(unittest.TestCase):
 
 PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_interaction_probe.js"
 LARGE_LAYOUT_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_large_layout_probe.js"
+INTERRUPT_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_interrupt_probe.js"
 SCOPE_LAYOUT_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_scope_layout_probe.js"
 RESELECT_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_reselect_probe.js"
 FILE_RECLICK_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_file_reclick_probe.js"
@@ -5336,6 +5384,77 @@ class ReportScreenTest(unittest.TestCase):
             assert_packed(data["backToFile"], 329, 17, 7)
             self.assertLess(data["reset"]["moved"], 0.5)
             self.assertEqual(data["reset"]["collapsedLabelSizes"], [11])
+
+    def _generate_interrupt_report(self, temp_dir):
+        """要素が動いている間の操作を確かめるための、300 個以下と 300 個を超える選択があるレポートを作る。"""
+        def function(name, path, line, *targets):
+            return member_xml("function", name, name, (path, line), (path, line, line + 1),
+                              inner=references_xml(*[(target, target) for target in targets]))
+
+        hub, target, huge, limits = "libsrc/hub.c", "libsrc/target.c", "libsrc/huge.c", "libsrc/limits.c"
+        documents = [
+            # few と many は、箱の中に 1 個だけある要素である。
+            file_xml(hub, function("few", hub, 1, "many")),
+            file_xml(target, function("many", target, 1)),
+            file_xml(huge, *[function("huge_{:03d}".format(i), huge, i * 3 + 1, "many") for i in range(310)]),
+            file_xml(limits, member_xml("define", "LIMIT", "LIMIT", (limits, 1), (limits, 1),
+                                        inner="<initializer>{}</initializer>".format(ref_xml("few", "few")))),
+        ]
+        for index in range(3):
+            path = "libsrc/user_{}.c".format(index)
+            documents.append(file_xml(path, *[
+                function("user_{}_{}".format(index, i), path, i * 3 + 1, "few") for i in range(8)]))
+        xml_dir, output_dir = temp_dir / "xml", temp_dir / "report"
+        xml_dir.mkdir()
+        for name, content in documents:
+            write_xml(xml_dir, name, content)
+        generate_dependency_report.generate_report(xml_dir, output_dir, "interrupt")
+        return output_dir / "index.html"
+
+    def test_interrupted_layout(self):
+        """要素が動いている間に操作しても、配置が最後まで終わり、ほかのタブから戻るとマップが見える。"""
+        with tempfile.TemporaryDirectory() as temp_dir_text:
+            data = self._run_probe(INTERRUPT_PROBE_SCRIPT, self._generate_interrupt_report(Path(temp_dir_text)))
+
+        with self.subTest("選択を変えずに、ほかのタブから戻る"):
+            self.assertTrue(data["returnedWithoutSelection"])
+            self.assertTrue(data["returnedWithSelection"])
+
+        def assert_completed(state, selected, element_count):
+            self.assertTrue(state["caught"], msg=str(state))
+            self.assertTrue(state["isDone"], msg=str(state))
+            self.assertTrue(state["isVisibleAfterReturn"], msg=str(state))
+            self.assertEqual((state["selected"], state["elementCount"]), (selected, element_count), msg=str(state))
+            # 途中の位置に残った要素は、箱の中央に集まったままで重なる。
+            self.assertEqual(state["overlaps"], 0, msg=str(state))
+
+        with self.subTest("動いている要素を押すと、放した後に元の移動先まで動く"):
+            assert_completed(data["pressSelected"], "few", 26)
+            self.assertTrue(data["pressSelected"]["stopped"])
+            self.assertGreater(data["pressSelected"]["remaining"], 5)
+            self.assertLess(data["pressSelected"]["fromTarget"], 1)
+        with self.subTest("動いているほかの要素を押す"):
+            assert_completed(data["pressOther"], "user_1_3", 2)
+            self.assertTrue(data["pressOther"]["stopped"])
+        with self.subTest("配置の計算中に要素を押す"):
+            assert_completed(data["pressDuringLayout"], "few", 26)
+            self.assertTrue(data["pressDuringLayout"]["stopped"])
+        with self.subTest("300 個を超える選択に変わる要素を押すと、箱を並べ直す"):
+            assert_completed(data["pressMany"], "many", 312)
+            self.assertEqual(data["pressMany"]["hugeColumns"], 18)
+        with self.subTest("動いている要素をドラッグする"):
+            assert_completed(data["drag"], "few", 26)
+            # ドラッグした要素とは別の箱の要素も、止まった位置に残らず、配置し直される。
+            self.assertGreater(data["drag"]["movedAfterStop"], 5)
+        with self.subTest("動いている間に画像を保存すると、移動先の位置になる"):
+            assert_completed(data["save"], "few", 26)
+            self.assertGreater(data["save"]["remaining"], 5)
+            self.assertFalse(data["save"]["movingAfter"])
+            self.assertLess(data["save"]["fromTarget"], 1)
+        for name, selected, element_count in (
+                ("relayoutWhileMoving", "few", 26), ("relayoutDuringLayout", "few", 26), ("relayoutAfterKindChange", "", 0)):
+            with self.subTest("レイアウト再実行", name=name):
+                assert_completed(data[name], selected, element_count)
 
     def test_text_contrast(self):
         """文字と地の色の比が 4.5 以上、枠線と背景の比が 3 以上になる。"""

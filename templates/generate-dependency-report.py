@@ -62,7 +62,8 @@ def parse_int(value: Optional[str]) -> Optional[int]:
 
 def xml_files(xml_dir: Path) -> Iterable[Path]:
     for path in sorted(xml_dir.glob("*.xml")):
-        if path.name == "combine.xslt" or path.name.startswith("index"):
+        # 目次の 2 つだけを除く。index.c のようなソースの XML も、index で始まる名前になる。
+        if path.name in ("index.xml", "indexpage.xml"):
             continue
         yield path
 
@@ -4067,6 +4068,8 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   let overviewDraggingNodeIds = new Set();
   let overviewUserMovedNodePositions = new Map();
   let overviewElementGrabInterruptedLayout = false;
+  // 要素を押したために止めた動き。押しただけで動かさずに放したら、続きを行う。
+  let overviewInterruptedPositionAnimation = null;
   let overviewDeferredPositionAnimation = null;
   let overviewDragRevision = 0;
   let overviewSyncAfterDrag = false;
@@ -5480,8 +5483,11 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   function relayoutOverviewGraph() {{
     if (!overviewCy || overviewLayoutRunning) return;
     // 箱を並べ直している間と、元の位置へ戻す途中では、sync に任せて、覚えた位置を保つ。
-    if (overviewBoxHomePositions) {{
-      renderOverviewGraph({{ force: true, relayoutAll: true }});
+    // 選択や表示条件の反映の途中でも、sync に任せる。ここで計算を始めると、途中の反映が完了しない。
+    if (overviewBoxHomePositions || overviewActiveLayout || overviewPositionAnimation || !isOverviewRenderedSelectionCurrent()) {{
+      // 全体の配置が古いことにする。途中で割り込まれても、次の sync で計算し直す。
+      overviewLaidOutViewSignature = null;
+      renderOverviewGraph({{ force: true }});
       return;
     }}
     const layoutToken = ++overviewLayoutToken;
@@ -5854,7 +5860,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
 
   function buildOverviewSvg(scope) {{
     if (!overviewCy) return "";
-    stopOverviewPositionAnimation();
+    finishOverviewPositionAnimation();
     const bounds = svgElementBounds(scope);
     const width = Math.max(1, bounds.x2 - bounds.x1);
     const height = Math.max(1, bounds.y2 - bounds.y1);
@@ -5881,7 +5887,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
 
   function downloadOverviewPng(scope) {{
     if (!overviewCy) return;
-    stopOverviewPositionAnimation();
+    finishOverviewPositionAnimation();
     const safeCategory = safeFileNamePart(reportCategory);
     const suffix = scope === "full" ? "full" : "viewport";
     const colors = graphColors();
@@ -6752,6 +6758,15 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     parent.children().nodes().forEach((child) => overviewPendingRelayoutNodeIds.add(child.id()));
   }}
 
+  // 要素をドラッグすると、止めた動きの続きは行わない。途中の位置で止まった要素を、次の sync で並べ直す。
+  function markOverviewInterruptedAnimationNodes() {{
+    if (!overviewInterruptedPositionAnimation) return;
+    for (const id of overviewInterruptedPositionAnimation.targetPositions.keys()) {{
+      if (overviewCy.getElementById(id).data("parent")) overviewPendingRelayoutNodeIds.add(id);
+    }}
+    overviewInterruptedPositionAnimation = null;
+  }}
+
   function rememberOverviewUserMovedPositions(node) {{
     if (!overviewCy || !node || !node.length) return;
     for (const id of overviewNodeDragIds(node)) {{
@@ -6912,9 +6927,15 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     overviewPositionAnimation = null;
   }}
 
+  // 動いている途中なら、すぐに移動先へ移して終える。
+  function finishOverviewPositionAnimation() {{
+    if (overviewPositionAnimation) overviewPositionAnimation.finish();
+  }}
+
   function animateOverviewPositions(startPositions, targetPositions, opts) {{
     if (!overviewCy) return;
     stopOverviewPositionAnimation();
+    overviewInterruptedPositionAnimation = null;
     if (overviewElementGrabInterruptedLayout) {{
       const onComplete = opts && typeof opts.onComplete === "function" ? opts.onComplete : null;
       if (onComplete) onComplete();
@@ -7015,6 +7036,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       if (shouldFit) fitOverviewGraph();
       if (onComplete) onComplete();
     }};
+    overviewPositionAnimation.finish = () => frame(startedAt + duration);
     overviewPositionAnimation.frameId = raf(frame);
   }}
 
@@ -7063,13 +7085,6 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       .join(" ");
   }}
 
-  function overviewStateClasses(classes) {{
-    return classText(classes || "")
-      .split(/\\s+/)
-      .filter((name) => name && OVERVIEW_STATE_CLASSES.has(name))
-      .join(" ");
-  }}
-
   function overviewImmediateStateClasses(classes) {{
     return classText(classes || "")
       .split(/\\s+/)
@@ -7098,48 +7113,6 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     if (classes) result.classes = classes;
     if (element.position) result.position = {{ x: element.position.x, y: element.position.y }};
     return result;
-  }}
-
-  function seedOverviewInitialPositions(elements) {{
-    const rootNodes = elements.filter((element) => (
-      !isEdgeElement(element) && element.data && !element.data.parent
-    ));
-    if (rootNodes.length === 0) return;
-    const columns = Math.ceil(Math.sqrt(rootNodes.length));
-    const rows = Math.ceil(rootNodes.length / columns);
-    const gap = 220;
-    const rootPositions = new Map();
-    for (let index = 0; index < rootNodes.length; index++) {{
-      const node = rootNodes[index];
-      const column = index % columns;
-      const row = Math.floor(index / columns);
-      const position = {{
-        x: (column - (columns - 1) / 2) * gap,
-        y: (row - (rows - 1) / 2) * gap
-      }};
-      node.position = position;
-      rootPositions.set(node.data.id, position);
-    }}
-    const childCounts = new Map();
-    for (const element of elements) {{
-      if (isEdgeElement(element) || !element.data || !element.data.parent) continue;
-      childCounts.set(element.data.parent, (childCounts.get(element.data.parent) || 0) + 1);
-    }}
-    const childIndexes = new Map();
-    for (const element of elements) {{
-      if (isEdgeElement(element) || !element.data || !element.data.parent) continue;
-      const center = rootPositions.get(element.data.parent);
-      if (!center) continue;
-      const index = childIndexes.get(element.data.parent) || 0;
-      const count = childCounts.get(element.data.parent) || 1;
-      childIndexes.set(element.data.parent, index + 1);
-      const radius = 72 + Math.min(88, count * 5);
-      const angle = -Math.PI / 2 + (Math.PI * 2 * index) / count;
-      element.position = {{
-        x: center.x + Math.cos(angle) * radius,
-        y: center.y + Math.sin(angle) * radius
-      }};
-    }}
   }}
 
   async function seedOverviewInitialPositionsAsync(elements, token) {{
@@ -7408,7 +7381,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     const previousPositions = overviewNodePositions();
     const movingNodeIds = new Set();
     const anchorCenters = collectOverviewAnchorCenters(previousPositions, targetElements);
-    // 表示条件が変わったときは、いまの位置から全体の配置を計算し直す (「レイアウト再実行」と同じ動き)。
+    // 表示条件が変わったときと、「レイアウト再実行」を押したときは、いまの位置から全体の配置を計算し直す。
     // 途中で割り込まれた場合も、次の sync で計算し直す。
     const viewChanged = overviewLaidOutViewSignature !== viewSignature();
     // 要素の数が境の値を超える間は、箱を並べ直す。並べ直す前の位置は、最初の 1 回だけ覚える。
@@ -7651,8 +7624,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     }}
 
     const instantPositions = Boolean(opts && opts.hideDuringUpdate);
-    const relayoutAll = viewChanged || Boolean(opts && opts.relayoutAll);
-    if (willPack && (layoutNeeded || relayoutAll || !overviewBoxesPacked)) {{
+    if (willPack && (layoutNeeded || viewChanged || !overviewBoxesPacked)) {{
       if (opts) opts.layoutStarted = true;
       phaseCLayoutDone = false;
       // 並べ直した箱は元の位置へ戻すため、表示条件が変わっても、後で全体の配置を計算し直さない。
@@ -7662,7 +7634,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       return true;
     }}
 
-    if (relayoutAll && !willPack) {{
+    if (viewChanged && !willPack) {{
       if (opts) opts.layoutStarted = true;
       phaseCLayoutDone = false;
       const laidOutViewSignature = viewSignature();
@@ -7758,9 +7730,11 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     // overviewLayoutRunning と操作ロック/controls-inert が孤児化して固着する。差し替える側で
     // 明示的に解放する。
     if (overviewLayoutRunning) setOverviewLayoutRunning(false);
-    const interrupted = overviewPositionAnimation || overviewDeferredPositionAnimation;
+    const interrupted = overviewPositionAnimation || overviewDeferredPositionAnimation || overviewInterruptedPositionAnimation;
     const syncOpts = Object.assign(opts || {{}}, {{ interruptedTargets: interrupted ? interrupted.targetPositions : null }});
     overviewDeferredPositionAnimation = null;
+    // 要素を押して止めた動きは、この sync が引き継ぐ。要素を押して選択が変わると、放す前にここへ来る。
+    forgetOverviewGrabInterruption();
     stopOverviewPositionAnimation();
     stopOverviewActiveLayout();
     const completed = syncOverviewElementsCore(targetElements || buildOverviewElements(), syncOpts, token);
@@ -7778,6 +7752,11 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return Boolean(parent && parent.length && parent.grabbed());
   }}
 
+  function forgetOverviewGrabInterruption() {{
+    overviewElementGrabInterruptedLayout = false;
+    overviewInterruptedPositionAnimation = null;
+  }}
+
   function handleOverviewNodeGrab(node) {{
     if (isOverviewChildOfGrabbedBox(node)) return;
     // grab (mousedown) はタップでも発火する。ここでドラッグ集合へ登録すると、
@@ -7786,10 +7765,8 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     if (node && node.length && node.data("parent") && (overviewActiveLayout || overviewPositionAnimation)) {{
       if (overviewActiveLayout) stopOverviewActiveLayout();
       overviewDeferredPositionAnimation = null;
-      markOverviewElementLayoutInterrupted(node);
       overviewElementGrabInterruptedLayout = true;
-      // 箱を並べ直す途中か、戻す途中で止めた場合は、放した後に続きを行う。
-      if (overviewBoxHomePositions) overviewSyncAfterDrag = true;
+      overviewInterruptedPositionAnimation = overviewPositionAnimation;
       stopOverviewPositionAnimation();
       return;
     }}
@@ -7808,6 +7785,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     if (node && node.length && node.data("parent") && (overviewActiveLayout || overviewElementGrabInterruptedLayout)) {{
       stopOverviewActiveLayout();
       markOverviewElementLayoutInterrupted(node);
+      markOverviewInterruptedAnimationNodes();
       overviewSyncAfterDrag = true;
     }}
     rememberOverviewUserMovedPositions(node);
@@ -7840,9 +7818,16 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       animateOverviewPositions(deferred.startPositions, deferred.targetPositions, deferred.opts);
       return;
     }}
-    overviewElementGrabInterruptedLayout = false;
+    const wasInterrupted = overviewElementGrabInterruptedLayout;
+    const interruptedAnimation = overviewInterruptedPositionAnimation;
+    forgetOverviewGrabInterruption();
     overviewDeferredPositionAnimation = null;
-    if (!overviewSyncAfterDrag) return;
+    if (interruptedAnimation && !overviewSyncAfterDrag) {{
+      // 押しただけで動かさなかった場合は、いまの位置から、止めた動きの続きを行う。
+      animateOverviewPositions(overviewNodePositions(), interruptedAnimation.targetPositions, interruptedAnimation.opts);
+      return;
+    }}
+    if (!overviewSyncAfterDrag && !wasInterrupted) return;
     overviewSyncAfterDrag = false;
     runLatestOverviewSync({{ relayoutPending: true }}, buildOverviewElements());
   }}
@@ -8027,6 +8012,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     overviewLayoutInitialized = false;
     overviewLaidOutViewSignature = null;
     forgetOverviewBoxHomePositions();
+    forgetOverviewGrabInterruption();
     stopOverviewPositionAnimation();
     resetOverviewGraphAsync(token, opts || {{}});
   }}
@@ -8162,7 +8148,10 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
         setOverviewControlsInert(true);
         setOverviewGraphInteractionLocked(true);
       }}
-      if (!revealed && immediate && isOverviewSelectionPendingOrRendered()) {{
+      // いまの選択を反映済みか、反映の途中なら、マップを隠さずにそのまま見せる。前に戻ったときに隠した
+      // ままなら、反映が終わるのを待って見せる。
+      if (!revealed && isOverviewSelectionPendingOrRendered()) {{
+        if (overviewGraph.classList.contains("layout-relayouting")) scheduleOverviewRelayoutReveal();
         return;
       }}
       if (hideDuringUpdate && overviewCy && overviewCy.elements().length > 0) {{

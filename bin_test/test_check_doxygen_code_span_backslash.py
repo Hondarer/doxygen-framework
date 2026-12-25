@@ -114,6 +114,67 @@ class CheckDoxygenCodeSpanBackslashTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("OK:", result.stdout)
 
+    # バックスラッシュの直後に引用符があるコード スパンの例。Doxygen 1.17.0 の表示を確かめて決めた。
+    BROKEN_QUOTES = {
+        "後ろの引用符のコード スパン": (['本文 `"\\\\"` を `"/"` へ直します。'], ['`"\\\\"`']),
+        "後ろの本文の引用符": (['本文 `"\\\\"` と "語" です。'], ['`"\\\\"`']),
+        "同じコード スパンの後ろの引用符": (['本文 `"\\\\" + "/"` です。'], ['`"\\\\" + "/"`']),
+        "エスケープした引用符": (['本文 `"a\\"b"` です。'], ['`"a\\"b"`']),
+        "引用符で始まらないコード スパン": (['本文 `a\\"` と `"b"` です。'], ['`a\\"`']),
+        "続けて書いたもの": (['本文 `"\\\\"` と `"\\\\"` です。'], ['`"\\\\"`']),
+        "次の段落": (['本文 `"\\\\"` です。', "", '次 `"/"` です。'], ['`"\\\\"`']),
+        "次の箇条書き": (['- 項目 `"\\\\"` です。', '- 項目 `"/"` です。'], ['`"\\\\"`']),
+        "後ろのコマンド": (["@param[in] a 引数 `\"a\\\\\"` です。", '@return 値 `"b"` です。'], ['`"a\\\\"`']),
+        "後ろのコード": (['本文 `"\\\\"` です。', "", "@code{.c}", 'f("x");', "@endcode"], ['`"\\\\"`']),
+        "表の同じセル": (["| a | b |", "| --- | --- |", '| `"\\\\"` と `"/"` | x |'], ['`"\\\\"`']),
+    }
+    CORRECT_QUOTES = {
+        "後ろに引用符がない": ['本文 `"\\\\"` と `/` です。'],
+        "前だけに引用符がある": ['本文 `"/"` を `"\\\\"` へ直します。'],
+        "引用符の直前がバックスラッシュではない": ['本文 `"\\x"` と `"\\\\x"` と `"/"` です。'],
+        "一重の引用符": ["本文 `'\\\\'` を `'/'` へ直します。`\"/\"` です。"],
+        "表のほかのセル": ["| a | b |", "| --- | --- |", '| `"\\\\"` | `"/"` |', '| `"/"` | x |'],
+    }
+
+    def test_detects_quote_after_backslash_followed_by_quote(self):
+        for name, (body, spans) in self.BROKEN_QUOTES.items():
+            with self.subTest(name=name):
+                lines = ["/**", " *  @brief  要約。", " *", *[" *  " + line for line in body], " */", "void broken(int a);", ""]
+                header = self.write_file("broken.h", "\n".join(lines))
+
+                result = self.run_script(header)
+
+                self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                detected = [line for line in result.stdout.splitlines() if "検出: バックスラッシュの直後の引用符" in line]
+                self.assertEqual([line[line.index(" (") + 2:-1] for line in detected], spans, result.stdout)
+                line_number = next(index for index, line in enumerate(lines, 1) if spans[0] in line)
+                self.assertTrue(detected[0].startswith(f"{header}:{line_number}:"), result.stdout)
+
+    def test_allows_quote_after_backslash_shown_correctly(self):
+        for name, body in self.CORRECT_QUOTES.items():
+            with self.subTest(name=name):
+                header = self.write_file("correct.h", "\n".join(
+                    ["/**", " *  @brief  要約。", " *", *[" *  " + line for line in body], " */", "void correct(void);", ""]))
+
+                result = self.run_script(header)
+
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_brief_and_description_are_separate(self):
+        """要約と、それより後の説明は、Doxygen が別々に処理するため、引用符が組にならない。"""
+        for end_of_brief, expected in (
+                ([" *"], 0), ([" *  @param[in] a 引数。"], 0), ([" *  続き。"], 1), ([" *  @ref a の続き。"], 1)):
+            with self.subTest(end_of_brief=end_of_brief):
+                header = self.write_file("brief.h", "\n".join(
+                    ["/**", ' *  @brief  要約 `"\\\\"` です。', *end_of_brief, ' *  本文 `"/"` です。', " */", "void brief(int a);", ""]))
+
+                result = self.run_script(header)
+
+                self.assertEqual(result.returncode, expected, result.stdout + result.stderr)
+        # ピリオドと空白でも、要約が終わる。
+        header = self.write_file("period.h", '/** Use `"\\\\"`. See `"/"`. */\nvoid period(void);\n')
+        self.assertEqual(self.run_script(header).returncode, 0)
+
     def test_ignores_non_doxygen_comments_strings_and_verbatim_blocks(self):
         source = self.write_file(
             "ignored.c",

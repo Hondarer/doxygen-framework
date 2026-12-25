@@ -55,7 +55,8 @@ def xml_files(xml_dir: str) -> List[str]:
     result = []
     for path in sorted(glob.glob(os.path.join(xml_dir, "*.xml"))):
         base = os.path.basename(path)
-        if base.startswith("index") or base == "combine.xslt":
+        # 目次の 2 つだけを除く。index.c のようなソースの XML も、index で始まる名前になる。
+        if base in ("index.xml", "indexpage.xml"):
             continue
         result.append(path)
     return result
