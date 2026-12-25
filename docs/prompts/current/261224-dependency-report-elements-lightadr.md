@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-25 08:19:53 JST
+最終更新日時: 2026-12-25 14:01:38 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261224-dependency-report-elements-overview.md`、`261224-dependency-report-elements-discussion.md` (削除あり)
@@ -21,7 +21,7 @@
 | [LADR-005](#ladr-005-csv-の出力) | CSV の出力 | 2026-12-24 | [Q-017](261224-dependency-report-elements-discussion.md#q-017-csv-と-json-の出力) |
 | [LADR-006](#ladr-006-影響しうる範囲と-level) | 影響しうる範囲と level | 2026-12-24 | [Q-016](261224-dependency-report-elements-discussion.md#q-016-level-と分類の対象)、[Q-018](261224-dependency-report-elements-discussion.md#q-018-影響しうる範囲の区分)、[Q-019](261224-dependency-report-elements-discussion.md#q-019-level-の規則の一本化)、[Q-020](261224-dependency-report-elements-discussion.md#q-020-影響しうる範囲の表示の方法)、[Q-021](261224-dependency-report-elements-discussion.md#q-021-実際の影響の数の表示)、[Q-022](261224-dependency-report-elements-discussion.md#q-022-依存の深さに数える依存)、[Q-025](261224-dependency-report-elements-discussion.md#q-025-main-の影響しうる範囲)、[Q-026](261224-dependency-report-elements-discussion.md#q-026-c-の要素の影響しうる範囲) |
 | [LADR-007](#ladr-007-os-を横断した文書の生成) | OS を横断した文書の生成 | 2026-12-25 | [Q-032](261224-dependency-report-elements-discussion.md#q-032-読み飛ばされるソースの扱い)、[Q-033](261224-dependency-report-elements-discussion.md#q-033-doxygen-の定義を-os-の条件に効かせる方法)、[Q-034](261224-dependency-report-elements-discussion.md#q-034-1-つのファイルの中の-os-ごとの分岐)、[Q-035](261224-dependency-report-elements-discussion.md#q-035-文書の生成の設定を変える案件) |
-| [LADR-008](#ladr-008-多くの要素の並べ方) | 多くの要素の並べ方 | 2026-12-25 | [Q-037](261224-dependency-report-elements-discussion.md#q-037-多くの要素を表示するときの並べ方) |
+| [LADR-008](#ladr-008-多くの要素の並べ方) | 多くの要素の並べ方 | 2026-12-25 | [Q-037](261224-dependency-report-elements-discussion.md#q-037-多くの要素を表示するときの並べ方)、[Q-038](261224-dependency-report-elements-discussion.md#q-038-多くの要素を選んだときの箱の重なり) |
 
 ## LADR-001 ファイルとグループの見せ方
 
@@ -270,13 +270,16 @@ OS ごとの条件で囲まれたソースを Doxygen が読み飛ばすため�
 
 - cplat で最も多い `CPLAT_OK` は、880 個の要素から使われています。1 つ先の要素が 300 個を超えるのは、3,537 個のうち 5 個です。 ([Q-037](261224-dependency-report-elements-discussion.md#q-037-多くの要素を表示するときの並べ方) の Context)
 - 試作では、`CPLAT_OK` の選択に、位置を計算すると 6.3 秒から 8.9 秒、計算しないと 3.8 秒から 4.6 秒かかりました。 ([Q-037](261224-dependency-report-elements-discussion.md#q-037-多くの要素を表示するときの並べ方) の Context)
+- 箱は選ぶ前の位置のまま大きくなるため、`CPLAT_OK` を選ぶと、マップの中央で多くの箱が重なり、どのファイルから使われているかを読み取れません。 ([Q-038](261224-dependency-report-elements-discussion.md#q-038-多くの要素を選んだときの箱の重なり) の Context)
 
 ### 決定
 
 - 全体マップで 300 個を超える要素を表示するときは、要素の位置を計算せず、箱ごとに格子状に並べます。300 個以下の場合は、これまでと同じ並べ方です。
+- 300 個を超える要素を表示するときは、表示中の箱を、画面の縦横の比に合わせて、重ならないように並べ直します。選択を解除するか、300 個以下の要素を選ぶと、箱を元の位置へ戻します。
 
 ### 経緯
 
 | 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
 | --- | --- | --- | --- | --- |
 | 2026-12-25 08:19 | [Q-037](261224-dependency-report-elements-discussion.md#q-037-多くの要素を表示するときの並べ方) | A | なし | 新規に決定 |
+| 2026-12-25 14:01 | [Q-038](261224-dependency-report-elements-discussion.md#q-038-多くの要素を選んだときの箱の重なり) | C | なし | 箱の並べ直しと、元の位置へ戻す動作を追加 |
