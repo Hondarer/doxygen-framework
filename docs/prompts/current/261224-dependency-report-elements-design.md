@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 最終仕様 (design)
-最終更新日時: 2026-12-25 17:21:00 JST
+最終更新日時: 2026-12-25 18:06:03 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261224-dependency-report-elements-overview.md`、`261224-dependency-report-elements-discussion.md`、`261224-dependency-report-elements-lightadr.md` (削除あり)
@@ -1249,7 +1249,7 @@ Table: 以前からある問題の修正
 - **`PREDEFINED`**: OS のマクロを Doxygen の設定に書かない。OS のマクロの定義は `platform.h` の 1 か所のままとする。
 - **共通の設定**: `framework/doxyfw/Doxyfile` と、`run_doxyfw_make.sh` が公開ヘッダーの説明の欠落を調べる実行の設定は変えない。
 - **再生成の判定**: `INCLUDE_PATH` で参照する cplat のヘッダーは、ほかの app の再生成の判定に加えない。加えると、cplat のヘッダーを変えるたびに、cplat を使う 8 つの app の文書を作り直すことになる。`platform.h` の OS のマクロの定義を変えたときは、各 app で `make clean` の後に `make doxy` を実行する。CI は毎回すべてを生成する。
-- **生成の順序**: `makefile`、XML を補正する `templates/normalize-function-references.py`、Doxybook2 のテンプレートは変えない。
+- **生成の順序**: `makefile`、Doxybook2 のテンプレートは変えない。XML を補正する `templates/normalize-function-references.py` は、読み飛ばす XML の条件 (「確認中に見つかった問題の修正」を参照) のほかは変えない。
 - **呼び出しの分類の規則**: 分類の名前と条件は変えない。
 - **`dependency-data.js` の形**: `window.DoxyfwDependencyData = ...;` の形を保つ。動的発行の処理は変えない。
 
