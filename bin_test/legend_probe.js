@@ -51,6 +51,15 @@ async function readLegend(page) {
     const scopeHeading = sections.find((heading) => heading.textContent.indexOf('範囲') !== -1);
     const macro = body.querySelector('polygon');
     const count = body.querySelector('svg line ~ text');
+    // 線の見本を [説明、左の端の印、右の端の印] の並びで読む。左の端が使う側である。
+    const lines = Array.from(body.querySelectorAll('li')).filter((item) => item.querySelector('line')).map((item) => {
+      const tips = Array.from(item.querySelectorAll('polygon')).map((polygon) => polygon.getAttribute('points').split(' '));
+      const markAt = (x) => {
+        const tip = tips.find((points) => points[0] === x + ',12');
+        return tip ? (tip.length === 3 ? 'triangle' : 'diamond') : 'none';
+      };
+      return [item.textContent.trim(), markAt(2), markAt(62)];
+    });
     return {
       hidden: legend.hidden,
       pressed: document.getElementById('overviewLegendToggle').getAttribute('aria-pressed'),
@@ -64,6 +73,7 @@ async function readLegend(page) {
       figureCount: body.querySelectorAll('li > svg').length,
       scopeWidths: scopeHeading ? widthsOf(scopeHeading) : [],
       macroFill: macro ? macro.getAttribute('fill') : '',
+      lines,
       countText: count ? count.textContent : '',
       countFill: count ? count.getAttribute('fill') : '',
       countBackground: count ? count.previousElementSibling.getAttribute('fill') : ''

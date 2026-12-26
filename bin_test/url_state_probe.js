@@ -73,8 +73,8 @@ async function run(reportPath, elementId, filePath) {
     let page = await newReportPage(browser, baseUrl + '#tab=overview&el=' + encodedId, errors);
     await sleep(400);
     const elementScenario = await pageState(page);
-    const edgeIds = await page.evaluate(() => window.depReportOverviewTestApi.boxEdgeIds());
-    const edgeKey = edgeIds[0] || '';
+    const edgeKeys = await page.evaluate(() => window.depReportOverviewTestApi.boxEdgeKeys());
+    const edgeKey = edgeKeys[0] || '';
     const edgeValue = edgeHashValue(edgeKey);
     await page.close();
 

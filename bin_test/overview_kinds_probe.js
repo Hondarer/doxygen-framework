@@ -75,7 +75,7 @@ async function readMap(page) {
     return {
       boxes: boxes.slice().sort(),
       boxEdges: edges.filter((id) => id.indexOf('\n') !== -1 && id.indexOf('parent\n') !== 0)
-        .map((id) => id.split('\n').concat(api.styleOf(id, ['label']).label)).sort(),
+        .map((id) => id.split('\n').slice(0, 2).concat(api.styleOf(id, ['label']).label)).sort(),
       parentEdges: edges.filter((id) => id.indexOf('parent\n') === 0).map((id) => id.split('\n').slice(1)),
       elements: api.elementIds(),
       elementEdges: edges.filter((id) => id.indexOf('->') !== -1),
@@ -146,6 +146,7 @@ async function readStyles(page, ids) {
   result.outlineOfOthers = number((await styleOf(ids.helper, ['outline-width']))['outline-width']);
   result.relations.call = await lineOf('api_open', 'helper');
   result.relations.use = await lineOf('api_open', 'mode');
+  result.relations.relay = await lineOf('api_open', 'API_ABORT');
   result.relations.contain = await lineOf('ctx', 'mode');
   result.shapes.function = await shapeOf('api_open');
   result.shapes.macro = await shapeOf('API_ABORT');

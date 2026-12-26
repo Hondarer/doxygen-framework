@@ -3116,6 +3116,7 @@ class IsDefinitionReferenceLineTest(unittest.TestCase):
 PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_interaction_probe.js"
 LARGE_LAYOUT_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_large_layout_probe.js"
 INTERRUPT_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_interrupt_probe.js"
+ARROW_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_arrow_probe.js"
 SCOPE_LAYOUT_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_scope_layout_probe.js"
 RESELECT_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_reselect_probe.js"
 FILE_RECLICK_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_file_reclick_probe.js"
@@ -5071,8 +5072,9 @@ class ReportScreenTest(unittest.TestCase):
             self.assertEqual(styles["outline"], {"width": 3, "offset": 3})
             self.assertEqual(styles["outlineOfOthers"], 0)
             self.assertEqual(styles["relations"], {
-                "call": ["solid", "none", "triangle"], "use": ["dashed", "none", "triangle"],
-                "contain": ["solid", "diamond", "triangle"], "define": ["dotted", "none", "triangle"],
+                "call": ["solid", "none", "triangle"], "use": ["dashed", "triangle", "none"],
+                "contain": ["solid", "diamond", "none"], "define": ["dotted", "triangle", "none"],
+                "relay": ["dashed", "none", "triangle"],
             })
             self.assertEqual(styles["shapes"], {
                 "function": "ellipse", "macro": "hexagon", "constant": "rectangle", "variable": "round-rectangle",
@@ -5153,7 +5155,18 @@ class ReportScreenTest(unittest.TestCase):
         self.assertAlmostEqual(opened["rect"]["right"], opened["map"]["right"] - 10, delta=1)
         self.assertAlmostEqual(opened["rect"]["top"], opened["map"]["top"] + 10, delta=1)
         self.assertEqual(opened["headings"], [
-            "要素の種類", "関数の色 (呼び出しの分類)", "循環", "影響しうる範囲 (枠線の太さ)", "要素の間の線", "箱の間の線", "そのほか"])
+            "要素の種類", "関数の色 (呼び出しの分類)", "循環", "影響しうる範囲 (枠線の太さ)",
+            "要素の間の線 (左が使う側)", "箱の間の線 (左が使う側、数字は件数)", "そのほか"])
+        self.assertEqual(opened["lines"], [
+            ["呼び出し (矢印は呼び出し先)", "none", "triangle"],
+            ["使用 (矢印は使う側)", "triangle", "none"],
+            ["内包 (ひし形は使う側)", "diamond", "none"],
+            ["定義 (矢印は使う側)", "triangle", "none"],
+            ["中継のマクロの使用 (矢印はマクロ)", "none", "triangle"],
+            ["3呼び出し (中継のマクロの使用を含む)", "none", "triangle"],
+            ["3呼び出し以外 (矢印は使う側)", "triangle", "none"],
+            ["グループの親子", "none", "none"],
+        ])
         self.assertEqual(opened["itemCount"], opened["figureCount"])
         self.assertEqual(opened["scopeWidths"], ["1", "2", "3", "5"])
         self.assertAlmostEqual(data["dragged"]["rect"]["left"], opened["rect"]["left"] - 200, delta=1)
@@ -5384,6 +5397,99 @@ class ReportScreenTest(unittest.TestCase):
             assert_packed(data["backToFile"], 329, 17, 7)
             self.assertLess(data["reset"]["moved"], 0.5)
             self.assertEqual(data["reset"]["collapsedLabelSizes"], [11])
+
+    def _generate_arrow_report(self, temp_dir):
+        """4 種類の関係、中継のマクロ、種類が混ざる循環と、呼び出しとそれ以外が混ざる箱の組があるレポートを作る。"""
+        def function(name, path, line, *targets):
+            return member_xml("function", name, name, (path, line), (path, line, line + 1),
+                              inner=references_xml(*[(target, target) for target in targets]))
+
+        def macro(name, path, line, *targets):
+            return member_xml("define", name, name, (path, line), (path, line), inner="<initializer>{}</initializer>".format(
+                "".join(ref_xml(target, target) for target in targets)))
+
+        def constant(name, path, line, *targets, **attributes):
+            return member_xml("variable", name, name, (path, line), (path, line, line + 1), **attributes,
+                              inner="<type>const int</type><initializer>{}</initializer>".format(
+                                  "".join(ref_xml(target, target) for target in targets)))
+
+        # src/a.c と src/b.h の間には、a.c から b.h への呼び出しと使用、b.h から a.c への使用がある。
+        # src/d.c から src/b.h へは、中継のマクロの使用だけがある。
+        a, b, c, d = "src/a.c", "src/b.h", "src/c.c", "src/d.c"
+        documents = [
+            file_xml(a, function("user", a, 1, "callee", "limit", "relay"), function("caller", a, 5, "callee"),
+                     constant("a_limit", a, 9)),
+            file_xml(b, function("callee", b, 1, "a_limit"), macro("limit", b, 5), macro("relay", b, 6, "deep"),
+                     member_xml("enum", "mode", "mode", (b, 7), (b, 7, 8))),
+            file_xml(d, function("remote", d, 1, "relay")),
+            file_xml(c, function("deep", c, 1, "limit"), constant("table", c, 5, "deep"), constant("sizes", c, 25, "limit"),
+                     # 循環の中に、呼び出し、使用、定義が混ざる。
+                     function("loop_a", c, 11, "loop_b"), function("loop_b", c, 14, "loop_table"), constant("loop_table", c, 17, "loop_a")),
+            ("structrecord.xml", compound_xml("struct", "record", "record", "<sectiondef>{}</sectiondef>".format(
+                member_xml("variable", "record_mode", "mode", (c, 21), (c, 21), inner="<type>{}</type>".format(ref_xml("mode", "mode")))),
+                (c, 20), (c, 20, 22))),
+        ]
+        xml_dir, output_dir = temp_dir / "xml", temp_dir / "report"
+        xml_dir.mkdir()
+        for name, content in documents:
+            write_xml(xml_dir, name, content)
+        generate_dependency_report.generate_report(xml_dir, output_dir, "arrow")
+        return output_dir / "index.html"
+
+    def test_arrow_directions(self):
+        """呼び出しは呼び出し先へ、それ以外は宣言から使う側へ矢印を向ける。"""
+        with tempfile.TemporaryDirectory() as temp_dir_text:
+            data = self._run_probe(ARROW_PROBE_SCRIPT, self._generate_arrow_report(Path(temp_dir_text)))
+
+        def svg_arrows(edges):
+            return sorted([*edge[:3], edge[4] != "none", edge[5] != "none"] for edge in edges)
+
+        a, b, c, d = "src/a.c", "src/b.h", "src/c.c", "src/d.c"
+        call, use = ["solid", "none", "triangle"], ["dashed", "triangle", "none"]
+        relay, define, contain = ["dashed", "none", "triangle"], ["dotted", "triangle", "none"], ["solid", "diamond", "none"]
+        with self.subTest("箱の間の線は、呼び出しとそれ以外で分ける"):
+            # 中継のマクロの使用は、呼び出しの線に入る。
+            box_edges = [
+                [a, b, "1", *use], [a, b, "3", *call], [b, a, "1", *use], [b, c, "1", *call], [c, b, "3", *use], [d, b, "1", *call]]
+            self.assertEqual(data["boxEdges"], box_edges)
+            # 3 桁の件数の文字と、その地の幅より離れる。
+            self.assertGreater(data["labelDistance"], 21)
+            for scope in ("full", "viewport"):
+                self.assertEqual(data["boxSvg"][scope]["edges"], svg_arrows(box_edges), msg=scope)
+                self.assertEqual(data["boxSvg"][scope]["paths"], len(box_edges), msg=scope)
+        with self.subTest("関数だけの表示では、呼び出しの線だけになる"):
+            self.assertEqual(data["functionsOnly"], [[a, b, "2", *call], [a, c, "1", *call], [d, c, "1", *call]])
+        with self.subTest("配置の計算には、線を分ける前と同じ 1 本の線を使う"):
+            self.assertEqual(data["layoutEdges"], [[a, b, 4], [b, a, 1], [b, c, 1], [c, b, 3], [d, b, 1]])
+        with self.subTest("分けた線のどちらを押しても、URL から開いても、2 つの箱の間の依存を選択する"):
+            for name, state in (("call", data["taps"]["call"]), ("others", data["taps"]["others"]), ("fromUrl", data["fromUrl"])):
+                self.assertEqual((state["selected"], state["muted"]), (["1", "3"], 4), msg=name)
+                self.assertEqual(state["detail"], ["src/a.c src", "src/b.h src", "4 (呼び出し 2、使用 2)"], msg=name)
+                self.assertEqual(state["sections"], {
+                    "呼び出し": ["caller -> callee", "user -> callee"], "使用": ["limit -> user", "user -> relay"]}, msg=name)
+                self.assertTrue(state["hash"].endswith("&edge=src%2Fa.c~src%2Fb.h"), msg=state["hash"])
+                self.assertEqual(state["sameColors"], state["total"], msg=name)
+            self.assertEqual(data["dark"]["sameColors"], data["dark"]["total"])
+        with self.subTest("詳細の欄とコピーした文の要素の組は、マップの矢印と同じ向きになる"):
+            self.assertEqual(data["fromUrl"]["copied"], ["caller -> callee", "user -> callee", "limit -> user", "user -> relay"])
+            self.assertEqual(data["othersOnly"]["detail"][2], "3 (使用 1、内包 1、定義 1)")
+            self.assertEqual(data["othersOnly"]["sections"], {
+                "使用": ["limit -> deep"], "内包": ["record ◆- mode"], "定義": ["limit -> sizes"]})
+            self.assertEqual(data["othersOnly"]["copied"], ["limit -> deep", "record ◆- mode", "limit -> sizes"])
+        with self.subTest("要素の間の線"):
+            expected = {
+                "user": [["user", "callee", "", *call], ["user", "limit", "", *use], ["user", "relay", "", *relay]],
+                "relay": [["relay", "deep", "", *call], ["remote", "relay", "", *relay], ["user", "relay", "", *relay]],
+                "table": [["table", "deep", "", *define]],
+                "record": [["record", "mode", "", *contain]],
+                "loop_a": [
+                    ["loop_a", "loop_b", "", *call], ["loop_b", "loop_table", "", *use], ["loop_table", "loop_a", "", *define]],
+            }
+            for element, edges in expected.items():
+                self.assertEqual(data["elementEdges"][element], edges, msg=element)
+                self.assertEqual(data["elementSvg"][element], svg_arrows(edges), msg=element)
+        with self.subTest("マクロを隠すと、呼び出し先への線になる"):
+            self.assertEqual(data["macrosHidden"], [["user", "callee", "", *call], ["user", "deep", "", *call]])
 
     def _generate_interrupt_report(self, temp_dir):
         """要素が動いている間の操作を確かめるための、300 個以下と 300 個を超える選択があるレポートを作る。"""

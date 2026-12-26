@@ -74,7 +74,7 @@ async function readMap(page) {
     return {
       boxes: boxes.slice().sort(),
       boxEdges: edges.filter((id) => id.indexOf('\n') !== -1 && id.indexOf('parent\n') !== 0)
-        .map((id) => id.split('\n').concat(api.styleOf(id, ['label']).label)).sort(),
+        .map((id) => id.split('\n').slice(0, 2).concat(api.styleOf(id, ['label']).label)).sort(),
       parentEdges: edges.filter((id) => id.indexOf('parent\n') === 0).map((id) => id.split('\n').slice(1)),
       elements: api.elementIds(),
       elementEdges: edges.filter((id) => id.indexOf('->') !== -1),

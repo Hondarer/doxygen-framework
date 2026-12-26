@@ -3904,17 +3904,29 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     {{ value: "module", label: "モジュール内" }},
     {{ value: "file", label: "ファイル内" }}
   ];
+  // arrow は、マップの線の矢印を付ける側である。"used" は使われる側、"user" は使う側に付け、
+  // 空文字列では付けない。呼び出しは呼び出し先へ、それ以外は宣言から使う側へ向ける。
+  // 内包は、使う側のひし形だけで向きを示す。
   const EDGE_RELATIONS = [
-    {{ value: "call", label: "呼び出し" }},
-    {{ value: "use", label: "使用" }},
-    {{ value: "contain", label: "内包" }},
-    {{ value: "define", label: "定義" }}
+    {{ value: "call", label: "呼び出し", arrow: "used", note: "矢印は呼び出し先" }},
+    {{ value: "use", label: "使用", arrow: "user", note: "矢印は使う側" }},
+    {{ value: "contain", label: "内包", arrow: "", note: "ひし形は使う側" }},
+    {{ value: "define", label: "定義", arrow: "user", note: "矢印は使う側" }}
+  ];
+  // 中継のマクロ (中身から関数を呼び出すマクロ) への線の矢印。関係の種類によらず、マクロに付ける。
+  // 使う側、マクロ、呼び出し先の順に、呼び出しの流れを矢印に沿ってたどれる。
+  const RELAY_MACRO_EDGE = {{ arrow: "used", note: "矢印はマクロ" }};
+  // 2 つの箱の間の線を、関係の種類で分ける。組ごとに 1 本の線になる。
+  // 中継のマクロへの線は、箱を開く前と後で向きが変わらないように、矢印の向きが同じ組に入れる。
+  const BOX_EDGE_GROUPS = [
+    {{ value: "call", relations: ["call"], arrow: "used", isDashed: false, label: "呼び出し (中継のマクロの使用を含む)" }},
+    {{ value: "use", relations: ["use", "contain", "define"], arrow: "user", isDashed: true, label: "呼び出し以外 (矢印は使う側)" }}
   ];
   const labelsOf = (items) => new Map(items.map((item) => [item.value, item.label]));
   const orderOf = (items) => new Map(items.map((item, index) => [item.value, index]));
   const kindLabels = labelsOf(ELEMENT_KINDS);
   const scopeLabels = labelsOf(ELEMENT_SCOPES);
-  const relationLabels = labelsOf(EDGE_RELATIONS);
+  const relationArrows = new Map(EDGE_RELATIONS.map((relation) => [relation.value, relation.arrow]));
   const kindOrder = orderOf(ELEMENT_KINDS);
   const scopeOrder = orderOf(ELEMENT_SCOPES);
 
@@ -4269,6 +4281,59 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return edges.some(connects) || macroEdges.some(connects);
   }}
 
+  // 使う側と使われる側の箱が同じ依存を、BOX_EDGE_GROUPS の組ごとの線にする。
+  // 線のデータは表示条件が同じ間は変わらないため、マップの更新のたびには作らない。
+  function boxEdgeLines(pair) {{
+    const lines = [];
+    const groups = pair.edges.map(boxEdgeGroupOf);
+    for (const group of BOX_EDGE_GROUPS) {{
+      const count = groups.filter((item) => item === group).length;
+      if (count === 0) continue;
+      const id = group === BOX_EDGE_GROUPS[0] ? pair.key : pair.key + "\\n" + group.value;
+      lines.push({{
+        id,
+        key: pair.key,
+        from: pair.from,
+        to: pair.to,
+        classes: edgeArrowClass(group.arrow) + (group.isDashed ? " dep-box-edge-dashed" : ""),
+        data: {{
+          id,
+          source: pair.from,
+          target: pair.to,
+          kind: "box-edge",
+          boxEdgeKey: pair.key,
+          label: String(count),
+          weight: count,
+          // 配置は、線を分ける前と同じく、2 つの箱の間のすべての件数を持つ 1 本の線として計算する。
+          layoutWeight: pair.edges.length,
+          isExtra: lines.length > 0
+        }}
+      }});
+    }}
+    return lines;
+  }}
+
+  function boxEdgeGroupOf(edge) {{
+    if (isRelayMacroEdge(edge)) {{
+      return BOX_EDGE_GROUPS.find((group) => group.arrow === RELAY_MACRO_EDGE.arrow) || BOX_EDGE_GROUPS[0];
+    }}
+    return BOX_EDGE_GROUPS.find((group) => group.relations.includes(edge.relation));
+  }}
+
+  function isRelayMacroEdge(edge) {{
+    return byId.get(edge.to).isMacroRelay;
+  }}
+
+  // 要素の間の線の矢印を付ける側。
+  function edgeArrowOf(edge) {{
+    return isRelayMacroEdge(edge) ? RELAY_MACRO_EDGE.arrow : relationArrows.get(edge.relation);
+  }}
+
+  function edgeArrowClass(arrow) {{
+    if (arrow === "used") return "dep-arrow-used";
+    return arrow === "user" ? "dep-arrow-user" : "dep-arrow-none";
+  }}
+
   function overviewBoxModel() {{
     if (overviewBoxModelCache) return overviewBoxModelCache;
     const members = new Map();
@@ -4294,21 +4359,10 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       if (current) {{
         current.edges.push(edge);
       }} else {{
-        edgeByKey.set(key, {{ id: key, from, to, edges: [edge] }});
+        edgeByKey.set(key, {{ key, from, to, edges: [edge] }});
       }}
     }}
-    const boxEdges = Array.from(edgeByKey.values()).sort((a, b) => (a.id < b.id ? -1 : 1));
-    // 線のデータは表示条件が同じ間は変わらないため、ここで 1 回だけ作る。
-    for (const edge of boxEdges) {{
-      edge.data = {{
-        id: edge.id,
-        source: edge.from,
-        target: edge.to,
-        kind: "box-edge",
-        label: String(edge.edges.length),
-        weight: edge.edges.length
-      }};
-    }}
+    const boxEdges = Array.from(edgeByKey.values()).sort((a, b) => (a.key < b.key ? -1 : 1)).flatMap(boxEdgeLines);
     overviewBoxModelCache = {{ boxIds, boxIdSet: new Set(boxIds), members, edges: boxEdges, edgeByKey, parentEdges }};
     return overviewBoxModelCache;
   }}
@@ -5174,6 +5228,10 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
           "border-color": colors.mutedGroupBorder
         }}
       }},
+      // 線の始点は使う側、終点は使われる側である。矢印を付ける側だけを変える。
+      {{ selector: ".dep-arrow-user", style: {{ "source-arrow-shape": "triangle", "target-arrow-shape": "none" }} }},
+      {{ selector: ".dep-arrow-none", style: {{ "target-arrow-shape": "none" }} }},
+      {{ selector: ".dep-box-edge-dashed", style: {{ "line-style": "dashed" }} }},
       {{ selector: ".dep-relation-use", style: {{ "line-style": "dashed" }} }},
       {{ selector: ".dep-relation-contain", style: {{ "source-arrow-shape": "diamond" }} }},
       {{ selector: ".dep-relation-define", style: {{ "line-style": "dotted" }} }},
@@ -5530,15 +5588,17 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       (isSelected ? svgShape(shape, 32, 15, 40, 26, outline) : "") + "</svg>";
   }}
 
+  // 線の見本。左の端が使う側、右の端が使われる側である。
   function legendEdgeSvg(color, width, dashArray, options) {{
     const y = 12;
     const attributes = " stroke=\\"" + escapeXml(color) + "\\" stroke-width=\\"" + width + "\\"";
-    const start = options.diamond ? 14 : 2;
-    const end = options.arrow ? 54 : 62;
+    const start = options.diamond ? 14 : (options.arrow === "user" ? 10 : 2);
+    const end = options.arrow === "used" ? 54 : 62;
     return "<svg width=\\"64\\" height=\\"24\\" viewBox=\\"0 0 64 24\\" aria-hidden=\\"true\\">" +
       "<line x1=\\"" + start + "\\" y1=\\"" + y + "\\" x2=\\"" + end + "\\" y2=\\"" + y + "\\"" + attributes + (dashArray ? " stroke-dasharray=\\"" + dashArray + "\\"" : "") + "/>" +
       (options.diamond ? "<polygon points=\\"2,12 8,8 14,12 8,16\\" fill=\\"" + escapeXml(color) + "\\"/>" : "") +
-      (options.arrow ? "<polygon points=\\"62,12 53,7 53,17\\" fill=\\"" + escapeXml(color) + "\\"/>" : "") +
+      (options.arrow === "used" ? "<polygon points=\\"62,12 53,7 53,17\\" fill=\\"" + escapeXml(color) + "\\"/>" : "") +
+      (options.arrow === "user" ? "<polygon points=\\"2,12 11,7 11,17\\" fill=\\"" + escapeXml(color) + "\\"/>" : "") +
       (options.label
         ? "<rect x=\\"22\\" y=\\"4\\" width=\\"16\\" height=\\"16\\" fill=\\"" + escapeXml(graphColors().labelBackground) + "\\"/>" + svgText(options.label, 30, 13, 11, graphColors().text, "middle")
         : "") + "</svg>";
@@ -5549,12 +5609,11 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     if (!legend || legend.hidden) return;
     const c = graphColors();
     const widths = SCOPE_BORDER_WIDTHS;
-    const relationSvg = {{
-      call: legendEdgeSvg(c.edge, 1.6, "", {{ arrow: true }}),
-      use: legendEdgeSvg(c.edge, 1.6, "6 3", {{ arrow: true }}),
-      contain: legendEdgeSvg(c.edge, 1.6, "", {{ arrow: true, diamond: true }}),
-      define: legendEdgeSvg(c.edge, 1.6, "1.6 2.6", {{ arrow: true }})
-    }};
+    const relationDashes = {{ call: "", use: "6 3", contain: "", define: "1.6 2.6" }};
+    const relationItem = (relation) => [
+      legendEdgeSvg(c.edge, 1.6, relationDashes[relation.value], {{ arrow: relation.arrow, diamond: relation.value === "contain" }}),
+      relation.label + " (" + relation.note + ")"
+    ];
     const sections = [
       ["要素の種類", [
         [legendNodeSvg("ellipse", c.leafBackground, c.leafBorder, 1), "関数 (色は下の「関数の色」)"],
@@ -5576,11 +5635,14 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       ["影響しうる範囲 (枠線の太さ)", ELEMENT_SCOPES.slice().reverse().map((scope) => (
         [legendNodeSvg("ellipse", c.leafBackground, c.leafBorder, widths[scope.value]), scope.label]
       ))],
-      ["要素の間の線", EDGE_RELATIONS.map((relation) => [relationSvg[relation.value], relation.label])],
-      ["箱の間の線", [
-        [legendEdgeSvg(c.edge, 2, "", {{ arrow: true, label: "3" }}), "依存をまとめた線 (数字は件数)"],
+      ["要素の間の線 (左が使う側)", EDGE_RELATIONS.map(relationItem).concat([
+        [legendEdgeSvg(c.edge, 1.6, relationDashes.use, {{ arrow: RELAY_MACRO_EDGE.arrow }}), "中継のマクロの使用 (" + RELAY_MACRO_EDGE.note + ")"]
+      ])],
+      ["箱の間の線 (左が使う側、数字は件数)", BOX_EDGE_GROUPS.map((group) => (
+        [legendEdgeSvg(c.edge, 2, group.isDashed ? "6 3" : "", {{ arrow: group.arrow, label: "3" }}), group.label]
+      )).concat([
         [legendEdgeSvg(c.groupEdge, GROUP_PARENT_EDGE_WIDTH, GROUP_PARENT_DASH_PATTERN.join(" "), {{}}), "グループの親子"]
-      ]],
+      ])],
       ["そのほか", [
         ["<svg width=\\"64\\" height=\\"30\\" viewBox=\\"0 0 64 30\\" aria-hidden=\\"true\\">" + svgText("⇢ 名前", 32, 15, 13, c.text, "middle") + "</svg>", "中継のマクロ (中身から関数を呼び出す)"],
         [legendNodeSvg("ellipse", c.leafBackground, c.leafBorder, 1, true), "選択中の要素と箱"]
@@ -5796,6 +5858,41 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return "<polygon points=\\"" + points + "\\" fill=\\"" + escapeXml(fill) + "\\" opacity=\\"" + escapeXml(opacity) + "\\"/>";
   }}
 
+  // 使う側のひし形。先端を point に置き、other の向きへ伸ばす。
+  function svgDiamond(other, point, size, fill, opacity) {{
+    const angle = Math.atan2(point.y - other.y, point.x - other.x);
+    const along = {{ x: Math.cos(angle) * size / 2, y: Math.sin(angle) * size / 2 }};
+    const points = [
+      point.x, point.y,
+      point.x - along.x - along.y * 0.7, point.y - along.y + along.x * 0.7,
+      point.x - along.x * 2, point.y - along.y * 2,
+      point.x - along.x + along.y * 0.7, point.y - along.y - along.x * 0.7
+    ].map((value) => Number(value).toFixed(2)).join(" ");
+    return "<polygon points=\\"" + points + "\\" fill=\\"" + escapeXml(fill) + "\\" opacity=\\"" + escapeXml(opacity) + "\\"/>";
+  }}
+
+  // 線の端の矢印かひし形。other は、端の向きを決める、線のもう一方の点である。
+  function svgEdgeEnd(edge, side, other, point, size, fill, opacity) {{
+    const shape = graphStyleValue(edge, side + "-arrow-shape", "none");
+    if (shape === "triangle") return svgArrow(other, point, size, fill, opacity);
+    return shape === "diamond" ? svgDiamond(other, point, size, fill, opacity) : "";
+  }}
+
+  // マップに描いた線の両端、曲げる点、真ん中の位置。scope が viewport の場合は、画面での位置にする。
+  function svgEdgeGeometry(edge, scope) {{
+    const zoom = overviewCy.zoom();
+    const pan = overviewCy.pan();
+    const place = (point) => (scope === "viewport" ? {{ x: point.x * zoom + pan.x, y: point.y * zoom + pan.y }} : point);
+    // 2 つの箱か要素の間に線が 1 本だけなら、線は曲がらず、曲げる点がない。
+    const controls = edge.controlPoints() || [];
+    return {{
+      start: place(edge.sourceEndpoint()),
+      end: place(edge.targetEndpoint()),
+      middle: place(edge.midpoint()),
+      control: controls.length > 0 ? place(controls[0]) : null
+    }};
+  }}
+
   function svgNode(node, scope) {{
     const point = svgPoint(node, scope);
     const box = svgBox(node, scope);
@@ -5819,18 +5916,31 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     const source = edge.source();
     const target = edge.target();
     if (!source.length || !target.length) return "";
-    const start = svgPoint(source, scope);
-    const end = svgPoint(target, scope);
+    // 同じ箱の間の 2 本の線は、曲げて離してある。マップに描いた位置を使い、重ならないようにする。
+    const {{ start, end, middle, control }} = svgEdgeGeometry(edge, scope);
     const stroke = graphStyleValue(edge, "line-color", "#94a3b8");
     const strokeWidth = Math.max(1, graphStyleNumber(edge, "width", 1));
     const opacity = graphStyleValue(edge, "opacity", "1");
-    const midX = (start.x + end.x) / 2;
-    const midY = (start.y + end.y) / 2;
+    const arrowSize = Math.max(7, strokeWidth + 6);
+    const midX = middle.x;
+    const midY = middle.y;
     const label = edge.data("label");
     const fontSize = graphStyleNumber(edge, "font-size", 10);
     const color = graphStyleValue(edge, "color", "#111827");
-    return "<line x1=\\"" + start.x.toFixed(2) + "\\" y1=\\"" + start.y.toFixed(2) + "\\" x2=\\"" + end.x.toFixed(2) + "\\" y2=\\"" + end.y.toFixed(2) + "\\" stroke=\\"" + escapeXml(stroke) + "\\" stroke-width=\\"" + escapeXml(strokeWidth) + "\\" opacity=\\"" + escapeXml(opacity) + "\\"" + (svgDashArray(edge) ? " stroke-dasharray=\\"" + svgDashArray(edge) + "\\"" : "") + "/>" +
-      (edge.hasClass("dep-group-parent-edge") ? "" : svgArrow(start, end, Math.max(7, strokeWidth + 6), stroke, opacity)) +
+    // 太い線の端が矢印の先からはみ出さないように、矢印を付ける端では、線を矢印の中で止める。
+    const shorten = (side, point, other) => {{
+      const distance = Math.hypot(other.x - point.x, other.y - point.y);
+      if (graphStyleValue(edge, side + "-arrow-shape", "none") === "none" || distance === 0) return point;
+      const ratio = Math.min(0.5, arrowSize * 0.6 / distance);
+      return {{ x: point.x + (other.x - point.x) * ratio, y: point.y + (other.y - point.y) * ratio }};
+    }};
+    const lineStart = shorten("source", start, control || end);
+    const lineEnd = shorten("target", end, control || start);
+    const path = "M" + lineStart.x.toFixed(2) + " " + lineStart.y.toFixed(2) +
+      (control ? " Q" + control.x.toFixed(2) + " " + control.y.toFixed(2) : " L") + " " + lineEnd.x.toFixed(2) + " " + lineEnd.y.toFixed(2);
+    return "<path d=\\"" + path + "\\" fill=\\"none\\" stroke=\\"" + escapeXml(stroke) + "\\" stroke-width=\\"" + escapeXml(strokeWidth) + "\\" opacity=\\"" + escapeXml(opacity) + "\\"" + (svgDashArray(edge) ? " stroke-dasharray=\\"" + svgDashArray(edge) + "\\"" : "") + "/>" +
+      svgEdgeEnd(edge, "source", control || end, start, arrowSize, stroke, opacity) +
+      svgEdgeEnd(edge, "target", control || start, end, arrowSize, stroke, opacity) +
       (label ? "<rect x=\\"" + (midX - 10).toFixed(2) + "\\" y=\\"" + (midY - 8).toFixed(2) + "\\" width=\\"20\\" height=\\"16\\" rx=\\"3\\" fill=\\"" + escapeXml(cssVar("--dep-graph-label-bg") || "#ffffff") + "\\" opacity=\\"0.85\\"/>" + svgText(label, midX, midY, fontSize, color, "middle") : "");
   }}
 
@@ -5926,7 +6036,9 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       for (const id of visibleElementIdsForOverview(context)) activeBoxes.add(boxIdOf(byId.get(id)));
     }} else if (context.selectedEdgeKey) {{
       for (const boxId of context.selectedEdgeKey.split("\\n")) activeBoxes.add(boxId);
-      activeBoxEdges.add(context.selectedEdgeKey);
+      for (const edge of model.edges) {{
+        if (edge.key === context.selectedEdgeKey) activeBoxEdges.add(edge.id);
+      }}
     }} else if (context.selectedBoxId) {{
       activeBoxes.add(context.selectedBoxId);
       for (const edge of model.edges) {{
@@ -6005,8 +6117,8 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     for (const boxId of boxIds) yield overviewBoxItem(boxId, context, state);
     for (const edge of model.edges) {{
       if (!boxIdSet.has(edge.from) || !boxIdSet.has(edge.to)) continue;
-      const classes = [];
-      if (edge.id === context.selectedEdgeKey) classes.push("dep-selected-edge");
+      const classes = [edge.classes];
+      if (edge.key === context.selectedEdgeKey) classes.push("dep-selected-edge");
       if (state.emphasisBoxEdges.has(edge.id)) classes.push("dep-emphasis-edge");
       if (state.hasSelection && !state.activeBoxEdges.has(edge.id)) classes.push("dep-base-edge-muted");
       yield {{ data: edge.data, classes: classes.join(" ") }};
@@ -6137,7 +6249,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
   // 表示はされていても経路に含まれない線は、通常の色のままにする。
   function overviewElementEdgeClasses(edge, selectedCycleIds, routeEdgeIds) {{
     const isEmphasized = routeEdgeIds.has(edge.from + "->" + edge.to) || (selectedCycleIds.has(edge.from) && selectedCycleIds.has(edge.to));
-    return "dep-relation-" + edge.relation + (isEmphasized ? " dep-route-edge" : "");
+    return "dep-relation-" + edge.relation + " " + edgeArrowClass(edgeArrowOf(edge)) + (isEmphasized ? " dep-route-edge" : "");
   }}
 
   function overviewElementPosition(element, index, count, selection) {{
@@ -6157,7 +6269,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
 
   function overviewBoxEdgeLength(edge, maxLength, minLength) {{
     if (edge.hasClass("dep-pull-edge")) return 48;
-    const weight = Math.max(1, Number(edge.data("weight") || 1));
+    const weight = Math.max(1, Number(edge.data("layoutWeight") || 1));
     const normalized = Math.min(1, Math.log2(weight) / 4);
     return (maxLength - (maxLength - minLength) * normalized) * Number(edge.data("lengthScale") || 1);
   }}
@@ -6430,9 +6542,9 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     // 線の多い箱のまわりに大きい箱が集まり、重なりを避けるために縦に長い配置になる。
     const lengthScale = Math.max(1, Math.sqrt(boxArea / Math.max(1, boxes.length * OVERVIEW_COLLAPSED_BOX_AREA)));
     overviewCy.edges().forEach((edge) => {{
-      if (!edge.source().hasClass("dep-box-node")) return;
+      if (!edge.source().hasClass("dep-box-node") || edge.data("isExtra")) return;
       items.push({{
-        data: {{ id: edge.id(), source: edge.source().id(), target: edge.target().id(), weight: edge.data("weight") || 1, lengthScale: lengthScale }}
+        data: {{ id: edge.id(), source: edge.source().id(), target: edge.target().id(), layoutWeight: edge.data("layoutWeight") || 1, lengthScale: lengthScale }}
       }});
     }});
     return cytoscape({{
@@ -6488,7 +6600,8 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     // cytoscape-cola は渡した eles のノード/エッジだけを計算対象にする。
     // scopeToVisibleChildren (Phase B) では、箱の位置を変えないため、これだけで終わる。
     // そうでない場合 (全体の配置) は、続けて layoutBoxes で箱の配置を計算する。
-    let layoutTarget = overviewCy;
+    // 2 つの箱の間の線を 2 本に分けた場合は、1 本だけを使う。
+    let layoutTarget = overviewCy.elements().not(overviewCy.edges((edge) => edge.data("isExtra")));
     const elementCount = overviewCy.nodes(".dep-element-node").length;
     if (elementCount > OVERVIEW_GRID_ELEMENT_COUNT) {{
       overviewLayoutInitialized = true;
@@ -8064,7 +8177,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     overviewCy.on("tap", "edge", (event) => {{
       const edge = event.target;
       if (edge.data("kind") !== "box-edge") return;
-      selectOverviewEdge(edge.id());
+      selectOverviewEdge(edge.data("boxEdgeKey"));
     }});
     overviewCy.on("tap", (event) => {{
       if (event.target !== overviewCy) return;
@@ -8765,19 +8878,25 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       memberSections(stats.elements);
   }}
 
+  // 要素の組を、マップの線と同じ向きで書く。矢印のない内包は、使う側にひし形を付ける。
+  function edgePairHtml(pair) {{
+    if (pair.arrow === "user") return elementButton(pair.to) + " -> " + elementButton(pair.from);
+    return elementButton(pair.from) + (pair.arrow === "used" ? " -> " : " ◆- ") + elementButton(pair.to);
+  }}
+
   function boxEdgeDetailHtml(edgeKey) {{
     const parts = edgeKey.split("\\n");
     const areaOf = (boxId) => (isGroupBox(boxId) ? "" : " " + areaBadge(fileByPath.get(boxId).area));
     const boxEdge = overviewBoxModel().edgeByKey.get(edgeKey);
     const pairs = (boxEdge ? boxEdge.edges : [])
-      .map((edge) => ({{ relation: edge.relation, from: byId.get(edge.from), to: byId.get(edge.to) }}))
+      .map((edge) => ({{ relation: edge.relation, arrow: edgeArrowOf(edge), from: byId.get(edge.from), to: byId.get(edge.to) }}))
       .sort((a, b) => compareBaseOrder(a.from, b.from) || compareBaseOrder(a.to, b.to));
     const counts = {{}};
     for (const pair of pairs) counts[pair.relation] = (counts[pair.relation] || 0) + 1;
     const sections = EDGE_RELATIONS.map((relation) => {{
       const items = pairs
         .filter((pair) => pair.relation === relation.value)
-        .map((pair) => "<li>" + elementButton(pair.from) + " -> " + elementButton(pair.to) + "</li>");
+        .map((pair) => "<li>" + edgePairHtml(pair) + "</li>");
       return items.length > 0 ? sectionHtml(relation.label, "<ul>" + items.join("") + "</ul>") : "";
     }});
     return "<h2>箱の間の依存</h2>" +
@@ -9642,7 +9761,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       selectFile: (path) => selectFile(path),
       selectElement: (id) => selectElement(id),
       selectEdge: (id) => selectOverviewEdge(id),
-      boxEdgeIds: () => overviewBoxModel().edges.map((edge) => edge.id),
+      boxEdgeKeys: () => Array.from(overviewBoxModel().edgeByKey.keys()),
       selectGroup: (id) => selectGroup(id),
       boxMode: () => boxMode(),
       boxIds: () => (overviewCy ? overviewCy.nodes(".dep-box-node").map((node) => node.id()) : []),
