@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 簡易 ADR (lightadr)
-最終更新日時: 2026-12-26 00:14:40 JST
+最終更新日時: 2026-12-26 09:48:17 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 上流文書: `261224-dependency-report-elements-overview.md`、`261224-dependency-report-elements-discussion.md` (削除あり)
@@ -24,6 +24,7 @@
 | [LADR-008](#ladr-008-多くの要素の並べ方) | 多くの要素の並べ方 | 2026-12-25 | [Q-037](261224-dependency-report-elements-discussion.md#q-037-多くの要素を表示するときの並べ方)、[Q-038](261224-dependency-report-elements-discussion.md#q-038-多くの要素を選んだときの箱の重なり)、[Q-039](261224-dependency-report-elements-discussion.md#q-039-並べ直した箱の名前の見せ方)、[Q-040](261224-dependency-report-elements-discussion.md#q-040-並べ直したときのマップの拡大率) |
 | [LADR-009](#ladr-009-コントラスト比の基準の対象) | コントラスト比の基準の対象 | 2026-12-25 | [Q-041](261224-dependency-report-elements-discussion.md#q-041-薄く表示した箱とコントラスト比の基準) |
 | [LADR-010](#ladr-010-以前からある問題の修正の範囲) | 以前からある問題の修正の範囲 | 2026-12-26 | [Q-042](261224-dependency-report-elements-discussion.md#q-042-確認中に見つかった以前からの問題のうちこの案件で直すもの)、[Q-043](261224-dependency-report-elements-discussion.md#q-043-porter-の図に載せる要素の上限) |
+| [LADR-011](#ladr-011-線の矢印の向き) | 線の矢印の向き | 2026-12-26 | [Q-044](261224-dependency-report-elements-discussion.md#q-044-呼び出し以外の線の矢印の向き)、[Q-045](261224-dependency-report-elements-discussion.md#q-045-関数を呼び出すマクロへの線の向き)、[Q-046](261224-dependency-report-elements-discussion.md#q-046-箱の間の線の矢印の向き) |
 
 ## LADR-001 ファイルとグループの見せ方
 
@@ -339,3 +340,32 @@ OS ごとの条件で囲まれたソースを Doxygen が読み飛ばすため�
 | --- | --- | --- | --- | --- |
 | 2026-12-25 17:21 | [Q-042](261224-dependency-report-elements-discussion.md#q-042-確認中に見つかった以前からの問題のうちこの案件で直すもの) | A、B、C、D、E | なし | 新規に決定 |
 | 2026-12-26 00:14 | [Q-043](261224-dependency-report-elements-discussion.md#q-043-porter-の図に載せる要素の上限) | A | なし | 200 にすることを、影響を確かめたうえで決定 |
+
+## LADR-011 線の矢印の向き
+
+決定者: Tetsuo Honda  
+最終更新日: 2026-12-26
+
+### 背景と課題
+
+すべての線の矢印を、使われる側に付けていました。関数の呼び出しでは呼び出し先に付くため自然ですが、マクロ、定数、enum では、宣言の側に矢印が集まり、感覚的に逆向きに見えました。
+
+### 得られた事実
+
+- 対話で「矢印の方向を、宣言→利用者にしたい。関数は呼び出し元→呼び出し先になっているので定数や enum の方向が感覚的に逆向き」との指示がありました (2026-12-26)。
+- 1 組の箱の間に、呼び出しとそれ以外が混ざるのは、ファイルの箱では cplat の 1,449 組のうち 77 組、porter の 883 組のうち 65 組です。 ([Q-046](261224-dependency-report-elements-discussion.md#q-046-箱の間の線の矢印の向き) の Context)
+
+### 決定
+
+- 呼び出しの線は、呼び出し元から呼び出し先へ向けます。使用と定義の線は、宣言 (使われる側) から使う側へ向けます。内包の線は、使う側のひし形だけにし、矢印を付けません。
+- 中で関数を呼び出す中継のマクロへの線は、使う側からマクロへ向けます。
+- 箱の間の線は、呼び出しとそれ以外を別の線に分け、件数も別々に出します。矢印の向きは要素の間の線と同じにし、中継のマクロの使用は、呼び出しの線に含めます。
+- 変えるのは画面に描く向きだけです。使用元と使用先の一覧、影響の数、CSV と JSON は変えません。
+
+### 経緯
+
+| 日時 (JST) | 源泉 | ユーザーの選択 | ユーザーのコメント | 決定への反映 |
+| --- | --- | --- | --- | --- |
+| 2026-12-26 09:48 | [Q-044](261224-dependency-report-elements-discussion.md#q-044-呼び出し以外の線の矢印の向き) | A | なし | 新規に決定 |
+| 2026-12-26 09:48 | [Q-045](261224-dependency-report-elements-discussion.md#q-045-関数を呼び出すマクロへの線の向き) | A | なし | 中継のマクロの扱いを追加 |
+| 2026-12-26 09:48 | [Q-046](261224-dependency-report-elements-discussion.md#q-046-箱の間の線の矢印の向き) | A | なし | 箱の間の線の扱いを追加 |
