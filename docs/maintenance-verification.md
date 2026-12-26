@@ -6,7 +6,7 @@
 同じ入力から再生成した結果を `diff -ru` などで比較し、意図した差分だけであることを確認します。  
 生成物は Git 管理対象外のため、`git diff` だけでは比較できません。
 
-`make_doxy.stamp` の署名には `bin_internal/list_signature_inputs.sh` が列挙する `makefile`、`Doxyfile`、`doxybook2-config.json`、`bin_internal/`、`templates/` の全ファイル (`__pycache__` を除く) と、`@INCLUDE` の参照先、ツール版が含まれます。  
+`make_doxy.stamp` の署名には `bin_internal/list_signature_inputs.sh` が列挙する `makefile`、`Doxyfile`、`doxybook2-config.json`、`bin/`、`bin_internal/`、`templates/` の全ファイル (`__pycache__` を除く) と、`@INCLUDE` の参照先、ツール版が含まれます。  
 テンプレートや処理スクリプトを変更しても署名が変わって自動的に再生成されるため、スタンプを手動で削除する必要はありません。  
 実行方法は [makefile の利用方法](makefile-usage.md) を参照してください。
 
@@ -83,7 +83,7 @@ Table: コード スパン末尾のバックスラッシュに対する Doxygen 
 | C8 | `@c \\?\` | `<computeroutput>\</computeroutput>?\` | 漏れないが先頭の `\` だけがコードになり元の記載を保てない |
 
 この結果を踏まえ、Doxygen コメントではコード スパンの末尾を奇数個のバックスラッシュにしないでください。  
-拡張パス接頭辞などを示す場合は、`` `\\?\C:\...` `` や `` `\\.\...` `` のように後ろへ文字を続けて記述します。`check-doxygen-code-span-backslash.py` で再発を検出できます。
+拡張パス接頭辞などを示す場合は、`` `\\?\C:\...` `` や `` `\\.\...` `` のように後ろへ文字を続けて記述します。再発は、`make doxy` が実行する `check-doxygen-backslash.py` で検出します。
 
 ## 既存の検査コマンド一覧
 
@@ -95,4 +95,4 @@ Table: `framework/doxyfw/bin/` の検査コマンド一覧
 | --- | --- | --- |
 | `check-doxygen-indent.py` | コメント ブロックと図ブロックの字下げ統一 | [Doxygen コメント字下げレベル チェック・修正コマンド](check-doxygen-indent.md) |
 | `check-doxygen-separators.py` | `@file` 以外の Doxygen コメントのセパレータ行検出 | - |
-| `check-doxygen-code-span-backslash.py` | バックスラッシュのために表示が崩れるコード スパン検出 | [Doxygen コード スパンのバックスラッシュ検査コマンド](check-doxygen-code-span-backslash.md) |
+| `check-doxygen-backslash.py` | バックスラッシュのために表示が崩れる記載の検出 (`make doxy` でも実行) | [Doxygen コメントのバックスラッシュ検査コマンド](check-doxygen-backslash.md) |

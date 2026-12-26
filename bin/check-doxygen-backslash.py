@@ -1,24 +1,25 @@
 #!/usr/bin/env python3
 """
-Doxygen コメント内の、バックスラッシュのために表示が崩れるコード スパンの検出ツール
+Doxygen コメント内の、バックスラッシュのために表示が崩れる記載の検出ツール
 
 機能:
-  - Doxygen コメント (/** ... */, /*! ... */, ///, //!) の中のインライン コード スパンを走査
+  - Doxygen コメント (/** ... */, /*! ... */, ///, //!) の本文とコード スパンを走査
+  - バックスラッシュの直後の引用符 (\\") を検出し、行番号つきで報告
   - 末尾のバックスラッシュが奇数個のコード スパンを検出し、行番号つきで報告
-  - バックスラッシュの直後に引用符 (") があり、後ろの引用符までの文を取り込むコード スパンを検出し、
-    行番号つきで報告
-  - 検出された場合は終了コード 1 を返す
+  - 対象のパスを指定した場合は、検出すると終了コード 1 を返す
+  - --doxyfile を指定した場合は、Doxygen が読むファイルを検査し、Doxygen の警告と同じ形式で出力して、
+    検出しても終了コード 0 を返す (make doxy から使う)
 
 背景:
   Doxygen 1.12.0 以降では、コード スパンの末尾へ内部コマンド \\endiskip を挿入する。
   コード スパンの末尾が奇数個のバックスラッシュだと、直後の \\endiskip の先頭の \\ と
   結合してエスケープされたバックスラッシュと文字列 endiskip として出力へ漏れる。
 
-  MARKDOWN_STRICT が YES (既定値) の Doxygen は、コード スパンの中の引用符をエスケープする。
-  ただし、直前がバックスラッシュの引用符はエスケープしない。残った引用符は、後ろにある次の引用符までを
-  ひとまとまりの引用文として読む処理の対象になり、間にある文と、コード スパンの閉じタグを取り込む。
-  後ろに引用符がなければ、正しく表示される。
-  see: https://github.com/doxygen/doxygen/blob/Release_1_17_0/src/markdown.cpp (escapeSpecialChars)
+  Doxygen は、引用符から次の引用符までをひとまとまりの引用文として読むが、直前がバックスラッシュの
+  引用符は、引用文の終わりと見なさないことがある。その場合は、さらに後ろの引用符までを取り込み、
+  間にあるコード スパンやコマンドが文字のまま表示される。後ろに引用符がなければ正しく表示されるが、
+  リンクなどから変換した HTML の引用符でも崩れるため、後ろの記載によらず報告する。
+  see: https://github.com/doxygen/doxygen/blob/Release_1_17_0/src/markdown.cpp (processQuoted、escapeSpecialChars)
   see: https://github.com/doxygen/doxygen/blob/Release_1_17_0/src/doctokenizer.l (WORD1)
 """
 
@@ -28,6 +29,10 @@ import re
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin_internal"))
+
+from doxygen_input_files import list_input_files, parse_doxyfile
 
 
 sys.stdout.reconfigure(encoding="utf-8")
@@ -55,27 +60,50 @@ SKIP_DIRS = {
     "pages",
 }
 
-BLOCK_VERBATIM_START_RE = re.compile(
-    r"^\s*([@\\])(code|verbatim|mermaid|startuml)(?![A-Za-z0-9_])"
-)
+# 中の記載がそのまま扱われ、\" を書いても表示が崩れないコマンドと、その終わりのコマンド。
+# Doxygen 1.17.0 の表示で確かめた。
+VERBATIM_COMMANDS = {
+    "startuml": "enduml",
+    **{
+        name: "end" + name for name in (
+            "code", "verbatim", "mermaid", "dot", "msc",
+            "htmlonly", "latexonly", "xmlonly", "docbookonly", "manonly", "rtfonly",
+        )
+    },
+}
+VERBATIM_PAIRS = [
+    *((rf"{start}(?![A-Za-z0-9_])", rf"{end}(?![A-Za-z0-9_])") for start, end in VERBATIM_COMMANDS.items()),
+    (r"f\[", r"f\]"),
+    (r"f\{", r"f\}"),
+]
+# 行の先頭から始まり、後の行で終わるブロック。
+BLOCK_START_RES = [
+    (re.compile(rf"^\s*[@\\]{start}"), re.compile(rf"[@\\]{end}")) for start, end in VERBATIM_PAIRS
+]
 FENCE_RE = re.compile(r"^\s*(~~~+|```+)")
-COMMAND_RE = re.compile(r"^\s*[@\\]([A-Za-z]+)")
-# 行の先頭にあっても、要約 (@brief) の段落を終わらせないコマンド。
-INLINE_COMMANDS = {"a", "anchor", "b", "c", "cite", "e", "em", "emoji", "link", "n", "p", "ref"}
-# JAVADOC_AUTOBRIEF が YES の場合、要約は、最初のピリオドと空白で終わる。
-BRIEF_END_RE = re.compile(r"\.(?=\s|$)")
+# 段落の中のコード スパン、または始まりと終わりがそろったコマンド。
+# コード スパンの中に書いたコマンドの名前を始まりと見なさないよう、コード スパンを先に調べる。
+IN_PARAGRAPH = r"(?:(?!\n[ \t]*\n).)*?"
+SPAN_OR_VERBATIM_RE = re.compile(
+    rf"(?P<span>(?<!`)(?P<ticks>`+)(?!`){IN_PARAGRAPH}(?<!`)(?P=ticks)(?!`))|"
+    + "|".join(
+        rf"[@\\]{start}{IN_PARAGRAPH}[@\\]{end}"
+        for start, end in [*VERBATIM_PAIRS, (r"f\$", r"f\$"), (r"f\(", r"f\)")]
+    ),
+    re.DOTALL,
+)
 
 ODD_TRAILING_BACKSLASHES = "コード スパンの末尾のバックスラッシュが奇数個です"
-QUOTE_AFTER_BACKSLASH = "バックスラッシュの直後の引用符が、後ろの引用符までの文を取り込みます"
+QUOTE_AFTER_BACKSLASH = "コメントの \\\" は後ろの記法の表示を崩します。' を使うか、引用符を外してください"
 
 
 @dataclass(frozen=True)
 class Issue:
-    """検出されたコード スパンの 1 件を表します。"""
+    """検出した 1 件を表します。"""
 
     line_number: int
-    code_span: str
-    reason: str = ODD_TRAILING_BACKSLASHES
+    reason: str
+    text: str
 
 
 def is_source_file(path):
@@ -270,17 +298,17 @@ def extract_doxygen_blocks(text):
 
 
 def filter_non_prose_lines(block):
-    """@code / @verbatim / @mermaid / @startuml / ~~~ などの逐語・図ブロックを除外します。"""
-    prose_lines = []
-    end_cmd_re = None
+    """コード、図、数式などの、中の記載がそのまま扱われる部分を空白に置き換えます。"""
+    lines = []
+    end_re = None
     fence_char = None
     fence_len = 0
 
-    for line_no, text in block:
-        if end_cmd_re is not None:
-            if end_cmd_re.search(text):
-                end_cmd_re = None
-            prose_lines.append((line_no, ""))
+    for _, text in block:
+        if end_re is not None:
+            if end_re.search(text):
+                end_re = None
+            lines.append("")
             continue
 
         if fence_char is not None:
@@ -288,17 +316,17 @@ def filter_non_prose_lines(block):
             if stripped.startswith(fence_char * fence_len) and stripped.strip(fence_char + " \t") == "":
                 fence_char = None
                 fence_len = 0
-            prose_lines.append((line_no, ""))
+            lines.append("")
             continue
 
-        cmd_match = BLOCK_VERBATIM_START_RE.match(text)
-        if cmd_match:
-            cmd = cmd_match.group(2)
-            end_name = "end" + cmd if cmd != "startuml" else "enduml"
-            end_cmd_re = re.compile(rf"[@\\]{end_name}(?![A-Za-z0-9_])")
-            if end_cmd_re.search(text[cmd_match.end():]):
-                end_cmd_re = None
-            prose_lines.append((line_no, ""))
+        for start_re, candidate_end_re in BLOCK_START_RES:
+            match = start_re.match(text)
+            # 同じ行で終わる場合は、後ろの本文を残すため、下の置き換えに任せる。
+            if match and not candidate_end_re.search(text, match.end()):
+                end_re = candidate_end_re
+                break
+        if end_re is not None:
+            lines.append("")
             continue
 
         fence_match = FENCE_RE.match(text)
@@ -306,12 +334,14 @@ def filter_non_prose_lines(block):
             fence = fence_match.group(1)
             fence_char = fence[0]
             fence_len = len(fence)
-            prose_lines.append((line_no, ""))
+            lines.append("")
             continue
 
-        prose_lines.append((line_no, text))
+        lines.append(text)
 
-    return prose_lines
+    masked = SPAN_OR_VERBATIM_RE.sub(
+        lambda match: match[0] if match["span"] else re.sub(r"[^\n]", " ", match[0]), "\n".join(lines))
+    return [(line_no, text) for (line_no, _), text in zip(block, masked.split("\n"))]
 
 
 def normalize_code_span_content(content, delim_len):
@@ -333,61 +363,14 @@ def has_odd_trailing_backslashes(content):
     return (trailing % 2) == 1
 
 
-def find_brief_range(block):
-    """要約の範囲を ((行の添字, 桁), (行の添字, 桁)) で返します。要約がなければ None を返します。
-
-    Doxygen は要約と本文を別々に処理するため、要約の中の引用符は、本文の引用符と組になりません。
-    """
-    commands = [match.group(1) if match else "" for match in (COMMAND_RE.match(text) for _, text in block)]
-    start = next((index for index, command in enumerate(commands) if command in ("brief", "short")), None)
-    if start is None:
-        start = next((index for index, (_, text) in enumerate(block) if text.strip()), None)
-        if start is None or (commands[start] and commands[start] not in INLINE_COMMANDS):
-            return None
-
-    for index in range(start, len(block)):
-        text = block[index][1]
-        if index > start and (text.strip() == "" or (commands[index] and commands[index] not in INLINE_COMMANDS)):
-            return (start, 0), (index, 0)
-        end = BRIEF_END_RE.search(text)
-        if end:
-            return (start, 0), (index, end.end())
-    return (start, 0), (len(block), 0)
-
-
-def has_later_quote(block, brief_range, position):
-    """position の引用符より後ろに、Doxygen が同じ説明として処理する引用符があるかどうかを返します。
-
-    表のセルは 1 つずつ処理されるため、同じセルの中の引用符だけが対象です。
-    """
-    def is_brief(target):
-        return brief_range is not None and brief_range[0] <= target < brief_range[1]
-
-    line_index, column = position
-    if block[line_index][1].lstrip().startswith("|"):
-        return '"' in block[line_index][1][column + 1:].split("|", 1)[0]
-    for index in range(line_index, len(block)):
-        text = block[index][1]
-        found = text.find('"', column + 1 if index == line_index else 0)
-        while found != -1:
-            if is_brief((index, found)) == is_brief(position):
-                return True
-            found = text.find('"', found + 1)
-    return False
-
-
-def scan_paragraph(chars_with_lines, is_quote_open):
-    """1 つの段落 (文字、行番号、位置の並び) から不正なコード スパンを検出します。
-
-    is_quote_open は、バックスラッシュの直後の引用符の位置を受け取り、後ろに組になる引用符があるかどうかを
-    返す関数です。
-    """
+def scan_paragraph(chars_with_lines):
+    """1 つの段落 (文字と行番号の並び) から、末尾のバックスラッシュが奇数個のコード スパンを検出します。"""
     issues = []
     n = len(chars_with_lines)
     i = 0
 
     while i < n:
-        ch, start_line, _ = chars_with_lines[i]
+        ch, start_line = chars_with_lines[i]
         if ch == "\\":
             if i + 1 < n and chars_with_lines[i + 1][0] in ("\\", "`"):
                 i += 2
@@ -416,17 +399,11 @@ def scan_paragraph(chars_with_lines, is_quote_open):
             while m < n and chars_with_lines[m][0] == "`":
                 m += 1
             if (m - k) == delim_len:
-                raw_content = "".join(c for c, _, _ in chars_with_lines[j:k])
+                raw_content = "".join(c for c, _ in chars_with_lines[j:k])
                 content = normalize_code_span_content(raw_content, delim_len)
                 span_text = ("`" * delim_len) + raw_content + ("`" * delim_len)
                 if has_odd_trailing_backslashes(content):
-                    issues.append(Issue(line_number=start_line, code_span=span_text))
-                quotes = [
-                    chars_with_lines[index][2] for index in range(j + 1, k)
-                    if chars_with_lines[index][0] == '"' and chars_with_lines[index - 1][0] == "\\"
-                ]
-                if any(is_quote_open(position) for position in quotes):
-                    issues.append(Issue(line_number=start_line, code_span=span_text, reason=QUOTE_AFTER_BACKSLASH))
+                    issues.append(Issue(start_line, ODD_TRAILING_BACKSLASHES, span_text))
                 i = m
                 found_close = True
                 break
@@ -439,99 +416,111 @@ def scan_paragraph(chars_with_lines, is_quote_open):
 
 
 def scan_text(text):
-    """C/C++ ソース文字列を走査し、検出した問題のリストを返します。"""
+    """C/C++ ソース文字列を走査し、検出した問題のリストを行番号の順に返します。"""
     issues = []
     for block in extract_doxygen_blocks(text):
-        prose_lines = filter_non_prose_lines(block)
-        brief_range = find_brief_range(block)
         paragraph_chars = []
-
-        def flush_paragraph():
-            nonlocal paragraph_chars
-            if paragraph_chars:
-                issues.extend(scan_paragraph(
-                    paragraph_chars, lambda position: has_later_quote(block, brief_range, position)))
+        for line_no, line_text in filter_non_prose_lines(block):
+            if '\\"' in line_text:
+                issues.append(Issue(line_no, QUOTE_AFTER_BACKSLASH, line_text.strip()))
+            if line_text.strip() == "":
+                issues.extend(scan_paragraph(paragraph_chars))
                 paragraph_chars = []
-
-        for line_index, (line_no, line_text) in enumerate(prose_lines):
-            stripped = line_text.strip()
-            if stripped == "":
-                flush_paragraph()
                 continue
             if paragraph_chars:
-                paragraph_chars.append((" ", line_no, (line_index, -1)))
-            for column, ch in enumerate(line_text):
-                paragraph_chars.append((ch, line_no, (line_index, column)))
+                paragraph_chars.append((" ", line_no))
+            paragraph_chars.extend((ch, line_no) for ch in line_text)
+        issues.extend(scan_paragraph(paragraph_chars))
 
-        flush_paragraph()
-
-    return issues
-
-
-def read_text(path):
-    """UTF-8 テキストとしてファイルを読み込みます。"""
-    try:
-        return path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError) as error:
-        print(f"警告: ファイルを読み込めません: {path} ({error})", file=sys.stderr)
-        return None
+    return sorted(issues, key=lambda issue: issue.line_number)
 
 
 def parse_args():
     """コマンド ライン引数を解析します。"""
     parser = argparse.ArgumentParser(
-        description="Doxygen コメント内で、バックスラッシュのために表示が崩れるコード スパンを検出します。"
-    )
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        default=True,
-        help="チェックのみ行います (既定)。",
+        description="Doxygen コメント内の、バックスラッシュのために表示が崩れる記載を検出します。"
     )
     parser.add_argument(
         "paths",
-        nargs="+",
+        nargs="*",
         type=Path,
         help="チェック対象のファイルまたはディレクトリ。",
     )
-    return parser.parse_args()
+    parser.add_argument(
+        "--doxyfile",
+        type=Path,
+        help="チェック対象を決める Doxyfile。Doxygen の警告と同じ形式で出力します。",
+    )
+    parser.add_argument(
+        "--run-dir",
+        type=Path,
+        help="Doxyfile の相対パスの基準のディレクトリ。",
+    )
+    args = parser.parse_args()
+    if (args.doxyfile is None) != (args.run_dir is None):
+        parser.error("--doxyfile と --run-dir は、両方を指定してください。")
+    if (args.doxyfile is None) == (not args.paths):
+        parser.error("対象のパスか --doxyfile の、どちらか一方を指定してください。")
+    return args
 
 
-def main():
-    """エントリー ポイント。"""
-    args = parse_args()
-    missing = [path for path in args.paths if not path.exists()]
+def check_doxygen_inputs(doxyfile, run_dir):
+    """Doxygen が読む C/C++ のファイルを検査し、Doxygen の警告と同じ形式で出力します。"""
+    values = parse_doxyfile(doxyfile)
+    os.chdir(run_dir)
+    paths = {os.path.abspath(path) for path in list_input_files(values)}
+    for path in sorted(paths):
+        if not is_source_file(Path(path)):
+            continue
+        name = path.replace("\\", "/")
+        try:
+            text = Path(path).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"{name}:1: warning: ファイルを読み込めないため、バックスラッシュを検査していません: {error}")
+            continue
+        for issue in scan_text(text):
+            print(f"{name}:{issue.line_number}: warning: {issue.reason}: {issue.text}")
+    return 0
+
+
+def check_paths(paths):
+    """指定されたファイルとディレクトリを検査します。"""
+    missing = [path for path in paths if not path.exists()]
     if missing:
         for path in missing:
             print(f"エラー: 対象が見つかりません: {path}", file=sys.stderr)
         return 1
 
-    files = collect_files(args.paths)
+    files = collect_files(paths)
     if not files:
         print("対象ファイルはありません。")
         return 0
 
     total = 0
     for path in files:
-        text = read_text(path)
-        if text is None:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            print(f"警告: ファイルを読み込めません: {path} ({error})", file=sys.stderr)
             continue
-        issues = scan_text(text)
-        for issue in issues:
-            print(
-                f"{path}:{issue.line_number}: 検出: "
-                f"{issue.reason} ({issue.code_span})"
-            )
+        for issue in scan_text(text):
+            print(f"{path}:{issue.line_number}: 検出: {issue.reason} ({issue.text})")
             total += 1
 
     if total == 0:
-        print(
-            f"OK: {len(files)} ファイルを検査し、バックスラッシュのために崩れるコード スパンはありません。"
-        )
+        print(f"OK: {len(files)} ファイルを検査し、バックスラッシュのために崩れる記載はありません。")
         return 0
 
-    print(f"NG: {total} 件の該当コード スパンを検出しました。")
+    print(f"NG: {total} 件の該当箇所を検出しました。")
     return 1
+
+
+def main():
+    """エントリー ポイント。"""
+    args = parse_args()
+    if args.doxyfile is not None:
+        return check_doxygen_inputs(args.doxyfile, args.run_dir)
+    return check_paths(args.paths)
 
 
 if __name__ == "__main__":

@@ -58,6 +58,7 @@ normalize_warn_log=""
 normalize_warn_extract=""
 dependency_warn_log=""
 dependency_warn_extract=""
+backslash_warn_log=""
 undoc_doxyfile=""
 undoc_warn_log=""
 undoc_warn_extract=""
@@ -114,6 +115,7 @@ cleanup() {
     rm -f "$temp_doxyfile" "$warn_logfile" \
         "$normalize_warn_log" "$normalize_warn_extract" \
         "$dependency_warn_log" "$dependency_warn_extract" \
+        "$backslash_warn_log" \
         "$undoc_doxyfile" "$undoc_warn_log" "$undoc_warn_extract"
     if [ -n "${SKIP_MARKER:-}" ]; then
         rm -f "$SKIP_MARKER"
@@ -402,6 +404,18 @@ fi
 # 詳細と根拠は check-input-filenames.py の冒頭を参照。
 python3 "$MAKEFILE_DIR/bin_internal/check-input-filenames.py" "$temp_doxyfile" "$DOXYGEN_RUNDIR" || exit $?
 
+# Doxygen が読む C/C++ のコメントから、バックスラッシュのために表示が崩れる記載を検出する。
+# 指摘があっても生成は続ける。検査が失敗した場合は、指摘がない状態と区別するために 0 以外を返す。
+run_backslash_check() {
+    backslash_warn_log=$(mktemp)
+    python3 "$MAKEFILE_DIR/bin/check-doxygen-backslash.py" \
+        --doxyfile "$temp_doxyfile" --run-dir "$DOXYGEN_RUNDIR" > "$backslash_warn_log" || return $?
+    "$DOXY_WARNING_COLORIZE" < "$backslash_warn_log" || true
+    capture_doxygen_warn_log append "$backslash_warn_log" "$doxy_warn_stage" || return $?
+    rm -f "$backslash_warn_log"
+    return 0
+}
+
 # 公開ヘッダーの説明の欠落を検出する Doxygen 実行の対象かどうかを返す。
 # 公開用の生成単位 (Doxyfile.part.public、または分割しない Doxyfile.part) だけを対象とし、
 # 内部用 (Doxyfile.part.internal) とワークスペース直下の実行は対象外とする。
@@ -514,13 +528,21 @@ fatal_warning=0
 if [ -s "$doxy_warn_stage" ] && grep -Fq "is ambiguous" "$doxy_warn_stage"; then
     fatal_warning=1
 fi
-rm -f "$warn_logfile" "$temp_doxyfile"
+rm -f "$warn_logfile"
 if [ $doxygen_exit -ne 0 ]; then
     exit $doxygen_exit
 fi
 if [ $fatal_warning -ne 0 ]; then
     exit $fatal_warning
 fi
+
+run_backslash_check
+backslash_check_exit=$?
+if [ $backslash_check_exit -ne 0 ]; then
+    echo "ERROR: check-doxygen-backslash.py failed (exit code $backslash_check_exit)." >&2
+    exit $backslash_check_exit
+fi
+rm -f "$temp_doxyfile"
 
 run_undoc_check
 undoc_check_exit=$?

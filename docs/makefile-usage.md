@@ -160,6 +160,7 @@ CATEGORY が指定された場合、makefile は次の処理を自動的に行�
 5. 入力ファイルの絶対パスに非 ASCII 文字が含まれていないかを `framework/doxyfw/bin_internal/check-input-filenames.py` で検査し、含まれていればエラーで中止します。
     - Windows の Doxygen は、`INPUT_FILTER` へ渡すパスを ANSI コード ページで解釈するため、非 ASCII のパスでは強制終了するか、ファイルの内容が警告なしに欠落します。Doxygen 側の制約のため、OS を問わず同じ条件で検査します。
 6. 書き換えた一時 Doxyfile で Doxygen を実行します。
+    - 成功した場合は、Doxygen が読む C/C++ のコメントを `framework/doxyfw/bin/check-doxygen-backslash.py` で検査し、バックスラッシュのために表示が崩れる記載を、Doxygen の警告と同じ警告ファイルに出します。指摘があっても生成は続けます。規則は [Doxygen コメントのバックスラッシュ検査コマンド](check-doxygen-backslash.md) を参照してください。
     - `Doxyfile.part.public` または分割しない `Doxyfile.part` の場合は、続けて公開ヘッダーの説明の欠落を検出する Doxygen を実行します。
 7. Doxybook2 の出力先として、既定では `app/{CATEGORY}/docs/doxybook2/` を使用します。
     - SUBCATEGORY 指定時は既定値が `app/{CATEGORY}/docs/doxybook2_{SUBCATEGORY}/` になります。
@@ -172,7 +173,7 @@ CATEGORY が指定された場合、makefile は次の処理を自動的に行�
 署名の入力は次のとおりです。
 
 - app 側: `prod/Doxyfile.part*`、`INPUT` と `IMAGE_PATH` で指定した `prod/` 配下のソースや画像、各設定ファイルから `@INCLUDE` を再帰的にたどったワークスペース内の参照先
-- framework 側: `framework/makefw/bin_internal/list_signature_inputs.sh` と `framework/doxyfw/bin_internal/list_signature_inputs.sh` が出力する全ファイル
+- framework 側: `framework/makefw/bin_internal/list_signature_inputs.sh` と `framework/doxyfw/bin_internal/list_signature_inputs.sh` が出力する全ファイル (検査コマンドを置く `framework/doxyfw/bin/` を含む)
 - ツール版: `PATH` 上の `doxygen` と `doxybook2` に対する `--version` の 1 行目 (`TOOL<TAB><名前><TAB><版>`)
 
 ファイル パスは app 外の入力も区別するため、すべてワークスペース相対パスで記録します。  

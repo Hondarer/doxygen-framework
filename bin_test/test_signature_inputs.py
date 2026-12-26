@@ -44,12 +44,13 @@ class SignatureInputsTest(unittest.TestCase):
                 rel_paths.append("/".join(parts[idx + 1:]))
 
         expected = ["makefile", "Doxyfile", "doxybook2-config.json"]
-        for sub in ("bin_internal", "templates"):
+        for sub in ("bin", "bin_internal", "templates"):
             for path in (DOXYFW / sub).rglob("*"):
                 if path.is_file() and "__pycache__" not in path.parts:
                     expected.append(path.relative_to(DOXYFW).as_posix())
 
         self.assertEqual(sorted(rel_paths), sorted(expected))
+        self.assertIn("bin/check-doxygen-backslash.py", rel_paths)
         self.assertIn("bin_internal/list_signature_inputs.sh", rel_paths)
         self.assertIn("templates/postprocess.sh", rel_paths)
         self.assertFalse(any(p.startswith(("docs/", "bin_test/", "tests/")) for p in rel_paths))
@@ -60,10 +61,11 @@ class SignatureInputsTest(unittest.TestCase):
             root = Path(temp)
             for name in ("makefile", "Doxyfile", "doxybook2-config.json"):
                 (root / name).write_text("x\n", encoding="utf-8")
-            for sub in ("bin_internal", "templates", "docs", "bin_test", "tests"):
+            for sub in ("bin", "bin_internal", "templates", "docs", "bin_test", "tests"):
                 (root / sub).mkdir()
             script = root / "bin_internal/list_signature_inputs.sh"
             shutil.copy2(DOXYFW / "bin_internal/list_signature_inputs.sh", script)
+            (root / "bin/check.py").write_text("# check\n", encoding="utf-8")
             (root / "bin_internal/helper.sh").write_text("#!/bin/bash\n", encoding="utf-8")
             (root / "templates/nested").mkdir()
             (root / "templates/nested/extra.tmpl").write_text("tmpl\n", encoding="utf-8")
@@ -85,6 +87,7 @@ class SignatureInputsTest(unittest.TestCase):
                 rels,
                 [
                     "Doxyfile",
+                    "bin/check.py",
                     "bin_internal/helper.sh",
                     "bin_internal/list_signature_inputs.sh",
                     "doxybook2-config.json",

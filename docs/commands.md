@@ -1047,4 +1047,4 @@ Table: Doxygen コメントの検査コマンド一覧
 | --- | --- | --- |
 | `check-doxygen-indent.py` | コメント ブロックと図ブロックの字下げ統一 | [check-doxygen-indent.md](check-doxygen-indent.md) |
 | `check-doxygen-separators.py` | `@file` 以外のセパレータ行検出 | - |
-| `check-doxygen-code-span-backslash.py` | バックスラッシュのために表示が崩れるコード スパン検出 | [check-doxygen-code-span-backslash.md](check-doxygen-code-span-backslash.md) |
+| `check-doxygen-backslash.py` | バックスラッシュのために表示が崩れる記載の検出 (`make doxy` でも実行) | [check-doxygen-backslash.md](check-doxygen-backslash.md) |
