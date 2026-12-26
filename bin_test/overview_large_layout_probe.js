@@ -505,41 +505,43 @@ async function runGrid(reportPath) {
     await api('setOverviewDepth', 'dependency', '1');
     interrupts.sameElementsWhilePacking.moved = movedDistance(base, await clear());
     // 選択中の要素を、動き終わる直前に押す。選択は変わらないが、途中の位置で止まらず、並べ直しを
-    // 最後まで行う。押す前に動きが終わったか、ほかの要素に当たった場合は、やり直す。
+    // 最後まで行う。位置を調べてから押すまでに動きが終わらないように、ページの中で続けて行う。
     await select('many');
     await click('#overviewFit');
     await clear();
-    let tapped = false;
-    for (let attempt = 0; attempt < 10 && !tapped; attempt++) {
-      if (attempt > 0) await clear();
-      const tapPoint = await page.evaluate(() => new Promise((resolve) => {
-        const map = window.depReportOverviewTestApi;
-        const deadline = performance.now() + 5000;
-        const check = () => {
-          const target = map.animationTargetOf('many');
-          const position = map.positionOf('many');
-          const isNear = target && position && Math.hypot(target.x - position.x, target.y - position.y) < 30;
-          if (isNear || performance.now() > deadline) {
-            resolve(map.renderedPositionOf('many'));
-            return;
-          }
-          requestAnimationFrame(check);
-        };
-        map.selectElement('many');
+    const tapped = await page.evaluate(() => new Promise((resolve) => {
+      const map = window.depReportOverviewTestApi;
+      const deadline = performance.now() + 5000;
+      const press = () => {
+        const point = map.renderedPositionOf('many');
+        const send = (type, buttons) => document.elementFromPoint(point.x, point.y).dispatchEvent(new MouseEvent(type, {
+          bubbles: true, cancelable: true, view: window, clientX: point.x, clientY: point.y, button: 0, buttons,
+        }));
+        send('mousemove', 0);
+        const movingBefore = map.isPositionAnimationActive();
+        send('mousedown', 1);
+        // 動きが止まり、選択の反映がまだ終わっていなければ、押したことで途中で止まっている。
+        const stopped = movingBefore && !map.isPositionAnimationActive() && map.renderedSignature() !== map.currentSignature();
+        send('mouseup', 0);
+        return stopped;
+      };
+      const check = () => {
+        const target = map.animationTargetOf('many');
+        const position = map.positionOf('many');
+        const isNear = target && position && Math.hypot(target.x - position.x, target.y - position.y) < 30;
+        if (isNear || performance.now() > deadline) {
+          resolve(Boolean(isNear) && press());
+          return;
+        }
         requestAnimationFrame(check);
-      }));
-      await page.mouse.move(tapPoint.x, tapPoint.y);
-      const movingBefore = await api('isPositionAnimationActive');
-      await page.mouse.down();
-      // 動きが止まり、選択の反映がまだ終わっていなければ、押したことで途中で止まっている。
-      const stopped = movingBefore && !(await api('isPositionAnimationActive')) &&
-        (await api('renderedSignature')) !== (await api('currentSignature'));
-      await page.mouse.up();
-      await sleep(100);
-      tapped = stopped && JSON.parse(await api('currentSignature'))[0] === 'many';
-      await waitMap(page);
-    }
-    interrupts.tapWhilePacking = { tapped, closeBoxes: summary(await readMap(page)).closeBoxes, moved: movedDistance(base, await clear()) };
+      };
+      map.selectElement('many');
+      requestAnimationFrame(check);
+    }));
+    await sleep(100);
+    const tappedSelection = JSON.parse(await api('currentSignature'))[0];
+    await waitMap(page);
+    interrupts.tapWhilePacking = { tapped: tapped && tappedSelection === 'many', closeBoxes: summary(await readMap(page)).closeBoxes, moved: movedDistance(base, await clear()) };
     // 通常の「レイアウト再実行」で箱が動いている間に選ぶと、移動先の位置へ戻る。
     const relayoutMoving = await interrupt(['click', '#overviewRelayout'], pack);
     const afterMoving = await clear();

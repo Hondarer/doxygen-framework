@@ -7,6 +7,7 @@
 //   1. グラフ右下付近で右クリックすると、独自メニューがカーソル位置へ補正されて表示される。
 //   2. 表示済みの独自メニュー上で再度右クリックすると、contextmenu がメニュー要素を target にし、
 //      defaultPrevented が true になる。
+//   3. 画像を保存する項目が、背景のメニューだけに表示される。
 //
 // argv: index.html パス。結果は "RESULT " 接頭辞付き JSON 1 行。
 
@@ -114,12 +115,24 @@ async function run(reportPath) {
     });
     const events = await page.evaluate(() => window.__contextMenuEvents || []);
 
+    // 開いているメニューに表示されている項目の文字。
+    const readItems = () => page.evaluate(() => Array.from(document.querySelectorAll('#overviewGraphMenu button'))
+      .filter((button) => button.offsetParent !== null).map((button) => button.textContent));
+    const backgroundItems = await readItems();
+    await page.keyboard.press('Escape');
+    const boxPoint = await page.evaluate(() => window.depReportOverviewTestApi.renderedPositionOf('src/file_a.c'));
+    await page.mouse.click(boxPoint.x, boxPoint.y, { button: 'right' });
+    await sleep(200);
+    const boxItems = await readItems();
+
     return {
       pageErrors: errors.filter((e) => e.indexOf('ERR_FILE_NOT_FOUND') === -1),
       point,
       firstMenu,
       secondMenu,
-      events
+      events,
+      backgroundItems,
+      boxItems
     };
   } finally {
     await browser.close();

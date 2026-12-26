@@ -3830,10 +3830,6 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
         </div>
         <div id="overviewGraphMenu" class="dep-graph-context-menu" role="menu" aria-label="マップ操作">
           <button type="button" role="menuitem" data-action="hide-box" data-menu-scope="node" id="overviewHideBox">このファイルを非表示</button>
-          <!-- SVG 保存は要素数が多い場合に不安定なため、拡張用コードだけを残す。
-          <button type="button" role="menuitem" data-svg-scope="full">マップ全体を SVG で保存</button>
-          <button type="button" role="menuitem" data-svg-scope="viewport">表示範囲を SVG で保存</button>
-          -->
           <div class="dep-graph-context-menu-label" data-menu-scope="background">使用元</div>
           <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-user-depth="0">非表示</button>
           <button type="button" role="menuitemradio" class="dep-menu-option" data-menu-scope="background" data-user-depth="1">1 つ先</button>
@@ -3845,6 +3841,8 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
           <div class="dep-graph-context-menu-separator" role="separator" aria-hidden="true" data-menu-scope="background"></div>
           <button type="button" role="menuitem" data-menu-scope="background" data-png-scope="full">マップ全体を PNG で保存</button>
           <button type="button" role="menuitem" data-menu-scope="background" data-png-scope="viewport">表示範囲を PNG で保存</button>
+          <button type="button" role="menuitem" data-menu-scope="background" data-svg-scope="full">マップ全体を SVG で保存</button>
+          <button type="button" role="menuitem" data-menu-scope="background" data-svg-scope="viewport">表示範囲を SVG で保存</button>
           <div class="dep-graph-context-menu-separator" role="separator" aria-hidden="true" data-menu-scope="background"></div>
           <button type="button" role="menuitem" data-menu-scope="background" data-action="fit">表示範囲にフィット</button>
           <button type="button" role="menuitem" data-menu-scope="background" data-action="relayout">レイアウト再実行</button>
@@ -5748,48 +5746,6 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return value;
   }}
 
-  function graphStyleNumber(element, name, fallback) {{
-    const value = Number(graphStyleValue(element, name, fallback));
-    if (Number.isFinite(value)) return value;
-    return fallback;
-  }}
-
-  function svgPoint(element, scope) {{
-    if (scope === "viewport") return element.renderedPosition();
-    return element.position();
-  }}
-
-  function svgBox(element, scope) {{
-    const box = scope === "viewport"
-      ? element.renderedBoundingBox({{ includeLabels: true, includeOverlays: false }})
-      : element.boundingBox({{ includeLabels: true, includeOverlays: false }});
-    return {{
-      x1: box.x1,
-      y1: box.y1,
-      x2: box.x2,
-      y2: box.y2,
-      w: Math.max(1, box.w),
-      h: Math.max(1, box.h)
-    }};
-  }}
-
-  function svgElementBounds(scope) {{
-    if (!overviewCy || overviewCy.elements().length === 0) {{
-      return {{ x1: 0, y1: 0, x2: overviewGraph.clientWidth, y2: overviewGraph.clientHeight }};
-    }}
-    if (scope === "viewport") {{
-      return {{ x1: 0, y1: 0, x2: overviewCy.width(), y2: overviewCy.height() }};
-    }}
-    const box = overviewCy.elements(":visible").not(".dep-pull-edge").boundingBox({{ includeLabels: true, includeOverlays: false }});
-    const padding = 40;
-    return {{
-      x1: box.x1 - padding,
-      y1: box.y1 - padding,
-      x2: box.x2 + padding,
-      y2: box.y2 + padding
-    }};
-  }}
-
   // 要素の形の頂点。中心を原点とし、幅と高さの半分を 1 とする。Cytoscape の形と同じ並びである。
   const NODE_SHAPE_POINTS = {{
     "hexagon": [[-1, 0], [-0.5, -1], [0.5, -1], [1, 0], [0.5, 1], [-0.5, 1]],
@@ -5824,166 +5780,241 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     return "<ellipse cx=\\"" + x.toFixed(2) + "\\" cy=\\"" + y.toFixed(2) + "\\" rx=\\"" + hw.toFixed(2) + "\\" ry=\\"" + hh.toFixed(2) + "\\"" + attributes + "/>";
   }}
 
-  function svgShapeForNode(node, point, width, height, fill, stroke, strokeWidth) {{
-    const shape = node.isParent() ? "round-rectangle" : graphStyleValue(node, "shape", "ellipse");
-    const attrs = " fill=\\"" + escapeXml(fill) + "\\" stroke=\\"" + escapeXml(stroke) + "\\" stroke-width=\\"" + escapeXml(strokeWidth) + "\\"";
-    return svgShape(shape, point.x, point.y, width, height, attrs);
-  }}
-
-  // 線の種類に対応する stroke-dasharray。実線では空文字列。
-  function svgDashArray(edge) {{
-    if (edge.hasClass("dep-group-parent-edge")) return GROUP_PARENT_DASH_PATTERN.join(" ");
-    const lineStyle = graphStyleValue(edge, "line-style", "solid");
-    if (lineStyle === "dashed") return "6 3";
-    return lineStyle === "dotted" ? "1 2" : "";
-  }}
-
   function svgText(label, x, y, fontSize, color, anchor) {{
     if (!label) return "";
     return "<text x=\\"" + x.toFixed(2) + "\\" y=\\"" + y.toFixed(2) + "\\" text-anchor=\\"" + escapeXml(anchor || "middle") + "\\" dominant-baseline=\\"middle\\" font-family=\\"system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif\\" font-size=\\"" + escapeXml(fontSize) + "\\" fill=\\"" + escapeXml(color) + "\\">" + escapeXml(label) + "</text>";
   }}
 
-  function svgArrow(start, end, size, fill, opacity) {{
-    const angle = Math.atan2(end.y - start.y, end.x - start.x);
-    const spread = Math.PI / 7;
-    const p1 = {{
-      x: end.x - Math.cos(angle - spread) * size,
-      y: end.y - Math.sin(angle - spread) * size
+  // canvas の 2D コンテキストの代わりになり、受け取った操作を SVG の要素にして出力する描画先。
+  // Cytoscape.js の描画の処理に渡すと、画面のマップと同じ手順で SVG を作れる。
+  // マップの描画で使う操作だけを持つ。持っていない操作が呼ばれると、エラーになる。
+  // 座標は、倍率を掛ける前の、マップの座標で出力する。
+  function createSvgContext() {{
+    const measuringContext = document.createElement("canvas").getContext("2d");
+    const parts = [];
+    let matrix = [1, 0, 0, 1, 0, 0];
+    let path = "";
+    // 描いている線の、いまの位置。arcTo の計算に使う。
+    let current = [0, 0];
+    let dash = [];
+    // 直前に出力した塗り。同じ形の枠線が続く場合に、1 つの要素にまとめる。
+    let lastFill = null;
+    // フォントごとの、文字の位置の基準から見た基準線の位置。
+    const baselineOffsets = new Map();
+
+    const number = (value) => String(Math.round(value * 100) / 100);
+    const point = (x, y) => (
+      number(matrix[0] * x + matrix[2] * y + matrix[4]) + " " + number(matrix[1] * x + matrix[3] * y + matrix[5]));
+    const scaleOfMatrix = () => Math.sqrt(Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]));
+    const multiply = (a, b, c, d, e, f) => {{
+      const m = matrix;
+      matrix = [
+        m[0] * a + m[2] * b, m[1] * a + m[3] * b, m[0] * c + m[2] * d, m[1] * c + m[3] * d,
+        m[0] * e + m[2] * f + m[4], m[1] * e + m[3] * f + m[5]
+      ];
     }};
-    const p2 = {{
-      x: end.x - Math.cos(angle + spread) * size,
-      y: end.y - Math.sin(angle + spread) * size
+    // rgba(赤, 緑, 青, 不透明度) の色を、SVG の属性にする。見えない色では null を返す。
+    const paint = (name, value) => {{
+      // 描いたものを消す合成は、SVG の要素を並べても再現できない。
+      if (context.globalCompositeOperation !== "source-over") {{
+        throw new Error("SVG に出力できない合成です: " + context.globalCompositeOperation);
+      }}
+      const channels = value.slice("rgba(".length, -1).split(",").map(Number);
+      const alpha = channels[3];
+      if (alpha === 0) return null;
+      const color = "#" + channels.slice(0, 3).map((channel) => Math.round(channel).toString(16).padStart(2, "0")).join("");
+      return " " + name + "=\\"" + color + "\\"" + (alpha < 1 ? " " + name + "-opacity=\\"" + number(alpha) + "\\"" : "");
     }};
-    const points = [end.x, end.y, p1.x, p1.y, p2.x, p2.y].map((value) => Number(value).toFixed(2)).join(" ");
-    return "<polygon points=\\"" + points + "\\" fill=\\"" + escapeXml(fill) + "\\" opacity=\\"" + escapeXml(opacity) + "\\"/>";
-  }}
-
-  // 使う側のひし形。先端を point に置き、other の向きへ伸ばす。
-  function svgDiamond(other, point, size, fill, opacity) {{
-    const angle = Math.atan2(point.y - other.y, point.x - other.x);
-    const along = {{ x: Math.cos(angle) * size / 2, y: Math.sin(angle) * size / 2 }};
-    const points = [
-      point.x, point.y,
-      point.x - along.x - along.y * 0.7, point.y - along.y + along.x * 0.7,
-      point.x - along.x * 2, point.y - along.y * 2,
-      point.x - along.x + along.y * 0.7, point.y - along.y - along.x * 0.7
-    ].map((value) => Number(value).toFixed(2)).join(" ");
-    return "<polygon points=\\"" + points + "\\" fill=\\"" + escapeXml(fill) + "\\" opacity=\\"" + escapeXml(opacity) + "\\"/>";
-  }}
-
-  // 線の端の矢印かひし形。other は、端の向きを決める、線のもう一方の点である。
-  function svgEdgeEnd(edge, side, other, point, size, fill, opacity) {{
-    const shape = graphStyleValue(edge, side + "-arrow-shape", "none");
-    if (shape === "triangle") return svgArrow(other, point, size, fill, opacity);
-    return shape === "diamond" ? svgDiamond(other, point, size, fill, opacity) : "";
-  }}
-
-  // マップに描いた線の両端、曲げる点、真ん中の位置。scope が viewport の場合は、画面での位置にする。
-  function svgEdgeGeometry(edge, scope) {{
-    const zoom = overviewCy.zoom();
-    const pan = overviewCy.pan();
-    const place = (point) => (scope === "viewport" ? {{ x: point.x * zoom + pan.x, y: point.y * zoom + pan.y }} : point);
-    // 2 つの箱か要素の間に線が 1 本だけなら、線は曲がらず、曲げる点がない。
-    const controls = edge.controlPoints() || [];
-    return {{
-      start: place(edge.sourceEndpoint()),
-      end: place(edge.targetEndpoint()),
-      middle: place(edge.midpoint()),
-      control: controls.length > 0 ? place(controls[0]) : null
+    const strokeAttributes = () => {{
+      const color = paint("stroke", context.strokeStyle);
+      if (!color || !(context.lineWidth > 0)) return null;
+      const scale = scaleOfMatrix();
+      return color + " stroke-width=\\"" + number(context.lineWidth * scale) + "\\"" +
+        (context.lineCap !== "butt" ? " stroke-linecap=\\"" + context.lineCap + "\\"" : "") +
+        (context.lineJoin !== "miter" ? " stroke-linejoin=\\"" + context.lineJoin + "\\"" : "") +
+        (dash.length > 0 ? " stroke-dasharray=\\"" + dash.map((length) => number(length * scale)).join(" ") + "\\"" : "") +
+        (dash.length > 0 && context.lineDashOffset !== 0 ? " stroke-dashoffset=\\"" + number(context.lineDashOffset * scale) + "\\"" : "");
     }};
-  }}
-
-  function svgNode(node, scope) {{
-    const point = svgPoint(node, scope);
-    const box = svgBox(node, scope);
-    const width = scope === "viewport" ? Math.max(1, node.renderedWidth()) : Math.max(1, node.width());
-    const height = scope === "viewport" ? Math.max(1, node.renderedHeight()) : Math.max(1, node.height());
-    const shapeWidth = node.isParent() ? box.w : width;
-    const shapeHeight = node.isParent() ? box.h : height;
-    const shapePoint = node.isParent() ? {{ x: (box.x1 + box.x2) / 2, y: (box.y1 + box.y2) / 2 }} : point;
-    const fill = graphStyleValue(node, "background-color", "#ffffff");
-    const stroke = graphStyleValue(node, "border-color", "#64748b");
-    const strokeWidth = graphStyleNumber(node, "border-width", 1);
-    const fontSize = graphStyleNumber(node, "font-size", node.isParent() ? 12 : 11);
-    const color = graphStyleValue(node, "color", "#111827");
-    const labelY = node.isParent() ? box.y1 + Math.max(14, fontSize - 2) : point.y;
-    return svgShapeForNode(node, shapePoint, shapeWidth, shapeHeight, fill, stroke, strokeWidth) +
-      svgText(node.data("label"), point.x, labelY, fontSize, color, "middle");
-  }}
-
-  function svgEdge(edge, scope) {{
-    if (edge.hasClass("dep-pull-edge")) return "";
-    const source = edge.source();
-    const target = edge.target();
-    if (!source.length || !target.length) return "";
-    // 同じ箱の間の 2 本の線は、曲げて離してある。マップに描いた位置を使い、重ならないようにする。
-    const {{ start, end, middle, control }} = svgEdgeGeometry(edge, scope);
-    const stroke = graphStyleValue(edge, "line-color", "#94a3b8");
-    const strokeWidth = Math.max(1, graphStyleNumber(edge, "width", 1));
-    const opacity = graphStyleValue(edge, "opacity", "1");
-    const arrowSize = Math.max(7, strokeWidth + 6);
-    const midX = middle.x;
-    const midY = middle.y;
-    const label = edge.data("label");
-    const fontSize = graphStyleNumber(edge, "font-size", 10);
-    const color = graphStyleValue(edge, "color", "#111827");
-    // 太い線の端が矢印の先からはみ出さないように、矢印を付ける端では、線を矢印の中で止める。
-    const shorten = (side, point, other) => {{
-      const distance = Math.hypot(other.x - point.x, other.y - point.y);
-      if (graphStyleValue(edge, side + "-arrow-shape", "none") === "none" || distance === 0) return point;
-      const ratio = Math.min(0.5, arrowSize * 0.6 / distance);
-      return {{ x: point.x + (other.x - point.x) * ratio, y: point.y + (other.y - point.y) * ratio }};
+    // canvas の文字の位置は、文字の下端で指定される。SVG での下端の指定は、描画ソフトによって解釈が違う。
+    // どの描画ソフトでも同じ位置になるように、基準線の位置に直す。
+    const baselineOffset = () => {{
+      const key = context.textBaseline + " " + context.font;
+      if (!baselineOffsets.has(key)) {{
+        const ascentFrom = (textBaseline) => {{
+          measuringContext.textBaseline = textBaseline;
+          return measuringContext.measureText("x").actualBoundingBoxAscent;
+        }};
+        measuringContext.font = context.font;
+        baselineOffsets.set(key, ascentFrom("alphabetic") - ascentFrom(context.textBaseline));
+      }}
+      return baselineOffsets.get(key);
     }};
-    const lineStart = shorten("source", start, control || end);
-    const lineEnd = shorten("target", end, control || start);
-    const path = "M" + lineStart.x.toFixed(2) + " " + lineStart.y.toFixed(2) +
-      (control ? " Q" + control.x.toFixed(2) + " " + control.y.toFixed(2) : " L") + " " + lineEnd.x.toFixed(2) + " " + lineEnd.y.toFixed(2);
-    return "<path d=\\"" + path + "\\" fill=\\"none\\" stroke=\\"" + escapeXml(stroke) + "\\" stroke-width=\\"" + escapeXml(strokeWidth) + "\\" opacity=\\"" + escapeXml(opacity) + "\\"" + (svgDashArray(edge) ? " stroke-dasharray=\\"" + svgDashArray(edge) + "\\"" : "") + "/>" +
-      svgEdgeEnd(edge, "source", control || end, start, arrowSize, stroke, opacity) +
-      svgEdgeEnd(edge, "target", control || start, end, arrowSize, stroke, opacity) +
-      (label ? "<rect x=\\"" + (midX - 10).toFixed(2) + "\\" y=\\"" + (midY - 8).toFixed(2) + "\\" width=\\"20\\" height=\\"16\\" rx=\\"3\\" fill=\\"" + escapeXml(cssVar("--dep-graph-label-bg") || "#ffffff") + "\\" opacity=\\"0.85\\"/>" + svgText(label, midX, midY, fontSize, color, "middle") : "");
+
+    const context = {{
+      globalCompositeOperation: "source-over",
+      fillStyle: "rgba(0,0,0,1)",
+      strokeStyle: "rgba(0,0,0,1)",
+      lineWidth: 1,
+      lineCap: "butt",
+      lineJoin: "miter",
+      lineDashOffset: 0,
+      font: "normal normal 10px sans-serif",
+      textAlign: "start",
+      textBaseline: "alphabetic",
+      translate: (x, y) => multiply(1, 0, 0, 1, x, y),
+      scale: (x, y) => multiply(x, 0, 0, y, 0, 0),
+      rotate: (angle) => multiply(Math.cos(angle), Math.sin(angle), -Math.sin(angle), Math.cos(angle), 0, 0),
+      setLineDash: (value) => {{ dash = value; }},
+      beginPath: () => {{ path = ""; }},
+      closePath: () => {{ path += "Z"; }},
+      moveTo: (x, y) => {{
+        path += "M" + point(x, y);
+        current = [x, y];
+      }},
+      lineTo: (x, y) => {{
+        path += (path === "" ? "M" : "L") + point(x, y);
+        current = [x, y];
+      }},
+      quadraticCurveTo: (controlX, controlY, x, y) => {{
+        path += "Q" + point(controlX, controlY) + " " + point(x, y);
+        current = [x, y];
+      }},
+      // 角 (cornerX, cornerY) を半径 radius の円弧で丸め、(nextX, nextY) の方向へ進む。
+      arcTo: (cornerX, cornerY, nextX, nextY, radius) => {{
+        const from = [current[0] - cornerX, current[1] - cornerY];
+        const to = [nextX - cornerX, nextY - cornerY];
+        const lengths = Math.hypot(from[0], from[1]) * Math.hypot(to[0], to[1]);
+        const cross = from[0] * to[1] - from[1] * to[0];
+        // 半径がないか、2 つの辺が一直線に並ぶ場合は、丸める角がない。
+        if (radius <= 0 || Math.abs(cross) <= 1e-9 * lengths) {{
+          context.lineTo(cornerX, cornerY);
+          return;
+        }}
+        const halfAngle = Math.acos(Math.max(-1, Math.min(1, (from[0] * to[0] + from[1] * to[1]) / lengths))) / 2;
+        const distance = radius / Math.tan(halfAngle);
+        // 角から辺に沿って distance だけ離れた、円弧の端の位置。
+        const along = (side) => {{
+          const ratio = distance / Math.hypot(side[0], side[1]);
+          return [cornerX + side[0] * ratio, cornerY + side[1] * ratio];
+        }};
+        const start = along(from);
+        const end = along(to);
+        if (Math.hypot(start[0] - current[0], start[1] - current[1]) > 1e-6) context.lineTo(start[0], start[1]);
+        const size = number(radius * scaleOfMatrix());
+        path += "A" + size + " " + size + " 0 0 " + (cross > 0 ? 0 : 1) + " " + point(end[0], end[1]);
+        current = end;
+      }},
+      rect: (x, y, width, height) => {{
+        path += "M" + point(x, y) + "L" + point(x + width, y) + "L" + point(x + width, y + height) + "L" + point(x, y + height) + "Z";
+        current = [x, y];
+      }},
+      arc: (x, y, radius, start, end, isCounterclockwise) => context.ellipse(x, y, radius, radius, 0, start, end, isCounterclockwise),
+      // マップの描画では、楕円を傾けない。rotation は使わない。
+      ellipse: (x, y, radiusX, radiusY, rotation, start, end, isCounterclockwise) => {{
+        const fullTurn = 2 * Math.PI;
+        const at = (angle) => [x + radiusX * Math.cos(angle), y + radiusY * Math.sin(angle)];
+        const scale = scaleOfMatrix();
+        const sweep = isCounterclockwise ? 0 : 1;
+        const arcPath = (isLarge, angle) => (
+          "A" + number(radiusX * scale) + " " + number(radiusY * scale) + " 0 " + (isLarge ? 1 : 0) + " " + sweep + " " + point(...at(angle)));
+        context.lineTo(...at(start));
+        if (Math.abs(end - start) >= fullTurn) {{
+          // SVG の円弧は、始点と終点が同じだと描かれない。1 周は、半周ずつに分ける。
+          path += arcPath(true, start + Math.PI) + arcPath(true, start);
+          return;
+        }}
+        const angle = (((isCounterclockwise ? start - end : end - start) % fullTurn) + fullTurn) % fullTurn;
+        if (angle > 0) path += arcPath(angle > Math.PI, end);
+        current = at(end);
+      }},
+      fill: () => {{
+        const color = paint("fill", context.fillStyle);
+        if (!color || path === "") return;
+        lastFill = {{ path: path, index: parts.length, color: color }};
+        parts.push("<path d=\\"" + path + "\\"" + color + "/>");
+      }},
+      stroke: () => {{
+        const attributes = strokeAttributes();
+        if (!attributes || path === "") return;
+        if (lastFill && lastFill.index === parts.length - 1 && lastFill.path === path) {{
+          parts[lastFill.index] = "<path d=\\"" + path + "\\"" + lastFill.color + attributes + "/>";
+          lastFill = null;
+          return;
+        }}
+        parts.push("<path d=\\"" + path + "\\" fill=\\"none\\"" + attributes + "/>");
+      }},
+      fillRect: (x, y, width, height) => {{
+        context.beginPath();
+        context.rect(x, y, width, height);
+        context.fill();
+      }},
+      fillText: (value, x, y) => {{
+        const color = paint("fill", context.fillStyle);
+        if (!color || !value) return;
+        // Cytoscape.js は、フォントを「形 太さ 大きさ 名前」の並びで指定する。
+        const [, style, weight, size, family] = /^(\\S+) (\\S+) ([\\d.]+)px (.+)$/.exec(context.font);
+        const anchor = {{ center: "middle", right: "end", end: "end" }}[context.textAlign];
+        const isTranslated = matrix[0] === 1 && matrix[1] === 0 && matrix[2] === 0 && matrix[3] === 1;
+        const baseline = y + baselineOffset();
+        const place = isTranslated
+          ? " x=\\"" + number(x + matrix[4]) + "\\" y=\\"" + number(baseline + matrix[5]) + "\\""
+          : " x=\\"" + number(x) + "\\" y=\\"" + number(baseline) + "\\" transform=\\"matrix(" + matrix.join(" ") + ")\\"";
+        // 折り返した行の末尾には空白が残り、canvas はその幅を含めて文字を中央に置く。SVG でも空白を残す。
+        const keepsSpaces = /^\\s|\\s$|\\s\\s/.test(value);
+        parts.push("<text" + place + (keepsSpaces ? " xml:space=\\"preserve\\"" : "") + (anchor ? " text-anchor=\\"" + anchor + "\\"" : "") +
+          (style !== "normal" ? " font-style=\\"" + style + "\\"" : "") + (weight !== "normal" ? " font-weight=\\"" + weight + "\\"" : "") +
+          " font-size=\\"" + size + "\\" font-family=\\"" + escapeXml(family) + "\\"" + color + ">" + escapeXml(value) + "</text>");
+      }}
+    }};
+    return {{ context: context, toString: () => parts.join("\\n") }};
   }}
 
-  function overviewSvgOrderedElements() {{
+  // SVG に描く要素を、描く順に並べて返す。表示範囲だけを保存する場合は、範囲の外の要素を除く。
+  function overviewSvgElements(scope) {{
     if (!overviewCy) return [];
-    const visibleEdges = overviewCy.edges(":visible");
-    const visibleNodes = overviewCy.nodes(":visible");
-    const mutedBoxEdges = visibleEdges
-      .filter((edge) => !edge.hasClass("dep-route-edge") && edge.hasClass("dep-base-edge-muted"))
-      .toArray();
-    const mutedBoxNodes = visibleNodes
-      .filter((node) => !node.isParent() && node.hasClass("dep-box-node") && node.hasClass("dep-box-node-muted"))
-      .toArray();
-    const boxEdges = visibleEdges
-      .filter((edge) => !edge.hasClass("dep-route-edge") && !edge.hasClass("dep-base-edge-muted") && !edge.hasClass("dep-emphasis-edge") && !edge.hasClass("dep-selected-edge"))
-      .toArray();
-    const boxNodes = visibleNodes
-      .filter((node) => !node.isParent() && node.hasClass("dep-box-node") && !node.hasClass("dep-box-node-muted"))
-      .toArray();
-    const expandedBoxNodes = visibleNodes.filter((node) => node.isParent()).toArray();
-    const emphasisEdges = visibleEdges
-      .filter((edge) => edge.hasClass("dep-route-edge") || edge.hasClass("dep-emphasis-edge") || edge.hasClass("dep-selected-edge"))
-      .toArray();
-    const elementNodes = visibleNodes.filter((node) => !node.isParent() && !node.hasClass("dep-box-node")).toArray();
-    return mutedBoxEdges.concat(mutedBoxNodes, boxEdges, boxNodes, expandedBoxNodes, emphasisEdges, elementNodes);
+    const width = overviewCy.width();
+    const height = overviewCy.height();
+    // getCachedZSortedEles は、Cytoscape.js の公開の API ではない。画面と PNG の描画と同じ順の並びを得るために使う。
+    return Array.from(overviewCy.renderer().getCachedZSortedEles()).filter((element) => {{
+      // dep-pull-edge は、配置の計算だけに使う見えない線である。
+      if (!element.visible() || element.hasClass("dep-pull-edge")) return false;
+      if (scope === "full") return true;
+      const box = element.renderedBoundingBox();
+      return box.x2 >= 0 && box.y2 >= 0 && box.x1 <= width && box.y1 <= height;
+    }});
   }}
 
+  // 画面と PNG を描く Cytoscape.js の処理に、canvas の代わりに SVG の描画先を渡して、同じ見た目の SVG を作る。
+  // renderer() の drawElements と path2dEnabled は、公開の API ではない。同梱の Cytoscape.js を更新したときは、
+  // bin_test/ の画面との一致のテストで確かめる。
   function buildOverviewSvg(scope) {{
     if (!overviewCy) return "";
     finishOverviewPositionAnimation();
-    const bounds = svgElementBounds(scope);
-    const width = Math.max(1, bounds.x2 - bounds.x1);
-    const height = Math.max(1, bounds.y2 - bounds.y1);
-    const elementsSvg = overviewSvgOrderedElements()
-      .map((element) => element.isEdge() ? svgEdge(element, scope) : svgNode(element, scope))
-      .join("");
-    const colors = graphColors();
+    const renderer = overviewCy.renderer();
+    // boundingBox は、動かした後の線と文字の位置も計算する。表示範囲だけを保存する場合も、描く前に呼び出す。
+    const box = overviewCy.elements().boundingBox();
+    // 要素がないマップには全体の範囲がないため、表示範囲と同じ大きさにする。
+    const isFull = scope === "full" && overviewCy.elements().length > 0;
+    const zoom = isFull ? 1 : overviewCy.zoom();
+    const origin = isFull ? {{ x: -box.x1, y: -box.y1 }} : overviewCy.pan();
+    const width = Math.max(1, Math.ceil(isFull ? box.w : overviewCy.width()));
+    const height = Math.max(1, Math.ceil(isFull ? box.h : overviewCy.height()));
+    const svg = createSvgContext();
+    // Path2D に描いた形は、後から読み出せない。SVG を作る間だけ Path2D を使わせず、形を描く操作を描画先へ直接渡させる。
+    const usesPath2d = renderer.path2dEnabled();
+    renderer.path2dEnabled(false);
+    try {{
+      renderer.drawElements(svg.context, overviewSvgElements(scope));
+    }} finally {{
+      renderer.path2dEnabled(usesPath2d);
+    }}
+    // stroke-miterlimit は、線の角を伸ばす長さの上限。SVG の既定値は 4 のため、canvas の既定値の 10 を指定する。
     return "<?xml version=\\"1.0\\" encoding=\\"UTF-8\\"?>\\n" +
-      "<svg xmlns=\\"http://www.w3.org/2000/svg\\" width=\\"" + width.toFixed(0) + "\\" height=\\"" + height.toFixed(0) + "\\" viewBox=\\"" + bounds.x1.toFixed(2) + " " + bounds.y1.toFixed(2) + " " + width.toFixed(2) + " " + height.toFixed(2) + "\\" role=\\"img\\">" +
-      "<title>" + escapeXml("依存関係マップ") + "</title>" +
-      "<rect x=\\"" + bounds.x1.toFixed(2) + "\\" y=\\"" + bounds.y1.toFixed(2) + "\\" width=\\"" + width.toFixed(2) + "\\" height=\\"" + height.toFixed(2) + "\\" fill=\\"" + escapeXml(colors.background) + "\\"/>" +
-      elementsSvg +
-      "</svg>\\n";
+      "<svg xmlns=\\"http://www.w3.org/2000/svg\\" width=\\"" + width + "\\" height=\\"" + height + "\\" viewBox=\\"0 0 " + width + " " + height + "\\" role=\\"img\\">\\n" +
+      "<title>" + escapeXml("依存関係マップ") + "</title>\\n" +
+      "<rect width=\\"" + width + "\\" height=\\"" + height + "\\" fill=\\"" + escapeXml(graphColors().background) + "\\"/>\\n" +
+      "<g transform=\\"matrix(" + [zoom, 0, 0, zoom, origin.x, origin.y].join(" ") + ")\\" stroke-miterlimit=\\"10\\">\\n" +
+      svg.toString() + "\\n</g>\\n</svg>\\n";
   }}
 
   function downloadOverviewSvg(scope) {{
@@ -9819,7 +9850,7 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
       edgeIds: () => (overviewCy ? overviewCy.edges().map((edge) => edge.id()) : []),
       elementCount: () => (overviewCy ? overviewCy.elements().length : 0),
       buildSvg: (scope) => buildOverviewSvg(scope || "full"),
-      svgDrawOrder: () => overviewSvgOrderedElements().map((element) => element.id()),
+      svgDrawOrder: () => overviewSvgElements("full").map((element) => element.id()),
       applyThemeForTest: (theme) => applyTheme(theme, false),
       nodeIds: () => (overviewCy ? overviewCy.nodes().map((node) => node.id()) : []),
       childPositions: (parentId) => {{

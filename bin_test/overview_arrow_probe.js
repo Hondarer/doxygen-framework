@@ -8,7 +8,7 @@
 //   3. 分けた線のどちらを押しても、2 つの箱の間の依存を選択する。URL から開いても同じになる。
 //      詳細の欄とコピーした文の要素の組が、マップの矢印と同じ向きになる。
 //   4. 配置の計算には、2 つの箱の間のすべての件数を持つ 1 本の線を使う。
-//   5. 保存する SVG の矢印と線の位置が、マップと同じになる。
+//   5. 保存する SVG の矢印と線の位置が、マップと同じになる。範囲ごとの位置と倍率も、マップと同じになる。
 //
 // argv: index.html パス。結果は "RESULT " 接頭辞付き JSON 1 行。
 
@@ -64,13 +64,17 @@ async function readSvgArrows(page, scope) {
   return page.evaluate((target) => {
     const cy = document.getElementById('overviewGraph')._cyreg.cy;
     const svg = new DOMParser().parseFromString(window.depReportOverviewTestApi.buildSvg(target), 'image/svg+xml');
-    const tips = Array.from(svg.querySelectorAll('polygon')).map((polygon) => (
-      polygon.getAttribute('points').split(/[ ,]+/).slice(0, 2).map(Number)));
-    const place = (point) => (target === 'viewport'
-      ? { x: point.x * cy.zoom() + cy.pan().x, y: point.y * cy.zoom() + cy.pan().y } : point);
-    const hasTip = (point) => tips.some((tip) => Math.hypot(tip[0] - place(point).x, tip[1] - place(point).y) < 0.05);
+    const paths = Array.from(svg.querySelectorAll('path')).map((item) => ({ d: item.getAttribute('d'), fill: item.getAttribute('fill') }));
+    // 塗りのある形の頂点。形の座標はマップの座標で書かれ、範囲ごとの位置と倍率は、全体をまとめる要素が持つ。
+    const corners = paths.filter((item) => item.fill !== 'none')
+      .flatMap((item) => item.d.match(/[ML][-\d.]+ [-\d.]+/g) || []).map((corner) => corner.slice(1).split(' ').map(Number));
+    const hasTip = (point) => corners.some((corner) => Math.hypot(corner[0] - point.x, corner[1] - point.y) < 0.05);
+    const box = cy.elements().boundingBox();
+    const transform = target === 'viewport' ? [cy.zoom(), 0, 0, cy.zoom(), cy.pan().x, cy.pan().y] : [1, 0, 0, 1, -box.x1, -box.y1];
     return {
-      paths: new Set(Array.from(svg.querySelectorAll('path[fill="none"]')).map((item) => item.getAttribute('d'))).size,
+      isPlaced: svg.querySelector('g').getAttribute('transform') === 'matrix(' + transform.join(' ') + ')',
+      // 閉じていない線の数。選択中の輪郭線は、閉じている。
+      paths: new Set(paths.filter((item) => item.fill === 'none' && !item.d.endsWith('Z')).map((item) => item.d)).size,
       edges: cy.edges().filter((edge) => !edge.hasClass('dep-pull-edge')).map((edge) => [
         edge.source().id(), edge.target().id(), edge.data('label') || '', hasTip(edge.sourceEndpoint()), hasTip(edge.targetEndpoint())
       ]).sort()

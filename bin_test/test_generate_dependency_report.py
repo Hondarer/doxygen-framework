@@ -447,10 +447,8 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn("activateElementList", index_html)
             self.assertIn("activateFileList", index_html)
             self.assertIn('id="overviewGraphMenu"', index_html)
-            active_index_html = re.sub(r"<!--.*?-->", "", index_html, flags=re.DOTALL)
-            self.assertNotIn('<button type="button" role="menuitem" data-svg-scope="viewport"', active_index_html)
-            self.assertNotIn('<button type="button" role="menuitem" data-svg-scope="full"', active_index_html)
-            self.assertIn("SVG 保存は要素数が多い場合に不安定", index_html)
+            self.assertIn('data-menu-scope="background" data-svg-scope="viewport"', index_html)
+            self.assertIn('data-menu-scope="background" data-svg-scope="full"', index_html)
             self.assertIn('data-png-scope="viewport"', index_html)
             self.assertIn('data-png-scope="full"', index_html)
             self.assertIn('data-action="fit"', index_html)
@@ -463,7 +461,6 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn("overviewCy.png({", index_html)
             self.assertIn("padding: 2px 6px;", index_html)
             self.assertIn('"text-margin-y": -2', index_html)
-            self.assertIn("Math.max(14, fontSize - 2)", index_html)
             self.assertIn("function overviewFitElements()", index_html)
             self.assertIn("function fitOverviewGraph()", index_html)
             self.assertNotIn("function fitSelectedOverviewFileIfNeeded()", index_html)
@@ -780,9 +777,9 @@ class GenerateDependencyReportTest(unittest.TestCase):
             self.assertIn("--dep-graph-muted-source-bg: #211f22;", index_html)
             self.assertIn("--dep-graph-muted-source-border: #2e282e;", index_html)
             self.assertIn("emphasisBoxEdges", index_html)
-            self.assertIn("function overviewSvgOrderedElements()", index_html)
+            self.assertIn("function overviewSvgElements(scope)", index_html)
             self.assertIn("styleOf: (id, names) =>", index_html)
-            self.assertIn("svgDrawOrder: () => overviewSvgOrderedElements().map((element) => element.id()),", index_html)
+            self.assertIn('svgDrawOrder: () => overviewSvgElements("full").map((element) => element.id()),', index_html)
             self.assertNotIn('"opacity": 0.3', index_html)
             self.assertNotIn('"opacity": 0.25', index_html)
             # エッジはアルファでなく背景との混色で不透明に描く。矢印が下地を切り抜くのを防ぐため。
@@ -3117,6 +3114,7 @@ PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_interaction_probe.js"
 LARGE_LAYOUT_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_large_layout_probe.js"
 INTERRUPT_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_interrupt_probe.js"
 ARROW_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_arrow_probe.js"
+SVG_MATCH_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_svg_match_probe.js"
 SCOPE_LAYOUT_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_scope_layout_probe.js"
 RESELECT_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_reselect_probe.js"
 FILE_RECLICK_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_file_reclick_probe.js"
@@ -3989,6 +3987,10 @@ class OverviewInteractionTest(unittest.TestCase):
             self.assertGreater(data["events"][0]["x"], 0, msg=str(data))
             self.assertTrue(data["events"][0]["targetLabel"], msg=str(data))
             self.assertTrue(data["events"][-1]["defaultPrevented"], msg=str(data))
+            # 画像を保存する項目は、背景のメニューだけに表示する。
+            self.assertEqual([item for item in data["backgroundItems"] if "保存" in item], [
+                "マップ全体を PNG で保存", "表示範囲を PNG で保存", "マップ全体を SVG で保存", "表示範囲を SVG で保存"])
+            self.assertEqual(data["boxItems"], ["このファイルを非表示"])
 
     def _run_file_to_fn_probe(self, index_html, file_path="src/big_file.c", function_id="f_01"):
         result = subprocess.run(
@@ -5398,8 +5400,11 @@ class ReportScreenTest(unittest.TestCase):
             self.assertLess(data["reset"]["moved"], 0.5)
             self.assertEqual(data["reset"]["collapsedLabelSizes"], [11])
 
-    def _generate_arrow_report(self, temp_dir):
-        """4 種類の関係、中継のマクロ、種類が混ざる循環と、呼び出しとそれ以外が混ざる箱の組があるレポートを作る。"""
+    def _generate_arrow_report(self, temp_dir, relay="relay"):
+        """4 種類の関係、中継のマクロ、種類が混ざる循環と、呼び出しとそれ以外が混ざる箱の組があるレポートを作る。
+
+        relay は、中継のマクロの名前である。
+        """
         def function(name, path, line, *targets):
             return member_xml("function", name, name, (path, line), (path, line, line + 1),
                               inner=references_xml(*[(target, target) for target in targets]))
@@ -5417,11 +5422,11 @@ class ReportScreenTest(unittest.TestCase):
         # src/d.c から src/b.h へは、中継のマクロの使用だけがある。
         a, b, c, d = "src/a.c", "src/b.h", "src/c.c", "src/d.c"
         documents = [
-            file_xml(a, function("user", a, 1, "callee", "limit", "relay"), function("caller", a, 5, "callee"),
+            file_xml(a, function("user", a, 1, "callee", "limit", relay), function("caller", a, 5, "callee"),
                      constant("a_limit", a, 9)),
-            file_xml(b, function("callee", b, 1, "a_limit"), macro("limit", b, 5), macro("relay", b, 6, "deep"),
+            file_xml(b, function("callee", b, 1, "a_limit"), macro("limit", b, 5), macro(relay, b, 6, "deep"),
                      member_xml("enum", "mode", "mode", (b, 7), (b, 7, 8))),
-            file_xml(d, function("remote", d, 1, "relay")),
+            file_xml(d, function("remote", d, 1, relay)),
             file_xml(c, function("deep", c, 1, "limit"), constant("table", c, 5, "deep"), constant("sizes", c, 25, "limit"),
                      # 循環の中に、呼び出し、使用、定義が混ざる。
                      function("loop_a", c, 11, "loop_b"), function("loop_b", c, 14, "loop_table"), constant("loop_table", c, 17, "loop_a")),
@@ -5457,6 +5462,7 @@ class ReportScreenTest(unittest.TestCase):
             for scope in ("full", "viewport"):
                 self.assertEqual(data["boxSvg"][scope]["edges"], svg_arrows(box_edges), msg=scope)
                 self.assertEqual(data["boxSvg"][scope]["paths"], len(box_edges), msg=scope)
+                self.assertTrue(data["boxSvg"][scope]["isPlaced"], msg=scope)
         with self.subTest("関数だけの表示では、呼び出しの線だけになる"):
             self.assertEqual(data["functionsOnly"], [[a, b, "2", *call], [a, c, "1", *call], [d, c, "1", *call]])
         with self.subTest("配置の計算には、線を分ける前と同じ 1 本の線を使う"):
@@ -5490,6 +5496,56 @@ class ReportScreenTest(unittest.TestCase):
                 self.assertEqual(data["elementSvg"][element], svg_arrows(edges), msg=element)
         with self.subTest("マクロを隠すと、呼び出し先への線になる"):
             self.assertEqual(data["macrosHidden"], [["user", "callee", "", *call], ["user", "deep", "", *call]])
+
+    def _assert_svg_matches(self, data, name):
+        """4 つの状態と 2 つの範囲で、保存した SVG が PNG と一致することを確かめる。"""
+        self.assertEqual(list(data["states"]), ["none", "selected", "zoomed", "dark"])
+        for state, scopes in data["states"].items():
+            for scope, compared in scopes.items():
+                with self.subTest("SVG と PNG の一致", state=state, scope=scope):
+                    file_name = "dependency-map-{}-{}".format(name, scope)
+                    self.assertEqual(compared["names"], [file_name + ".png", file_name + ".svg"])
+                    self.assertEqual(compared["sizes"][0], compared["sizes"][1])
+                    self.assertGreater(compared["paintedRatio"], 0.01)
+                    # 縁をなめらかにする処理の差だけを許す。
+                    self.assertLessEqual(compared["differentRatio"], 0.002)
+                    self.assertEqual(compared["miterLimits"][0], compared["miterLimits"][1])
+                    self.assertEqual(compared["repeatedPaths"], 0)
+        # SVG を作った後も、画面と PNG は変わらない。
+        self.assertTrue(data["isScreenKept"])
+
+    def test_svg_matches_screen(self):
+        """保存した SVG は、画面と同じ処理で描いた PNG と一致する。"""
+        with tempfile.TemporaryDirectory() as temp_dir_text:
+            # 長い名前は折り返され、1 行目の「⇢ 」の末尾に空白が残る。
+            report = self._generate_arrow_report(Path(temp_dir_text), relay="RELAY_MACRO_WITH_LONG_NAME")
+            data = self._run_probe(SVG_MATCH_PROBE_SCRIPT, report, "user", "file", "all")
+
+        self._assert_svg_matches(data, "arrow")
+        with self.subTest("表示範囲の SVG には、範囲の外の要素が入らない"):
+            zoomed = data["states"]["zoomed"]
+            self.assertIn("callee", zoomed["viewport"]["outside"])
+            self.assertIn("callee", zoomed["full"]["outsideInSvg"])
+            self.assertEqual(zoomed["viewport"]["outsideInSvg"], [])
+            # 範囲の中の要素の文字は、文字のまま入る。
+            self.assertGreater(zoomed["viewport"]["textCount"], 0)
+        with self.subTest("折り返した行の末尾の空白は、canvas と同じ幅になる"):
+            gaps = data["states"]["selected"]["full"]["trailingSpaceGaps"]
+            self.assertEqual(len(gaps), 1)
+            self.assertLess(gaps[0], 0.5)
+        with self.subTest("描画先にない操作はエラーになり、Path2D の設定は元に戻る"):
+            for name, state in data["unsupported"].items():
+                self.assertEqual(state, {
+                    "isThrown": True, "wasEnabled": True, "isEnabledWhileDrawing": False, "isEnabledAfter": True}, msg=name)
+
+    def test_svg_matches_screen_for_all_shapes(self):
+        """すべての種類の要素の形と、グループの箱と親子の線も、PNG と一致する。"""
+        shapes = set()
+        for element, box_mode in (("api_open", "file"), ("table", "group")):
+            data = self._run_probe(SVG_MATCH_PROBE_SCRIPT, self.report, self.ids[element], box_mode, "shapes")
+            self._assert_svg_matches(data, "kinds")
+            shapes.update(data["states"]["selected"]["full"]["shapes"])
+        self.assertEqual(shapes, {"ellipse", "hexagon", "rectangle", "octagon", "barrel", "rhomboid", "round-rectangle"})
 
     def _generate_interrupt_report(self, temp_dir):
         """要素が動いている間の操作を確かめるための、300 個以下と 300 個を超える選択があるレポートを作る。"""
