@@ -1,7 +1,7 @@
 <!--
 生成元: agree-before-implement スキル
 文書種別: 全体管理文書 (overview)
-最終更新日時: 2026-12-26 10:03:08 JST
+最終更新日時: 2026-12-26 10:08:41 JST
 最終更新エージェント: claude code / セッション ID: session_01KJc53TUGH5Ji1XgS4Kgsn6
 稼働 OS: Linux (WSL)
 下流文書: `261224-dependency-report-elements-discussion.md`、`261224-dependency-report-elements-lightadr.md`、`261224-dependency-report-elements-design.md`、`261224-dependency-report-elements-backlog.md` (未作成・削除あり)
@@ -50,7 +50,7 @@
     - ✅ 4.4. 正本ドキュメント (`docs/dependency-report.md`) への反映
     - ✅ 4.5. 実際のデータ (cplat、porter、calc.net) での表示と速さの確認
     - ✅ 4.5a. 確認中に見つかった以前からの問題 5 件の修正 (依存関係レポートの生成と画面、cplat の説明とコード スパンの検査、porter の Doxygen の設定)
-    - 🔁️ 4.5b. 矢印の向きの変更 (画面、凡例、`docs/dependency-report.md`、テスト)
+    - ✅ 4.5b. 矢印の向きの変更 (画面、凡例、`docs/dependency-report.md`、テスト)
     - 🔁️ 4.6. 受入条件への適合確認
     - ⏸️ 4.7. 簡易 ADR (`lightadr.md`) の最終確認
     - 🔁️ 4.8. 残課題一覧 (`backlog.md`) の再構築と整理
@@ -204,6 +204,7 @@ Table: 調査で数えた件数 (内部向けの設定での XML)
 | 2026-12-26 08:43 | porter の図の要素の上限を 200 にした文書の公開 | CI 51829058256 (ルート bb06313c、porter 2bda01e、doxyfw a5cddf5) が、すべてのジョブで成功した。porter は Linux の 3 種で各 2,664 件、Windows で 2,521 件、cplat は Linux で各 3,249 件、Windows で 3,226 件で、失敗は 0 件。警告のまとめはなく、注釈は既知の 1 件 (文書の発行物の大きさ) だけだった。GitHub Pages へ送る量は 1.68 GB から 1.72 GB になり、公開は 6 分 22 秒で成功した (上限は 10 分)。受入条件 19 から 23 をすべて満たした |
 | 2026-12-26 09:48 | Q-044 から Q-046 の回答の確認と検討用 Markdown の版 18 | 対話で、3 件とも A の回答を受けた。補足はなかった。LADR-011 を加え、最終仕様の「要素と線の見た目」などと、受入条件 24 を改めた。未回答の質問はない。試作は回答と同じ内容で、差分も確かめてある。改訂部分の承認を依頼する |
 | 2026-12-26 10:03 | 最終仕様の改訂部分の承認 | 版 18 の改訂部分 (矢印の向きと、受入条件 24) を、対話で承認した。差分を作業ツリーへ反映し、`bin_test` を実行する |
+| 2026-12-26 10:08 | 矢印の向きの変更の反映 | 作業ツリーへ反映し、`bin_test` の 226 件が成功することを自分でも確かめてコミットした (ca9144c)。担当の確認では、向きの決まりを元に戻す 11 通りのすべてでテストが失敗し、CSV と JSON は変更前と同じだった。速さは、反映した版で測り直す。Windows と、発行した文書は、次の CI で確かめる |
 
 ## 反映と検証の記録
 
