@@ -380,7 +380,7 @@ typedef struct
 
 字下げが多いとプレーン テキストのコード ブロックとして解釈されるため、表を記述する際の列セパレータ `|` の字下げは行わないようにします。
 
-Markdown pipe tables 形式の表はサポートされません。サポートされる書式は [Markdown Extensions - Tables](https://www.doxygen.nl/manual/markdown.html#md_tables) を参照してください。  
+Grid table 形式の表はサポートされません。サポートされる書式は [Markdown Extensions - Tables](https://www.doxygen.nl/manual/markdown.html#md_tables) を参照してください。  
 複雑な表は、[HTML 形式で記載する必要がある](https://www.doxygen.nl/manual/tables.html) ため、非推奨です。
 
 通常の Markdown と異なり、列幅の指定などの書式情報は Doxygen の変換時に失われることがあります。
