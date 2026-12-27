@@ -147,12 +147,17 @@ async function readScreen(page) {
 }
 
 async function run(reportPath, elementId, boxMode, target) {
-  const browser = await resolvePuppeteer().launch({ args: ['--no-sandbox'] });
+  // GPU を使うと、PNG は GPU、比較のために描く SVG は CPU で描かれ、縁をなめらかにする処理が変わる。
+  // PNG と SVG を同じ方法で描き、縁の処理の違いを比べないように、GPU を使わない。
+  // GPU を使うブラウザーで保存した PNG と SVG の縁の差は、このプローブでは確かめない。
+  const browser = await resolvePuppeteer().launch({ args: ['--no-sandbox', '--disable-gpu'] });
   const errors = [];
   const result = { pageErrors: errors, states: {} };
   try {
     const page = await browser.newPage();
     await page.setViewport({ width: 1400, height: 1000 });
+    // 結果が OS のテーマに左右されないように、明るいテーマで開く。暗いテーマは、この後の dark で比べる。
+    await page.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
     page.on('pageerror', (e) => errors.push(String(e)));
     await hookDownloads(page);
     await page.goto('file://' + path.resolve(reportPath) +
