@@ -3129,6 +3129,7 @@ KINDS_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_kinds_probe.js"
 GROUPS_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_groups_probe.js"
 LEGEND_PROBE_SCRIPT = Path(__file__).resolve().parent / "legend_probe.js"
 ELEMENT_DETAIL_PROBE_SCRIPT = Path(__file__).resolve().parent / "element_detail_probe.js"
+WHEEL_PROBE_SCRIPT = Path(__file__).resolve().parent / "overview_wheel_probe.js"
 RESOLVE_PUPPETEER_SCRIPT = Path(__file__).resolve().parent / "resolve-puppeteer.js"
 
 
@@ -5617,6 +5618,49 @@ class ReportScreenTest(unittest.TestCase):
                 ("relayoutWhileMoving", "few", 26), ("relayoutDuringLayout", "few", 26), ("relayoutAfterKindChange", "", 0)):
             with self.subTest("レイアウト再実行", name=name):
                 assert_completed(data[name], selected, element_count)
+
+    def test_overview_wheel_zoom(self):
+        data = self._run_probe(WHEEL_PROBE_SCRIPT, self.report)
+        count = data["wheelCount"]
+
+        def assert_zoomed(state, pixels):
+            """量の合計に比例して拡大、縮小し、カーソルの下の座標とページの位置が変わらない。"""
+            self.assertEqual(len(state["events"]), count)
+            self.assertAlmostEqual(
+                state["after"]["zoom"] / state["before"]["zoom"], 10 ** (pixels * count / -250 * 0.18), places=6)
+            for before, after in zip(state["before"]["under"], state["after"]["under"]):
+                self.assertAlmostEqual(after, before, places=6)
+            assert_page_kept(state)
+
+        def assert_page_kept(state):
+            self.assertEqual([event["prevented"] for event in state["events"]], [True] * count)
+            self.assertEqual(state["after"]["scrollY"], state["before"]["scrollY"])
+
+        for name, state in data["wheels"].items():
+            unit, delta = name.split(" ")
+            with self.subTest("ホイールの量に比例して、カーソルの位置を中心に拡大、縮小する", name=name):
+                self.assertEqual(
+                    {(event["deltaMode"], event["deltaY"]) for event in state["events"]},
+                    {(1 if unit == "line" else 0, int(delta))})
+                assert_zoomed(state, int(delta) * (33 if unit == "line" else 1))
+        self.assertEqual(len(data["wheels"]), 8)
+
+        for name, buttons in (("left", 1), ("dragging", 1), ("middle", 4), ("right", 2)):
+            with self.subTest("ボタンを押している間は、マップもページも動かない", name=name):
+                state = data["buttons"][name]
+                self.assertEqual([event["buttons"] for event in state["events"]], [buttons] * count)
+                self.assertEqual(state["after"], state["before"])
+                assert_page_kept(state)
+        with self.subTest("ボタンを離すと、また拡大する"):
+            assert_zoomed(data["released"], -120)
+
+        with self.subTest("ページのスクロール中は、マップを動かさず、スクロールを続ける"):
+            state = data["scrolling"]
+            self.assertEqual([event["prevented"] for event in state["events"]], [False])
+            self.assertEqual((state["after"]["zoom"], state["after"]["pan"]), (state["before"]["zoom"], state["before"]["pan"]))
+            self.assertGreater(state["after"]["scrollY"], state["before"]["scrollY"] + 1)
+        with self.subTest("ページのスクロールが終わると、また拡大する"):
+            assert_zoomed(data["scrolled"], -120)
 
     def test_text_contrast(self):
         """文字と地の色の比が 4.5 以上、枠線と背景の比が 3 以上になる。"""

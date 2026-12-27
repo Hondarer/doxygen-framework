@@ -123,6 +123,18 @@ async function compareImages(page, scope) {
   }, scope, COLOR_TOLERANCE);
 }
 
+// 描き直しても変わらなくなってからの、画面の canvas と PNG の中身。
+// Cytoscape.js は、倍率や色を変えた直後の描画と、要素の画像を作り直した後の描画で、1 点未満ずれることがある。
+async function readSettledScreen(page) {
+  let previous = await readScreen(page);
+  for (let count = 0; count < 10; count += 1) {
+    const current = await readScreen(page);
+    if (current === previous) return current;
+    previous = current;
+  }
+  throw new Error('画面の描画が落ち着きません');
+}
+
 // 画面の canvas と PNG の中身。
 async function readScreen(page) {
   return page.evaluate(async () => {
@@ -170,7 +182,7 @@ async function run(reportPath, elementId, boxMode, target) {
     await api('applyThemeForTest', 'dark');
     await compare('dark');
 
-    const before = await readScreen(page);
+    const before = await readSettledScreen(page);
     await api('buildSvg', 'full');
     await api('buildSvg', 'viewport');
     result.isScreenKept = before === await readScreen(page);

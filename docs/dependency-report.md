@@ -77,6 +77,9 @@ Table: 生成するファイル
 | `dependency-files.csv` | ファイルの一覧 |
 | `cytoscape.min.js`、`webcola.min.js`、`cytoscape-cola.js` | 全体マップの表示に使うライブラリと、それぞれのライセンス (`*.LICENSE.txt`) |
 
+`cytoscape-cola.js` には、独自の変更を加えています。  
+変更の目的と上流との差分は、[同梱した JavaScript への変更の記録](../patches/README.md) を参照してください。
+
 4 つの CSV は、`dependency-elements-utf8-bom.csv` のような名前で、BOM 付きの UTF-8 の版も生成します。
 
 `dependency-data.js` は `window.DoxyfwDependencyData = ...;` の形です。  
@@ -475,6 +478,7 @@ Table: 全体マップの操作
 | 背景を右クリック | 使用元と使用先を表示する段数 (非表示、1 つ先、すべて)、PNG と SVG の保存、表示範囲、レイアウトのメニューを開く |
 | 箱を右クリック | その箱を隠す。右下のボタンで、隠した箱をすべて再表示する |
 | 中ボタンのクリック | 表示範囲にフィットする |
+| ホイールを回す | カーソルの位置を中心に、拡大、縮小する。ボタンを押している間は動かない |
 
 選択と関係がない箱と線は、薄い色で表示します。  
 選択中の要素と箱は、種類や範囲のボタンの条件に合わなくても表示します。  

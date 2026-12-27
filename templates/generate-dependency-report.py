@@ -8181,19 +8181,43 @@ def write_html(output_dir: Path, category_id: str, git_info: str = "") -> None:
     setOverviewGraphInteractionLocked(true);
   }}
 
+  // ホイールの量に比例して、カーソルの位置を中心に拡大と縮小をする。
+  // Cytoscape.js は、マウスのホイールの量だけを小さい値に置き換えるため、
+  // マウスとトラック パッドの両方に合う wheelSensitivity がない。
+  // see: https://github.com/cytoscape/cytoscape.js/blob/v3.35.1/src/extensions/renderer/base/load-listeners.mjs
+  function zoomOverviewByWheel(event) {{
+    // ページのスクロール中にマップがカーソルの下へ来たときは、ページのスクロールを続ける。
+    if (overviewCy.renderer().scrollingPage) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    // ドラッグの起点がずれないように、ボタンを押している間は拡大も縮小もしない。
+    if (event.buttons !== 0) return;
+    // deltaMode が 1 のときは、量の単位が行である。
+    const pixels = event.deltaMode === 1 ? event.deltaY * 33 : event.deltaY;
+    const area = overviewGraph.getBoundingClientRect();
+    overviewCy.zoom({{
+      level: overviewCy.zoom() * Math.pow(10, pixels / -250 * 0.18),
+      renderedPosition: {{
+        x: event.clientX - area.left - overviewGraph.clientLeft,
+        y: event.clientY - area.top - overviewGraph.clientTop
+      }}
+    }});
+  }}
+
   function initOverviewGraph() {{
     if (overviewCy || !overviewGraph) return;
     if (typeof cytoscape !== "function") {{
       graphUnavailable(overviewGraph, overviewDetail);
       return;
     }}
+    // Cytoscape.js の処理より先に呼ばれるように、cytoscape() より前に登録する。
+    overviewGraph.addEventListener("wheel", zoomOverviewByWheel, {{ capture: true, passive: false }});
     // 選択の表示は dep-selected-* のクラスで行うため、Cytoscape の選択の状態は使わない。
     overviewCy = cytoscape({{
       container: overviewGraph,
       elements: [],
       style: graphStyle(),
-      autounselectify: true,
-      wheelSensitivity: 0.18
+      autounselectify: true
     }});
     overviewCy.on("tap", "node", (event) => {{
       const node = event.target;
