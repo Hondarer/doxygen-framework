@@ -1,5 +1,3 @@
-SHELL := /bin/bash
-
 # この makefile のディレクトリ (絶対パス) を取得
 # 最初の makefile の単一パスを保持し、配置先の空白を単語区切りから保護する。
 # see: https://www.gnu.org/software/make/manual/html_node/File-Name-Functions.html
@@ -11,6 +9,14 @@ _doxyfw_abspath = $(call _doxyfw_decode,$(abspath $(call _doxyfw_encode,$(1))))
 _doxyfw_escape = $(subst $(_doxyfw_space),\$(_doxyfw_space),$(1))
 MAKEFILE_DIR := $(call _doxyfw_decode,$(abspath $(dir $(call _doxyfw_encode,$(MAKEFILE_LIST)))))
 WORKSPACE_DIR ?= $(call _doxyfw_abspath,$(MAKEFILE_DIR)/../..)
+
+# Python の版の確認。makefw のディレクトリは、MAKEFW_HOME がなければ隣のディレクトリとみなし、見つからない場合は確かめない。
+# SHELL の既定値を見るため、SHELL への代入より前に置く。
+DOXYFW_MAKEFW_HOME ?= $(if $(strip $(MAKEFW_HOME)),$(subst \,/,$(strip $(MAKEFW_HOME))),$(MAKEFILE_DIR)/../makefw)
+-include $(call _doxyfw_escape,$(DOXYFW_MAKEFW_HOME)/makefiles/_python_check.mk)
+
+SHELL := /bin/bash
+
 INPUT_FILTER_ABS := $(MAKEFILE_DIR)/bin_internal/input-filter.py
 DOXY_WARNING_COLORIZE := $(MAKEFILE_DIR)/bin_internal/doxygen-warning-colorize-output.sh
 EXTRACT_DOXY_WARNINGS := $(MAKEFILE_DIR)/bin_internal/extract_doxy_warnings.sh

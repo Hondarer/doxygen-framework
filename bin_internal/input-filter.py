@@ -17,13 +17,7 @@ import sys
 # 標準出力を UTF-8 に固定する
 # Windows 環境では sys.stdout のエンコーディングが ANSI のため、
 # この措置を行わないと文字化けしてしまう
-try:
-    # Python 3.7+
-    sys.stdout.reconfigure(encoding='utf-8')
-except AttributeError:
-    # Python 3.6 など
-    import io
-    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
+sys.stdout.reconfigure(encoding='utf-8')
 
 # OS の条件を変換するファイルの拡張子
 SOURCE_EXTENSIONS = {'.c', '.h', '.cc', '.cpp', '.cxx', '.hpp', '.hh', '.hxx'}
